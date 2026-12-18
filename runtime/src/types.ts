@@ -60,15 +60,32 @@ export interface IdleBehavior {
   mirror?: 'none' | 'random' | 'alternate'
   avoidRepeat?: boolean
 }
+export interface AccessoryEquipOptions {
+  asset: string
+  anchor?: string
+  transform?: Transform
+  followMode?: FollowMode
+  transition?: AttachmentTransition
+  visible?: boolean
+}
+export type BehaviorAccessory = string | AccessoryEquipOptions | null
 export interface BehaviorDefinition {
   posture?: Posture
   onEnter?: AnimationGroup
   idle?: IdleBehavior
   onExit?: AnimationGroup
-  accessories?: Record<string, string | null>
+  accessories?: Record<string, BehaviorAccessory>
+}
+export interface BehaviorPatch {
+  posture?: Posture
+  onEnter?: AnimationGroup | null
+  idle?: IdleBehavior | null
+  onExit?: AnimationGroup | null
+  accessories?: Record<string, BehaviorAccessory>
 }
 export interface BehaviorController {
   override(activity: Activity, definition: BehaviorDefinition): void
+  patch(activity: Activity, patch: BehaviorPatch): void
   get(activity: Activity): BehaviorDefinition
   getDefault(activity: Activity): BehaviorDefinition
   reset(activity: Activity): void

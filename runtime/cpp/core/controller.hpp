@@ -20,7 +20,7 @@ class Controller {
   const BehaviorDefinition& behavior(Activity activity) const;
   const std::vector<SlotAsset>& behaviorAccessories() const { return behavior(activity_).accessories; }
   uint32_t accessoriesVersion() const { return accessoriesVersion_; }
-  std::vector<int> behaviorAssets() const;
+  std::vector<SlotAsset> behaviorSlots() const;
   PlayResult play(Motion motion, float speed, float intensity);
   bool interact(const std::optional<Group>& group);
   void setPointer(float yaw, float pitch);

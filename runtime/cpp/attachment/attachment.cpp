@@ -152,6 +152,16 @@ void AttachmentManager::setBehaviorAttachments(const std::vector<SlotAsset>& slo
   sync();
 }
 
+SlotAsset AttachmentManager::resolved(const SlotAsset& s) const {
+  const Asset* a = asset(s.asset);
+  if (!s.anchor.empty() || !a) return s;
+  SlotAsset out = s;
+  out.anchor = a->defaults.anchor;
+  out.transform = a->defaults.transform;
+  out.follow = a->defaults.follow;
+  return out;
+}
+
 std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> anchors) {
   anchors_ = std::move(anchors);
   std::vector<std::string> missing;
@@ -159,8 +169,8 @@ std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> ancho
     if (!anchor(a.spec.anchor)) addUnique(missing, a.spec.anchor);
   }
   for (const SlotAsset& s : behavior_) {
-    const Asset* a = asset(s.asset);
-    if (a && !anchor(a->defaults.anchor)) addUnique(missing, a->defaults.anchor);
+    SlotAsset r = resolved(s);
+    if (s.asset > 0 && !anchor(r.anchor)) addUnique(missing, r.anchor);
   }
   bool halted = halted_;
   halted_ = true;
@@ -285,17 +295,20 @@ void AttachmentManager::sync() {
     v->transform = a.spec.transform;
     v->follow = a.spec.follow;
   }
-  for (const SlotAsset& s : behavior_) {
-    const Asset* asset = this->asset(s.asset);
-    if (!asset || !anchor(asset->defaults.anchor)) continue;
+  for (const SlotAsset& slot : behavior_) {
+    SlotAsset s = resolved(slot);
+    if (!asset(s.asset) || !anchor(s.anchor)) continue;
     Visual* v = visualFor(true, 0, s.slot, s.asset);
     if (!v) {
-      visuals_.push_back({true, 0, s.slot, s.asset, asset->defaults.anchor, asset->defaults.transform,
-                          asset->defaults.follow, Transition::Instant});
-      enter(visuals_.back(), Transition::Scale);
+      visuals_.push_back({true, 0, s.slot, s.asset, s.anchor, s.transform, s.follow, Transition::Instant});
+      v = &visuals_.back();
+      enter(*v, s.transition);
     } else if (v->leaving) {
-      enter(*v, Transition::Scale);
+      enter(*v, s.transition);
     }
+    v->anchor = s.anchor;
+    v->transform = s.transform;
+    v->follow = s.follow;
   }
   for (Visual& v : visuals_) {
     const Asset* asset = this->asset(v.asset);
@@ -340,7 +353,7 @@ std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const F
   return out;
 }
 
-Extent AttachmentManager::extent(const Frame& frame, const std::vector<int>& behaviorAssets) const {
+Extent AttachmentManager::extent(const Frame& frame, const std::vector<SlotAsset>& behaviorSlots) const {
   Extent e = characterExtent(frame);
   const Pose rest;
   auto include = [&](const Asset* asset, const std::string& anchorName, const Placement& offset) {
@@ -356,17 +369,18 @@ Extent AttachmentManager::extent(const Frame& frame, const std::vector<int>& beh
     }
   };
   for (const Attachment& a : attachments_) include(asset(a.spec.asset), a.spec.anchor, a.spec.transform);
-  for (int handle : behaviorAssets) {
-    const Asset* a = asset(handle);
-    if (a) include(a, a->defaults.anchor, a->defaults.transform);
+  for (const SlotAsset& slot : behaviorSlots) {
+    SlotAsset s = resolved(slot);
+    include(asset(s.asset), s.anchor, s.transform);
   }
   return e;
 }
 
-std::vector<int> AttachmentManager::collect(const std::vector<int>& behaviorAssets) {
+std::vector<int> AttachmentManager::collect(const std::vector<SlotAsset>& behaviorSlots) {
   std::vector<int> freed;
   std::erase_if(assets_, [&](const Asset& a) {
-    bool used = a.held || std::find(behaviorAssets.begin(), behaviorAssets.end(), a.handle) != behaviorAssets.end() ||
+    bool used = a.held ||
+                std::any_of(behaviorSlots.begin(), behaviorSlots.end(), [&](const SlotAsset& s) { return s.asset == a.handle; }) ||
                 std::any_of(attachments_.begin(), attachments_.end(),
                             [&](const Attachment& x) { return x.spec.asset == a.handle; }) ||
                 std::any_of(visuals_.begin(), visuals_.end(), [&](const Visual& v) { return v.asset == a.handle; }) ||

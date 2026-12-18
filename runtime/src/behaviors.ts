@@ -1,8 +1,9 @@
 import { Check, NAME, isRecord } from './check.js'
 import {
   ACTIVITIES, CharacterError, MOTIONS, POSTURES,
-  type Activity, type AnimationAction, type AnimationGroup, type AnimationName, type BehaviorController,
-  type BehaviorDefinition, type IdleBehavior, type WeightedAnimationAction,
+  type AccessoryEquipOptions, type Activity, type AnimationAction, type AnimationGroup, type AnimationName,
+  type AttachmentTransition, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
+  type FollowMode, type IdleBehavior, type Transform, type WeightedAnimationAction,
 } from './types.js'
 import type { Runtime } from './wasm.js'
 
@@ -17,14 +18,70 @@ const MAX_INTERVAL = 600000
 
 const check: Check = new Check('INVALID_BEHAVIOR')
 
+const FOLLOW: FollowMode[] = ['rigid', 'deform']
+const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
+const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible'] as const
+
+export interface AssetDefaults {
+  handle: number
+  anchor?: string
+  transform?: Transform
+  followMode?: FollowMode
+}
+
 export interface AssetLookup {
-  behaviorAsset(id: string, where: string): number
+  behaviorAsset(id: string, where: string): AssetDefaults
+}
+
+export interface SlotSpec {
+  handle: number
+  anchor: string
+  transform: number[]
+  follow: number
+  transition: number
 }
 
 interface Parsed {
   definition: BehaviorDefinition
   encoded: number[]
-  slots: [string, number][]
+  slots: [string, SlotSpec | null][]
+}
+
+function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: BehaviorAccessory; spec: SlotSpec | null } {
+  if (value === null) return { kept: null, spec: null }
+  const short = typeof value === 'string'
+  if (short) value = { asset: value }
+  else if (!isRecord(value)) check.fail(`${where} must be an asset ID, equip options or null`)
+  const o = check.record(value, where, EQUIP_KEYS)
+  const kept: AccessoryEquipOptions = { asset: check.text(o.asset, `${where}.asset`) }
+  const transform: Transform = {}
+  if (o.anchor !== undefined) kept.anchor = check.text(o.anchor, `${where}.anchor`)
+  if (o.transform !== undefined) {
+    const t = check.record(o.transform, `${where}.transform`, ['position', 'rotation', 'scale'])
+    if (t.position !== undefined) transform.position = check.vector(t.position, `${where}.transform.position`)
+    if (t.rotation !== undefined) transform.rotation = check.quaternion(t.rotation, `${where}.transform.rotation`)
+    if (t.scale !== undefined) transform.scale = check.vector(t.scale, `${where}.transform.scale`, 0, 100, true)
+    kept.transform = transform
+  }
+  if (o.followMode !== undefined) kept.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
+  if (o.transition !== undefined) kept.transition = check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
+  if (o.visible !== undefined) kept.visible = check.boolean(o.visible, `${where}.visible`)
+  const result: BehaviorAccessory = short ? kept.asset : kept
+  const defaults = assets.behaviorAsset(kept.asset, where)
+  if (kept.visible === false) return { kept: result, spec: null }
+  const anchor = kept.anchor ?? defaults.anchor
+  if (!anchor) check.fail(`${where}: asset ${kept.asset} has no anchor`)
+  const t = { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], ...defaults.transform, ...transform }
+  return {
+    kept: result,
+    spec: {
+      handle: defaults.handle,
+      anchor,
+      transform: [...t.position, ...t.rotation, ...t.scale],
+      follow: FOLLOW.indexOf(kept.followMode ?? defaults.followMode ?? 'rigid'),
+      transition: TRANSITIONS.indexOf(kept.transition ?? 'scale'),
+    },
+  }
 }
 
 export function activityIndex(activity: unknown): number {
@@ -123,17 +180,17 @@ export function parseBehavior(value: unknown, where: string, runtime: Runtime, a
   if (idle) definition.idle = idle
   if (onExit) definition.onExit = onExit
 
-  const slots: [string, number][] = []
+  const slots: [string, SlotSpec | null][] = []
   if (d.accessories !== undefined) {
     if (!isRecord(d.accessories)) check.fail(`${where}.accessories must be an object`)
     const entries = Object.entries(d.accessories)
     if (entries.length > MAX_SLOTS) check.fail(`${where}.accessories has more than ${MAX_SLOTS} slots`)
-    const accessories: Record<string, string | null> = {}
-    for (const [slot, id] of entries) {
+    const accessories: Record<string, BehaviorAccessory> = {}
+    for (const [slot, value] of entries) {
       check.text(slot, `the slot name ${JSON.stringify(slot)} in ${where}.accessories`, NAME)
-      if (id !== null && typeof id !== 'string') check.fail(`${where}.accessories.${slot} must be an asset ID or null`)
-      slots.push([slot, id === null ? 0 : assets.behaviorAsset(id, `${where}.accessories.${slot}`)])
-      accessories[slot] = id
+      const { kept, spec } = parseSlot(value, `${where}.accessories.${slot}`, assets)
+      slots.push([slot, spec])
+      accessories[slot] = kept
     }
     definition.accessories = accessories
   }
@@ -199,6 +256,23 @@ export class Behaviors implements BehaviorController {
     }
     this.#overrides.set(activity, parsed.definition)
     this.changed()
+  }
+
+  patch(activity: Activity, patch: BehaviorPatch): void {
+    this.alive()
+    activityIndex(activity)
+    const p = check.record(patch, 'patch', ['posture', 'onEnter', 'idle', 'onExit', 'accessories'])
+    const next: Record<string, unknown> = { ...this.get(activity) }
+    for (const key of ['posture', 'onEnter', 'idle', 'onExit'] as const) {
+      if (p[key] === undefined) continue
+      if (p[key] === null && key !== 'posture') delete next[key]
+      else next[key] = p[key]
+    }
+    if (p.accessories !== undefined) {
+      if (!isRecord(p.accessories)) check.fail('patch.accessories must be an object')
+      next.accessories = { ...(next.accessories as Record<string, BehaviorAccessory> | undefined), ...p.accessories }
+    }
+    this.override(activity, next as BehaviorDefinition)
   }
 
   get(activity: Activity): BehaviorDefinition {

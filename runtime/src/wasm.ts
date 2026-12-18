@@ -1,4 +1,5 @@
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
+import type { SlotSpec } from './behaviors.js'
 import type { ParsedConfig } from './config.js'
 import type { ResolvedProfile } from './profile.js'
 import {
@@ -126,8 +127,12 @@ export class Runtime {
   interact(encoded: number[]): boolean { return this.m._ace_interact(this.ptr, this.floats(encoded), encoded.length) > 0 }
   pointer(yaw: number, pitch: number) { this.m._ace_pointer(this.ptr, yaw, pitch) }
 
-  setBehavior(activity: number, encoded: number[], slots: [string, number][]): boolean {
-    for (const [slot, handle] of slots) this.withStrings([slot], ([s]) => this.m._ace_behavior_slot(this.ptr, s, handle))
+  setBehavior(activity: number, encoded: number[], slots: [string, SlotSpec | null][]): boolean {
+    for (const [slot, spec] of slots) {
+      const floats = this.floats(spec?.transform ?? [0, 0, 0, 0, 0, 0, 1, 1, 1, 1])
+      this.withStrings([slot, spec?.anchor ?? ''], ([s, a]) =>
+        this.m._ace_behavior_slot(this.ptr, s, spec?.handle ?? 0, a, spec?.follow ?? 0, spec?.transition ?? 2, floats))
+    }
     return this.m._ace_behavior_set(this.ptr, activity, this.floats(encoded), encoded.length) === 0
   }
 

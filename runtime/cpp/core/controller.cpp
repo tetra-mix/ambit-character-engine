@@ -73,12 +73,12 @@ const BehaviorDefinition& Controller::behavior(Activity activity) const {
   return o ? *o : defaults_[int(activity)];
 }
 
-std::vector<int> Controller::behaviorAssets() const {
-  std::vector<int> out;
+std::vector<SlotAsset> Controller::behaviorSlots() const {
+  std::vector<SlotAsset> out;
   for (const auto& o : overrides_) {
     if (!o) continue;
     for (const SlotAsset& s : o->accessories) {
-      if (s.asset > 0) out.push_back(s.asset);
+      if (s.asset > 0) out.push_back(s);
     }
   }
   return out;
@@ -90,8 +90,15 @@ void Controller::setActivity(Activity activity) {
 }
 
 void Controller::setBehavior(Activity activity, std::optional<BehaviorDefinition> definition) {
+  const BehaviorDefinition before = behavior(activity);
   overrides_[int(activity)] = std::move(definition);
-  if (activity == activity_) reloadBehavior();
+  if (activity != activity_) return;
+  const BehaviorDefinition& after = behavior(activity);
+  if (before.onEnter == after.onEnter && before.idle == after.idle && before.onExit == after.onExit) {
+    accessoriesVersion_++;
+  } else {
+    reloadBehavior();
+  }
 }
 
 void Controller::setProfile(const Profile& profile) {

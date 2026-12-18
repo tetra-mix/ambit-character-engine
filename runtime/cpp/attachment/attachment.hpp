@@ -12,17 +12,8 @@
 
 namespace ace {
 
-enum class FollowMode : uint8_t { Rigid, Deform };
-enum class Transition : uint8_t { Instant, Pop, Scale };
-
 inline constexpr size_t kMaxAssets = 32;
 inline constexpr size_t kMaxBaseAttachments = 16;
-
-struct Placement {
-  glm::vec3 position{0.0f};
-  glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
-  glm::vec3 scale{1.0f};
-};
 
 struct Fit {
   std::string measurement;
@@ -101,8 +92,8 @@ class AttachmentManager {
   void setClock(bool halted, bool reduced);
   void update(float dt);
   std::vector<RenderItem> renderItems(const Pose& pose, const Frame& frame) const;
-  Extent extent(const Frame& frame, const std::vector<int>& behaviorAssets) const;
-  std::vector<int> collect(const std::vector<int>& behaviorAssets);
+  Extent extent(const Frame& frame, const std::vector<SlotAsset>& behaviorSlots) const;
+  std::vector<int> collect(const std::vector<SlotAsset>& behaviorSlots);
 
  private:
   struct Asset {
@@ -138,6 +129,7 @@ class AttachmentManager {
   Attachment* find(int id);
   const Attachment* find(int id) const;
   bool hiddenByBehavior(const std::string& slot) const;
+  SlotAsset resolved(const SlotAsset& s) const;
   std::optional<float> measurement(const std::string& name) const;
   glm::mat4 localMatrix(const Asset& asset, const glm::mat4& anchor, const Placement& transform) const;
   bool wanted(const Attachment& a) const;

@@ -735,6 +735,37 @@ test('v0.4: a fitted package on a character without measurements draws where v0.
   assert.ok(diff.changedLeft + diff.changedRight < 50, `changed ${diff.changedLeft + diff.changedRight} pixels`)
 })
 
+test('v0.4: behaviors.patch merges slots, takes equip options and updates a running activity', async page => {
+  await page.evaluate(o => make('a', o), withAssets({
+    behaviors: { Searching: { accessories: { eyewear: 'glasses' }, idle: { selection: 'random', interval: [2000, 4000], animations: [{ animation: 'LookAround' }] } } },
+  }))
+  const result = await page.evaluate(async () => {
+    a.behaviors.patch('Searching', { accessories: { headwear: { asset: 'hat', transition: 'instant' } } })
+    const merged = a.behaviors.get('Searching').accessories
+    let code
+    try { a.behaviors.patch('Searching', { accessories: { eyewear: 'monocle' } }) } catch (e) { code = e.code }
+    const kept = a.behaviors.get('Searching').accessories
+    a.behaviors.patch('Searching', { idle: null })
+    return { merged, code, kept, idle: 'idle' in a.behaviors.get('Searching') }
+  })
+  assert.deepEqual(result, {
+    merged: { eyewear: 'glasses', headwear: { asset: 'hat', transition: 'instant' } },
+    code: 'UNKNOWN_ASSET',
+    kept: { eyewear: 'glasses', headwear: { asset: 'hat', transition: 'instant' } },
+    idle: false,
+  })
+  await page.evaluate(() => a.setActivity('Searching'))
+  await sleep(600)
+  const before = await shot(page, 'v04-patch-before')
+  await page.evaluate(() => a.behaviors.patch('Searching', {
+    accessories: { headwear: { asset: 'hat', transform: { position: [0, 150, 0] }, transition: 'instant' } },
+  }))
+  await sleep(100)
+  const after = await shot(page, 'v04-patch-moved')
+  const diff = await analyze(page, before, after)
+  assert.ok(diff.changedLeft + diff.changedRight > 200, `changed ${diff.changedLeft + diff.changedRight} pixels`)
+})
+
 let failed = 0
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))

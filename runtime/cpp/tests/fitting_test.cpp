@@ -114,3 +114,18 @@ TEST("an accessory without fit or override is placed exactly as before") {
   glm::mat4 got = m.renderItems(Pose{}, f).at(0).matrix;
   for (int c = 0; c < 4; c++) CHECK_NEAR(glm::length(glm::vec4(got[c] - expected[c])), 0, 1e-6);
 }
+
+TEST("a behavior accessory goes through the same placement as a base one") {
+  Scene base(240.0f, 0.5f, glassesFit(1));
+  Scene behavior(240.0f, 0.5f, glassesFit(1));
+  behavior.m.detach(1);
+  behavior.m.update(1.0f);
+  SlotAsset s{"eyewear", behavior.asset, "face", {}, FollowMode::Rigid, Transition::Instant};
+  behavior.m.setBehaviorAttachments({s});
+  glm::mat4 a = base.drawn(), b = behavior.drawn();
+  for (int c = 0; c < 4; c++) CHECK_NEAR(glm::length(glm::vec4(a[c] - b[c])), 0, 1e-6);
+
+  s.transform.position = {0, 0, 0.1f};
+  behavior.m.setBehaviorAttachments({s});
+  CHECK_NEAR(behavior.drawn()[3].z - a[3].z, 0.1 * 375 / 240, 1e-5);
+}

@@ -3,8 +3,8 @@
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { CSSProperties, MouseEventHandler } from 'react'
 import type {
-  Activity, AttachmentOptions, BehaviorDefinition, Character, CharacterProfile, Config, InteractionConfig, Model,
-  Options, RuntimeEvent,
+  AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, Config,
+  InteractionConfig, Model, Options, RuntimeEvent,
 } from 'ambit-character'
 
 export interface AmbitCharacterProps {
@@ -13,7 +13,9 @@ export interface AmbitCharacterProps {
   package?: string
   activity?: Activity
   profile?: CharacterProfile
+  assets?: readonly (AccessoryAssetOptions | string)[]
   behaviors?: Partial<Record<Activity, BehaviorDefinition>>
+  behaviorPatches?: Partial<Record<Activity, BehaviorPatch>>
   accessories?: Record<string, AttachmentOptions | null>
   interactions?: InteractionConfig
   fps?: 30 | 60
@@ -51,6 +53,9 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
   latest.current = props
   const [character, setCharacter] = useState<Character | null>(null)
   const loaded = useRef('')
+  const modelLoad = useRef<Promise<unknown>>(Promise.resolve())
+  const generation = useRef(0)
+  const assets = useRef(new Map<string, Promise<string>>())
   const behaviors = useRef(new Map<string, string>())
   const accessories = useRef(new Map<string, string>())
 
@@ -80,6 +85,8 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
         }
         created = c
         loaded.current = sourceKey(p)
+        modelLoad.current = Promise.resolve()
+        assets.current.clear()
         behaviors.current.clear()
         accessories.current.clear()
         setCharacter(c)
@@ -103,7 +110,7 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
     loaded.current = source
     const p = latest.current
     const load = p.package !== undefined ? character.loadPackage(p.package) : character.loadModel(p.model!, p.config)
-    load.catch(report)
+    modelLoad.current = load.catch(report)
   }, [character, source])
 
   useEffect(() => {
@@ -138,47 +145,96 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
     }
   }, [character, interactions])
 
-  const behaviorKey = keyOf(props.behaviors)
-  useEffect(() => {
-    if (!character) return
-    const next = latest.current.behaviors ?? {}
-    const applied = behaviors.current
-    for (const activity of new Set([...applied.keys(), ...Object.keys(next)])) {
-      const definition = next[activity as Activity]
-      const key = keyOf(definition)
-      if (applied.get(activity) === key) continue
-      try {
-        if (definition === undefined) {
-          character.behaviors.reset(activity as Activity)
-          applied.delete(activity)
-        } else {
-          applied.set(activity, key)
-          character.behaviors.override(activity as Activity, definition)
-        }
-      } catch (error) {
-        report(error)
-      }
-    }
-  }, [character, behaviorKey])
-
+  const assetKey = keyOf(props.assets)
+  const behaviorKey = keyOf([props.behaviors, props.behaviorPatches])
   const accessoryKey = keyOf(props.accessories)
   useEffect(() => {
     if (!character) return
-    const next = latest.current.accessories ?? {}
-    const applied = accessories.current
-    for (const slot of new Set([...applied.keys(), ...Object.keys(next)])) {
-      const options = next[slot] ?? null
-      const key = keyOf(options)
-      if (applied.get(slot) === key) continue
-      if (options === null) {
-        applied.delete(slot)
-        character.accessories.unequip(slot)
-      } else {
-        applied.set(slot, key)
-        character.accessories.equip(slot, options).catch(report)
+    const run = ++generation.current
+    const stale = () => run !== generation.current
+    const attempt = <T,>(fn: () => T): T | undefined => {
+      try {
+        return fn()
+      } catch (error) {
+        report(error)
+        return undefined
       }
     }
-  }, [character, accessoryKey])
+
+    const syncAssets = async () => {
+      const wanted = new Map((latest.current.assets ?? []).map(entry => [keyOf(entry), entry]))
+      const loads = assets.current
+      for (const [key, load] of [...loads]) {
+        if (wanted.has(key)) continue
+        const id = await load.catch(() => null)
+        if (stale()) return
+        if (loads.get(key) !== load) continue
+        loads.delete(key)
+        if (id !== null) attempt(() => character.accessories.unload(id))
+      }
+      const pending: Promise<unknown>[] = []
+      for (const [key, entry] of wanted) {
+        if (loads.has(key)) continue
+        const load = character.accessories.preload(entry)
+        loads.set(key, load)
+        pending.push(load.catch(error => {
+          if (loads.get(key) === load) loads.delete(key)
+          report(error)
+        }))
+      }
+      await Promise.all(pending)
+    }
+
+    const syncBehaviors = () => {
+      const p = latest.current
+      const definitions = p.behaviors ?? {}
+      const patches = p.behaviorPatches ?? {}
+      const applied = behaviors.current
+      for (const activity of new Set([...applied.keys(), ...Object.keys(definitions), ...Object.keys(patches)]) as Set<Activity>) {
+        const definition = definitions[activity]
+        const patch = patches[activity]
+        const key = keyOf([definition, patch])
+        if (applied.get(activity) === key) continue
+        applied.delete(activity)
+        attempt(() => {
+          character.behaviors.reset(activity)
+          if (definition !== undefined) character.behaviors.override(activity, definition)
+          if (patch !== undefined) character.behaviors.patch(activity, patch)
+          if (definition !== undefined || patch !== undefined) applied.set(activity, key)
+        })
+      }
+    }
+
+    const syncAccessories = async () => {
+      const next = latest.current.accessories ?? {}
+      const applied = accessories.current
+      const pending: Promise<unknown>[] = []
+      for (const slot of new Set([...applied.keys(), ...Object.keys(next)])) {
+        const options = next[slot] ?? null
+        const key = keyOf(options)
+        if (applied.get(slot) === key) continue
+        applied.delete(slot)
+        if (options === null) {
+          attempt(() => character.accessories.unequip(slot))
+          continue
+        }
+        pending.push(character.accessories.equip(slot, options).then(
+          () => { if (!stale()) applied.set(slot, key) },
+          report,
+        ))
+      }
+      await Promise.all(pending)
+    }
+
+    ;(async () => {
+      await modelLoad.current
+      if (stale()) return
+      await syncAssets()
+      if (stale()) return
+      syncBehaviors()
+      await syncAccessories()
+    })().catch(report)
+  }, [character, source, assetKey, behaviorKey, accessoryKey])
 
   return createElement('canvas', { ref: canvas, className: props.className, style: props.style, onClick: props.onClick })
 })

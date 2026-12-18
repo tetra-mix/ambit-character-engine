@@ -165,7 +165,7 @@ export class Accessories implements AccessoryController {
     return { handle: asset.handle!, anchor, transform, followMode, dynamics, materials: this.runtime.materials(asset.handle!) }
   }
 
-  async preload(options: AccessoryAssetOptions | string): Promise<void> {
+  async preload(options: AccessoryAssetOptions | string): Promise<string> {
     this.host.alive()
     let source = options as unknown
     let base: string | undefined
@@ -206,7 +206,8 @@ export class Accessories implements AccessoryController {
       }
       if (!existing.held && existing.handle !== undefined) this.runtime.holdAsset(existing.handle, true)
       existing.held = true
-      return existing.loading
+      await existing.loading
+      return id
     }
 
     const abort = new AbortController()
@@ -226,7 +227,8 @@ export class Accessories implements AccessoryController {
         asset.abort = undefined
       }
     })()
-    return asset.loading
+    await asset.loading
+    return id
   }
 
   unload(assetId: string): void {

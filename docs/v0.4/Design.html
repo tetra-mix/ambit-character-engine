@@ -976,7 +976,9 @@ Behavior の装備を入れ、現在の Activity
 <ul>
 <li><code>assets</code>: 増えたものを <code>preload</code>、消えたものを
 <code>unload</code> する。props で登録したものだけを外す。同じ
-URL・同じ指定は読み直さない。</li>
+URL・同じ指定は読み直さない。URL
+で登録したものも外せるように、<code>preload</code> は登録した Asset ID
+を返す（v0.3 では <code>void</code>）。</li>
 <li><code>behaviors</code>・<code>behaviorPatches</code>: Activity
 ごとに、どちらかが変われば <code>reset</code> → <code>override</code> →
 <code>patch</code> の順でやり直す。</li>

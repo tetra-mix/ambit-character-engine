@@ -174,7 +174,7 @@ export interface AttachmentInfo {
   materials: MaterialOverrides
 }
 export interface AccessoryController {
-  preload(options: AccessoryAssetOptions | string): Promise<void>
+  preload(options: AccessoryAssetOptions | string): Promise<string>
   unload(assetId: string): void
   attach(options: AttachmentOptions): Promise<string>
   equip(slot: string, options: AttachmentOptions): Promise<string>

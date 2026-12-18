@@ -404,7 +404,7 @@ interface AmbitCharacterProps {
 
 案は「Activity が要るアクセサリーを読み終えるまで Activity を保留する」としていたが、採らない。Activity はアプリの状態を表す表示で、遅い回線や読み込みの失敗で止まると状態が伝わらなくなる。代わりに、アセットが届いてから Behavior の装備を入れ、現在の Activity にもすぐ反映する（§9）。最後に揃う状態は同じ。
 
-- `assets`: 増えたものを `preload`、消えたものを `unload` する。props で登録したものだけを外す。同じ URL・同じ指定は読み直さない。
+- `assets`: 増えたものを `preload`、消えたものを `unload` する。props で登録したものだけを外す。同じ URL・同じ指定は読み直さない。URL で登録したものも外せるように、`preload` は登録した Asset ID を返す（v0.3 では `void`）。
 - `behaviors`・`behaviorPatches`: Activity ごとに、どちらかが変われば `reset` → `override` → `patch` の順でやり直す。
 - 依存するアセットの読み込み中は待ち、終わってから入れる。読み込みに失敗したアセットを使う定義は入れず、`onError` で知らせる。
 - 失敗した項目は「入れた」と記録しない。次に props が変わったとき、または `assets` が変わったときに入れ直す。

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>body { margin: 0 } canvas { width: 512px; height: 512px; display: block }</style>
+</head>
+<body>
+  <canvas id="a"></canvas>
+  <canvas id="b"></canvas>
+  <script type="module">
+    import { Character, CharacterError } from '../../dist/index.js'
+    window.Character = Character
+    window.CharacterError = CharacterError
+    window.ready = true
+  </script>
+</body>
+</html>

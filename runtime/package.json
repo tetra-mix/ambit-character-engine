@@ -21,7 +21,7 @@
     "build:ts": "tsc -p tsconfig.json",
     "test": "npm run test:native && npm run test:unit && npm run test:browser",
     "test:native": "cmake -S cpp -B build/native && cmake --build build/native && build/native/ace_tests",
-    "test:unit": "node --test test/unit/",
+    "test:unit": "node --test test/unit/*.test.mjs",
     "test:browser": "node test/browser/run.mjs",
     "example": "node test/browser/serve.mjs"
   },

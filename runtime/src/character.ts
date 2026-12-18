@@ -62,10 +62,6 @@ async function fetchConfig(config: Config | undefined, signal: AbortSignal): Pro
   return parseConfig(json)
 }
 
-function loadFailed(outcome: { code: CharacterError['code']; message: string }): CharacterError {
-  return new CharacterError(outcome.code, outcome.message)
-}
-
 function warningsToEvents(warnings: string[]): RuntimeEvent[] {
   return warnings.map(message => ({ type: 'warning', code: 'BINDING_MISSING', message }))
 }
@@ -107,7 +103,7 @@ export class Character {
     const outcome = runtime.load(bytes, parsed)
     if (!outcome.ok) {
       runtime.destroy()
-      throw loadFailed(outcome)
+      throw new CharacterError(outcome.code, outcome.message)
     }
 
     const character = new Character(runtime, canvas, fps)
@@ -130,7 +126,7 @@ export class Character {
     if (signal.aborted) throw signal.reason
     this.#load = undefined
     const outcome = this.#runtime.load(bytes, parsed)
-    if (!outcome.ok) throw loadFailed(outcome)
+    if (!outcome.ok) throw new CharacterError(outcome.code, outcome.message)
     this.#queue.push(...warningsToEvents(outcome.warnings))
     this.#requestDraw()
     this.#flush()
@@ -171,9 +167,8 @@ export class Character {
   on(listener: (event: RuntimeEvent) => void): () => void {
     this.#alive()
     if (typeof listener !== 'function') throw new TypeError('listener must be a function')
-    const wrapped = (event: RuntimeEvent) => listener(event)
-    this.#listeners.add(wrapped)
-    return () => { this.#listeners.delete(wrapped) }
+    this.#listeners.add(listener)
+    return () => { this.#listeners.delete(listener) }
   }
 
   pause(): void {
@@ -215,7 +210,7 @@ export class Character {
 
   #watch() {
     const canvas = this.#canvas
-    const listen = <K extends string>(target: EventTarget, type: K, fn: (e: Event) => void) => {
+    const listen = (target: EventTarget, type: string, fn: (e: Event) => void) => {
       target.addEventListener(type, fn)
       this.#cleanup.push(() => target.removeEventListener(type, fn))
     }

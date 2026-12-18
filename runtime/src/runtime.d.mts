@@ -40,7 +40,8 @@ export interface RuntimeModule {
   _ace_set_profile(instance: number, speed: number, intensity: number, idle: number, blink: number): void
   _ace_interact(instance: number, data: number, count: number): number
   _ace_pointer(instance: number, yaw: number, pitch: number): void
-  _ace_behavior_slot(instance: number, slot: number, asset: number): void
+  _ace_behavior_slot(instance: number, slot: number, asset: number, anchor: number, follow: number, transition: number,
+    transform: number): void
   _ace_behavior_set(instance: number, activity: number, data: number, count: number): number
   _ace_behavior_reset(instance: number, activity: number): void
   _ace_behavior_default(instance: number, activity: number, count: number): number

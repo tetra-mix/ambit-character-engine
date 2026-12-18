@@ -113,7 +113,7 @@ bool uploadAsset(Instance* in, GpuAsset& a) {
 }
 
 void retarget(Instance* in) {
-  Extent target = in->attachments.extent(in->frame, in->controller.behaviorAssets());
+  Extent target = in->attachments.extent(in->frame, in->controller.behaviorSlots());
   if (in->controller.halted()) {
     in->extent = in->extentFrom = in->extentTo = target;
     in->extentT = kExtentEase;
@@ -131,7 +131,7 @@ void sync(Instance* in) {
     in->accessoriesVersion = in->controller.accessoriesVersion();
     m.setBehaviorAttachments(in->controller.behaviorAccessories());
   }
-  for (int handle : m.collect(in->controller.behaviorAssets())) {
+  for (int handle : m.collect(in->controller.behaviorSlots())) {
     auto it = std::find_if(in->assets.begin(), in->assets.end(), [&](const GpuAsset& a) { return a.handle == handle; });
     if (it == in->assets.end()) continue;
     in->renderer.release(it->gpu);
@@ -222,7 +222,7 @@ EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
     in->warnings.push_back({WarningCode::AnchorMissing, "anchor " + name + " is not on this model"});
   }
   sync(in);
-  Extent target = in->attachments.extent(in->frame, in->controller.behaviorAssets());
+  Extent target = in->attachments.extent(in->frame, in->controller.behaviorSlots());
   in->extent = in->extentFrom = in->extentTo = target;
   in->extentT = kExtentEase;
   return kOk;
@@ -338,8 +338,9 @@ EMSCRIPTEN_KEEPALIVE int ace_attachment_shown(Instance* in, int id) { return in-
 EMSCRIPTEN_KEEPALIVE int ace_anchor_count(Instance* in) { return int(in->anchorNames.size()); }
 EMSCRIPTEN_KEEPALIVE const char* ace_anchor_name(Instance* in, int i) { return in->anchorNames[size_t(i)].c_str(); }
 
-EMSCRIPTEN_KEEPALIVE void ace_behavior_slot(Instance* in, const char* slot, int asset) {
-  in->stagedSlots.push_back({slot, asset});
+EMSCRIPTEN_KEEPALIVE void ace_behavior_slot(Instance* in, const char* slot, int asset, const char* anchor, int follow,
+                                           int transition, const float* t) {
+  in->stagedSlots.push_back({slot, asset, anchor, placement(t), FollowMode(follow), Transition(transition)});
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_behavior_set(Instance* in, int activity, const float* data, int count) {

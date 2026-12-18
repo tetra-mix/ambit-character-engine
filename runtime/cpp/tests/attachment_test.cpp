@@ -156,7 +156,7 @@ TEST("assets stay alive while anything refers to them") {
   CHECK(!m.alive(a));
 
   int b = addAsset(m, "face", false);
-  CHECK(m.collect({b}).empty());
+  CHECK(m.collect({SlotAsset{"eyewear", b}}).empty());
   CHECK(m.collect({}) == std::vector<int>{b});
 
   int held = addAsset(m);
@@ -180,7 +180,7 @@ TEST("the extent grows to hold a hat and a behavior asset") {
   Frame f = unitFrame();
   int hat = m.addAsset({"head", {}, FollowMode::Rigid}, glm::vec3(-0.2f, 0, -0.2f), glm::vec3(0.2f, 0.4f, 0.2f), true);
   CHECK_NEAR(m.extent(f, {}).top, 0.5, 1e-6);
-  CHECK_NEAR(m.extent(f, {hat}).top, 0.9, 1e-5);
+  CHECK_NEAR(m.extent(f, {SlotAsset{"headwear", hat}}).top, 0.9, 1e-5);
   m.attach(1, spec(hat, "headwear", "head"));
   Extent e = m.extent(f, {});
   CHECK_NEAR(e.top, 0.9, 1e-5);

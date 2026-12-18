@@ -1,7 +1,8 @@
 export { Character } from './character.js'
 export { CharacterError } from './types.js'
 export type {
-  AccessoryAssetOptions, AccessoryCompatibility, AccessoryController, AccessoryFit, CompatibilityStatus, Activity, AnchorDefinition, AnimationAction, AnimationGroup,
+  AccessoryAssetOptions, AccessoryCompatibility, AccessoryController, AccessoryEquipOptions, AccessoryFit, BehaviorAccessory, BehaviorPatch,
+  CompatibilityStatus, Activity, AnchorDefinition, AnimationAction, AnimationGroup,
   AnimationName, AttachmentInfo, AttachmentOptions, AttachmentSource, AttachmentTransition, BehaviorController,
   BehaviorDefinition, Binding, Channel, CharacterConfig, CharacterProfile, Config, ErrorCode, Expression, FollowMode,
   IdleBehavior, Interaction, InteractionConfig, InteractionController, InteractionSettings, Model, Motion, MotionInfo,

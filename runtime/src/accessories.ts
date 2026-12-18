@@ -1,3 +1,4 @@
+import type { AssetDefaults } from './behaviors.js'
 import { Check, NAME, isRecord } from './check.js'
 import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
@@ -125,11 +126,11 @@ export class Accessories implements AccessoryController {
 
   constructor(private readonly runtime: Runtime, private readonly host: Host) {}
 
-  behaviorAsset(id: string, where: string): number {
+  behaviorAsset(id: string, where: string): AssetDefaults {
     const asset = this.#ready(id)
     if (!asset) throw new CharacterError('UNKNOWN_ASSET', `${where}: asset ${id} has not been preloaded`)
-    if (!asset.defaults.anchor) throw new CharacterError('INVALID_BEHAVIOR', `${where}: asset ${id} has no anchor`)
-    return asset.handle!
+    const { anchor, transform, followMode } = asset.defaults
+    return { handle: asset.handle!, anchor, transform, followMode }
   }
 
   async preload(options: AccessoryAssetOptions | string): Promise<void> {

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <map>
 
@@ -279,7 +280,7 @@ TEST("accessories follow the activity and survive rapid switching") {
   d.onEnter = sequence({Motion::TurnToProfile});
   d.onExit = sequence({Motion::LittleHop});
   c.setBehavior(Activity::Searching, d);
-  CHECK(c.behaviorAssets() == std::vector<int>{7});
+  CHECK(c.behaviorSlots().size() == 1 && c.behaviorSlots()[0].asset == 7);
   uint32_t v = c.accessoriesVersion();
   c.setActivity(Activity::Searching);
   CHECK(c.accessoriesVersion() != v);
@@ -306,4 +307,31 @@ TEST("stop returns to None without playing the exit and keeps overrides") {
   CHECK(c.activityStarts() == before);
   CHECK(c.activity() == Activity::None);
   CHECK(c.behavior(Activity::Working).onExit.has_value());
+}
+
+TEST("changing only the accessories of the current activity keeps its animation running") {
+  BehaviorDefinition d;
+  d.onEnter = sequence({Motion::TurnToProfile});
+  auto start = [&] {
+    Controller c = eyed();
+    c.setBehavior(Activity::Searching, d);
+    c.setActivity(Activity::Searching);
+    record(c, 0.4f);
+    return c;
+  };
+  Controller untouched = start(), dressed = start(), changed = start();
+  BehaviorDefinition withHat = d;
+  withHat.accessories = {{"headwear", 7}};
+  uint32_t v = dressed.accessoriesVersion();
+  dressed.setBehavior(Activity::Searching, withHat);
+  CHECK(dressed.accessoriesVersion() != v);
+  CHECK(dressed.behaviorAccessories().size() == 1);
+  BehaviorDefinition hop = d;
+  hop.onEnter = sequence({Motion::LittleHop});
+  changed.setBehavior(Activity::Searching, hop);
+  for (Controller* c : {&untouched, &dressed, &changed}) record(*c, 0.5f);
+  auto yaw = [](const Controller& c) { return glm::degrees(glm::yaw(c.pose().rotate)); };
+  CHECK(std::abs(yaw(untouched)) > 5.0f);
+  CHECK_NEAR(yaw(dressed), yaw(untouched), 1e-4);
+  CHECK(std::abs(yaw(changed) - yaw(untouched)) > 5.0f);
 }

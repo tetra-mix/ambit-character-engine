@@ -24,12 +24,14 @@ struct Action {
   float speed = 1.0f;
   float intensity = 1.0f;
   float weight = 1.0f;
+  bool operator==(const Action&) const = default;
 };
 
 struct Group {
   GroupMode mode = GroupMode::Sequence;
   bool mirror = false;
   std::vector<Action> actions;
+  bool operator==(const Group&) const = default;
 };
 
 struct Idle {
@@ -39,11 +41,25 @@ struct Idle {
   float minInterval = 0.0f;
   float maxInterval = 0.0f;
   std::vector<Action> actions;
+  bool operator==(const Idle&) const = default;
+};
+
+enum class FollowMode : uint8_t { Rigid, Deform };
+enum class Transition : uint8_t { Instant, Pop, Scale };
+
+struct Placement {
+  glm::vec3 position{0.0f};
+  glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+  glm::vec3 scale{1.0f};
 };
 
 struct SlotAsset {
   std::string slot;
   int asset;
+  std::string anchor;
+  Placement transform;
+  FollowMode follow = FollowMode::Rigid;
+  Transition transition = Transition::Scale;
 };
 
 struct BehaviorDefinition {

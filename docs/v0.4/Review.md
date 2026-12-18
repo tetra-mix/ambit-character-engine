@@ -66,3 +66,6 @@
 | 同じサングラスが 2 体の目の間に合う（画素で測る） | browser `v0.4: the same sunglasses fit…` |
 | 互換性の判定と警告 | browser `v0.4: compatibility reports…` |
 | Fitting 付きの帽子が猫では v0.3 と同じ位置 | browser `v0.4: a fitted package on a character without measurements…` |
+| Behavior のスロットと基本の装着が同じ配置になる、付け替えだけの `setBehavior` で動きが止まらない | native `fitting_test.cpp`・`behavior_test.cpp` |
+| スロットの書き方（文字列・オプション・`visible: false`）と patch のマージ | unit `behaviors.test.mjs` |
+| patch が get() に反映され、誤りでは何も変わらず、実行中の活動の付け替えが描画に出る | browser `v0.4: behaviors.patch merges…` |

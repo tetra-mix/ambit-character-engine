@@ -54,6 +54,7 @@ struct AttachSpec {
   bool visible = true;
   Transition transition = Transition::Instant;
   std::vector<MaterialOverride> materials{};
+  std::optional<Dynamics> dynamics{};
 };
 
 enum class AttachStatus : uint8_t { Ok, UnknownAnchor, UnknownAsset, LimitExceeded };
@@ -94,6 +95,8 @@ class AttachmentManager {
 
   void setClock(bool halted, bool reduced);
   void update(float dt);
+  void simulate(const Pose& pose, const Frame& frame, float dt);
+  void resetDynamics();
   std::vector<RenderItem> renderItems(const Pose& pose, const Frame& frame) const;
   Extent extent(const Frame& frame, const std::vector<SlotAsset>& behaviorSlots) const;
   std::vector<int> collect(const std::vector<SlotAsset>& behaviorSlots);
@@ -112,6 +115,15 @@ class AttachmentManager {
     std::optional<Transition> pending;
   };
 
+  struct Spring {
+    bool ready = false;
+    float pending = 0.0f;
+    glm::vec3 position{0.0f}, velocity{0.0f}, lastPosition{0.0f};
+    glm::quat rotation{1, 0, 0, 0}, lastRotation{1, 0, 0, 0};
+    glm::vec3 spin{0.0f};
+    glm::vec3 offset{0.0f}, turn{0.0f};
+  };
+
   struct Visual {
     bool behavior;
     int id;
@@ -126,6 +138,8 @@ class AttachmentManager {
     float from = 1.0f;
     glm::mat4 local{1.0f};
     std::vector<MaterialOverride> materials{};
+    std::optional<Dynamics> dynamics{};
+    Spring spring{};
   };
 
   const Asset* asset(int handle) const;
@@ -141,6 +155,7 @@ class AttachmentManager {
   void enter(Visual& v, Transition kind);
   void sync();
   float scaleOf(const Visual& v) const;
+  void step(Visual& v, const glm::mat4& anchorFrame, float dt);
 
   std::vector<Asset> assets_;
   std::vector<Attachment> attachments_;

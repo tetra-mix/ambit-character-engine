@@ -824,6 +824,57 @@ test('v0.4: the same glasses are worn twice in different colors, and materials c
   return `two: green ${both.green}, blue ${both.blue}`
 })
 
+async function greenBox(page, b64) {
+  return page.evaluate(async b64 => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = c.getContext('2d')
+    ctx.drawImage(bitmap, 0, 0)
+    const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
+    let x = 0, y = 0, n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128 || d[i + 1] - Math.max(d[i], d[i + 2]) < 80) continue
+      x += (i / 4) % bitmap.width
+      y += Math.floor(i / 4 / bitmap.width)
+      n++
+    }
+    return { x: x / n, y: y / n, n }
+  }, b64)
+}
+
+test('v0.4: a hat with dynamics trails the motion and comes back to rest where a hat without them is', async page => {
+  const codes = await page.evaluate(async o => {
+    await make('a', o)
+    await make('b', o)
+    const green = { Hat: { color: '#00FF00' }, Band: { color: '#00FF00' } }
+    const loose = { frequency: 1, dampingRatio: 0.3, maxOffset: 0.2, maxAngle: 45 }
+    await a.accessories.equip('headwear', { asset: 'hat', materials: green, dynamics: loose })
+    await b.accessories.equip('headwear', { asset: 'hat', materials: green,
+      dynamics: { maxOffset: 0.2, maxAngle: 0, translationAxes: [false, false, false] } })
+    const codes = []
+    for (const dynamics of [{ frequency: 50 }, { maxOffset: 0.5 }, { translationAxes: [true] }]) {
+      try { await b.accessories.attach({ asset: 'hat', slot: 'other', dynamics }) } catch (e) { codes.push(e.code) }
+    }
+    return codes
+  }, { package: `${TEST_CHARACTERS}round/character.json`, assets: [`${ACC}hat/accessory.json`], behaviors: { None: {} } })
+  assert.deepEqual(codes, ['INVALID_ATTACHMENT', 'INVALID_ATTACHMENT', 'INVALID_ATTACHMENT'])
+  await sleep(300)
+  await page.evaluate(() => { a.play('Shimmy'); b.play('Shimmy') })
+  await sleep(350)
+  await page.evaluate(() => { a.pause(); b.pause() })
+  const [during, still] = [await greenBox(page, await shot(page, 'v04-dynamics-during', 'a')), await greenBox(page, await shot(page, '', 'b'))]
+  const moving = Math.hypot(during.x - still.x, during.y - still.y)
+  await page.evaluate(() => { a.resume(); b.resume() })
+  await sleep(3000)
+  await page.evaluate(() => { a.pause(); b.pause() })
+  const [after, rest] = [await greenBox(page, await shot(page, 'v04-dynamics-rest', 'a')), await greenBox(page, await shot(page, '', 'b'))]
+  const settled = Math.hypot(after.x - rest.x, after.y - rest.y)
+  assert.ok(during.n > 500 && after.n > 500, `hat pixels ${during.n}, ${after.n}`)
+  assert.ok(moving > 4, `the swaying hat is ${moving.toFixed(1)} px from the fixed one during the motion`)
+  assert.ok(settled < 1, `${settled.toFixed(2)} px apart at rest`)
+  return `${moving.toFixed(1)} px during, ${settled.toFixed(2)} px at rest`
+})
+
 let failed = 0
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))

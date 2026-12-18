@@ -336,7 +336,7 @@ href="Review.md">Review.md</a> にまとめた。</p>
 <li><strong>合意した方針</strong>　活動状態・単発動作・表情・自律動作を提供する。TypeScript
 を窓口とし、C++20 を Emscripten で Wasm 化する。描画は WebGL2
 を直接使う。</li>
-<li><strong>初版の範囲</strong>　CSV の全 11 状態を受け付け、12
+<li><strong>初版の範囲</strong>　CSV の全 11 状態を受け付け、36
 動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫と、モーフを持たない簡単な別モデルで成立させる。</li>
 <li><strong>後続候補</strong>　複合感情、視線追従、耳用ボーン、モデル内クリップ、外部モーション
 JSON。LLM、エディタ、アクセサリー、Worker、独自モデル形式は初版に含めない。</li>
@@ -392,10 +392,6 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 </tbody>
 </table>
 <table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>チャンネル</th>
@@ -409,107 +405,130 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 </tr>
 <tr class="even">
 <td>身体</td>
-<td>LookAround・CuriousTilt・SlowNod・LittleHop・SquishAndStretch・LittleShiver・TurnToProfile</td>
+<td>動作カタログで身体を使う動作</td>
 </tr>
 <tr class="odd">
 <td>左目</td>
-<td>Wink・DoubleBlink・EyesClosed・自動まばたき</td>
+<td>動作カタログで両目・左目を使う動作、自動まばたき</td>
 </tr>
 <tr class="even">
 <td>右目</td>
-<td>DoubleBlink・EyesClosed・自動まばたき</td>
+<td>動作カタログで両目を使う動作、自動まばたき</td>
 </tr>
 </tbody>
 </table>
 <p>新しい動作は、使うチャンネルすべてについて次を満たすときだけ始まる。</p>
 <ol type="1">
 <li>そのチャンネルが表情固定されていない。</li>
-<li>そのチャンネルが空いている、または今の動作の優先が新しい動作の優先以下。</li>
 </ol>
+<p>身体＋表情の動作（EyeSmile
+など）は、目のチャンネルを任意で使う。目がない、または表情固定された側の目は使わずに身体だけで始める。
+2.
+そのチャンネルが空いている、または今の動作の優先が新しい動作の優先以下。</p>
 <p>始まるときは、使うチャンネルの今の動作をすべて取り消す（明示再生なら
 cancelled を通知）。モデルが動かせない動作（目のないモデルの DoubleBlink
 など）は、どの出どころでも始めない。始まらないとき、明示再生は blocked
 を返し、活動状態の入場動作は省略し、継続中の仕草と自動まばたきはその時点から新しい間隔を引き直す。どの出どころも要求をためない。</p>
 <h3 id="状態の対応表">状態の対応表</h3>
-<p>継続中の間隔は、入場動作の終了（入場動作がなければ入場の時刻）または前の仕草の終了から数え、範囲内の一様乱数で決める。候補が複数あれば先頭から順に交互に選ぶ。状態を変えるまで継続し、入場動作は繰り返さない。</p>
+<p>継続中の間隔は、入場動作の終了（入場動作がなければ入場の時刻）または前の仕草の終了から数え、範囲内の一様乱数で決める。仕草は候補から一様乱数で選び、直前と同じ仕草は選ばない（候補が
+1
+つのときを除く）。左右の向きは毎回乱数で決める。状態を変えるまで継続し、入場動作は繰り返さない。</p>
 <table>
 <colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
 </colgroup>
 <thead>
 <tr class="header">
 <th>Activity</th>
 <th>入った直後</th>
 <th>継続中</th>
+<th>構え</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td>None</td>
 <td>中立へ戻る</td>
-<td>8〜14 秒ごとに LookAround</td>
+<td>8〜14 秒ごとに LookAround・RockToRest・DoubleBlink・EyeSmile</td>
+<td>なし</td>
 </tr>
 <tr class="even">
 <td>Working</td>
-<td>SlowNod</td>
-<td>5〜9 秒ごとに CuriousTilt</td>
+<td>KeyPress</td>
+<td>4〜8 秒ごとに KeyPress・LeanInToRead・SlowNod・ChinDip</td>
+<td>なし</td>
 </tr>
 <tr class="odd">
 <td>Searching</td>
 <td>LookAround</td>
 <td>2〜4 秒ごとに
-LookAround。毎回左右を反転し、入場が左回りなので最初の継続は右回り</td>
+LookAround・Peek・ReadBelow。左右は毎回反転し、入場が左回りなので最初の継続は右回り</td>
+<td>なし</td>
 </tr>
 <tr class="even">
 <td>Creating</td>
-<td>CuriousTilt</td>
-<td>4〜8 秒ごとに SlowNod と CuriousTilt</td>
+<td>SquishAndStretch</td>
+<td>3〜6 秒ごとに Shimmy・PerkLittleHop・CuriousTilt・DriftUp</td>
+<td>なし</td>
 </tr>
 <tr class="odd">
 <td>Payment</td>
-<td>中立へ戻る</td>
-<td>基本動作のみ。決済の成否は表現しない</td>
+<td>TakeABow</td>
+<td>6〜10 秒ごとに MeetingListen・DoubleBlink</td>
+<td>目 0.1、pitch 3°、浮遊なし</td>
 </tr>
 <tr class="even">
 <td>Thinking</td>
 <td>CuriousTilt</td>
-<td>3〜6 秒ごとに LookAround と CuriousTilt</td>
+<td>3〜6 秒ごとに
+ThinkingConsideringTwoOptions・WatchOverhead・ThinkingInspecting・LookUpAndNod</td>
+<td>なし</td>
 </tr>
 <tr class="odd">
 <td>NeedsInput</td>
-<td>中立へ戻る</td>
-<td>6〜10 秒ごとに DoubleBlink</td>
+<td>ComeCloser</td>
+<td>4〜7 秒ごとに LeanCloser・DoubleTake・CuriousTilt・DoubleBlink</td>
+<td>pitch −5°</td>
 </tr>
 <tr class="even">
 <td>Ready</td>
 <td>LittleHop</td>
-<td>基本動作のみ</td>
+<td>6〜10 秒ごとに EyeSmile・SquishAndStretch</td>
+<td>なし</td>
 </tr>
 <tr class="odd">
 <td>Paused</td>
-<td>その姿勢で静止</td>
-<td>時計を止め、状態変更を待つ</td>
+<td>SlowToOpen</td>
+<td>6〜10 秒ごとに ChinDip・SlowToOpen</td>
+<td>目 0.85、pitch 10°、縦倍率 0.97、呼吸周期 1.8 倍、浮遊なし</td>
 </tr>
 <tr class="even">
 <td>Error</td>
 <td>LittleShiver</td>
-<td>中立で待機。震えは繰り返さない</td>
+<td>5〜8 秒ごとに ThinkingDisagreeing・ChinDip</td>
+<td>なし</td>
 </tr>
 <tr class="odd">
 <td>Throttled</td>
-<td>浮遊を止める</td>
-<td>呼吸の周期を 1.5 倍にする</td>
+<td>ChinDip</td>
+<td>6〜10 秒ごとに RockToRest・Squint</td>
+<td>目 0.35、pitch 5°、縦倍率 0.985、呼吸周期 1.5 倍、浮遊なし</td>
 </tr>
 </tbody>
 </table>
+<p>構えは状態が続くあいだ動作の下に敷く姿勢で、状態を変えると毎秒 6
+の割合で新しい値へ寄せる。目の値は閉眼率の下限で、動作の閉眼率 w は 構え
++ (1 − 構え) × w になる。pitch
+は身体の回転の後に掛け、縦倍率は呼吸と同じく乗算する。表情固定した目には構えを掛けない。決済の成否は表現しない。</p>
 <p>「中立へ戻る」は、活動状態から出た身体の動作を取り消し、120 ms
 で中立に戻すこと。明示再生には触れない。</p>
 <p>状態を変えると、旧状態の予約と、旧状態が出した身体と目の動作を取り消す。同じ状態の再指定は無視する。アプリは処理結果を文字やアクセシブルな
 UI
 でも通知する。キャラクターの仕草だけで成功、失敗、確認要求を伝えない。</p>
-<h3 id="初版の動作カタログ">初版の動作カタログ</h3>
+<h3 id="動作カタログ">動作カタログ</h3>
 <p>値はすべて intensity と speed が 1 のとき。intensity
 は振幅（目は閉じる深さ）に掛け、speed は時間を割る。キーフレームの間は
 smoothstep で補間する。角度の向きは次のとおり。</p>
@@ -610,14 +629,170 @@ t/0.45)² で減衰</td>
 <td>2 秒</td>
 <td>yaw 0 → 90°（0.6 秒）→ 保持（1.4 秒まで）→ 0</td>
 </tr>
+<tr class="odd">
+<td>RockToRest</td>
+<td>身体</td>
+<td>2.4 秒</td>
+<td>roll 8° × sin(2π·1.1t) × (1 − t/2.4)²</td>
+</tr>
+<tr class="even">
+<td>Peek</td>
+<td>身体</td>
+<td>1.6 秒</td>
+<td>台形 0.35 / 0.5 秒。yaw 18°、roll −10°、横移動 0.06</td>
+</tr>
+<tr class="odd">
+<td>LeanCloser</td>
+<td>身体</td>
+<td>1.8 秒</td>
+<td>台形 0.5 / 0.5 秒。pitch 10°、拡大 1.04</td>
+</tr>
+<tr class="even">
+<td>ComeCloser</td>
+<td>身体</td>
+<td>2 秒</td>
+<td>台形 0.6 / 0.6 秒。拡大 1.08、pitch −4°</td>
+</tr>
+<tr class="odd">
+<td>WatchOverhead</td>
+<td>身体</td>
+<td>2 秒</td>
+<td>台形 0.5 / 0.6 秒。pitch −18°。yaw 0（0.5 秒）→ 8°（0.95 秒）→
+−8°（1.4 秒）→ 0</td>
+</tr>
+<tr class="even">
+<td>ReadBelow</td>
+<td>身体</td>
+<td>2.6 秒</td>
+<td>台形 0.4 / 0.5 秒。pitch 14°。yaw −10°（0.4 秒）→ 10°（1.1 秒）→
+−10°（1.25 秒）→ 10°（2.1 秒）→ 0 を台形に掛ける</td>
+</tr>
+<tr class="odd">
+<td>EyeSmile</td>
+<td>身体＋表情</td>
+<td>1.4 秒</td>
+<td>台形 0.25 / 0.35 秒。両目 0.55、pitch −3°、roll 4°、縦倍率 1.02</td>
+</tr>
+<tr class="even">
+<td>Squint</td>
+<td>両目</td>
+<td>1.4 秒</td>
+<td>台形 0.2 / 0.3 秒。両目 0.5</td>
+</tr>
+<tr class="odd">
+<td>SlowToOpen</td>
+<td>両目</td>
+<td>1.6 秒</td>
+<td>閉眼率 0 → 1（0.12 秒）→ 保持（0.42 秒まで）→ 0</td>
+</tr>
+<tr class="even">
+<td>OneEyeAtATime</td>
+<td>両目</td>
+<td>0.9 秒</td>
+<td>0〜0.4 秒に左目、0.45〜0.85
+秒に右目の閉じて開く山。反転時は右目から</td>
+</tr>
+<tr class="odd">
+<td>DoubleTake</td>
+<td>身体</td>
+<td>1.6 秒</td>
+<td>yaw 0 → 25°（0.3 秒）→ 0（0.55〜0.7 秒）→ 35°（0.8 秒）→ 保持（1.2
+秒まで）→ 0</td>
+</tr>
+<tr class="even">
+<td>LookUpAndNod</td>
+<td>身体</td>
+<td>1.8 秒</td>
+<td>pitch 0 → −14°（0.45 秒）→ 保持（0.75 秒まで）→ 8°（1.05 秒）→
+0（1.3 秒）→ 6°（1.5 秒）→ 0</td>
+</tr>
+<tr class="odd">
+<td>ChinDip</td>
+<td>身体</td>
+<td>0.7 秒</td>
+<td>pitch 0 → 8°（0.25 秒）→ 0</td>
+</tr>
+<tr class="even">
+<td>TakeABow</td>
+<td>身体</td>
+<td>2 秒</td>
+<td>台形 0.6 / 0.8 秒。pitch 28°、高さ −0.02</td>
+</tr>
+<tr class="odd">
+<td>PerkLittleHop</td>
+<td>身体</td>
+<td>1.1 秒</td>
+<td>LittleHop を 0.55 秒に縮め、高さ 0.6h で 2 回</td>
+</tr>
+<tr class="even">
+<td>Shimmy</td>
+<td>身体</td>
+<td>1.2 秒</td>
+<td>roll 6° × sin(2π·3.3t)、横移動 0.015 × sin(2π·3.3t)。どちらも 1.2
+秒の山で包む</td>
+</tr>
+<tr class="odd">
+<td>Pirouette</td>
+<td>身体</td>
+<td>1.4 秒</td>
+<td>yaw 0 → 360°（smoothstep）、高さ 0.04 の山</td>
+</tr>
+<tr class="even">
+<td>DriftUp</td>
+<td>身体</td>
+<td>2.4 秒</td>
+<td>台形 1 / 1 秒。高さ 0.08</td>
+</tr>
+<tr class="odd">
+<td>KeyPress</td>
+<td>身体</td>
+<td>1.2 秒</td>
+<td>0.3 秒ごとの山で pitch 6°、縦倍率 1 − 0.02</td>
+</tr>
+<tr class="even">
+<td>LeanInToRead</td>
+<td>身体</td>
+<td>2.4 秒</td>
+<td>台形 0.5 / 0.5 秒。pitch 12°、拡大 1.05。yaw −6°（0.5 秒）→ 6°（1.2
+秒）→ −6°（1.9 秒）→ 0 を台形に掛ける</td>
+</tr>
+<tr class="odd">
+<td>MeetingListen</td>
+<td>身体</td>
+<td>3 秒</td>
+<td>台形 0.5 / 0.6 秒で roll 5°。pitch 0（0.6 秒）→ 6°（1.0 秒）→ 0（1.4
+秒）→ 6°（1.9 秒）→ 0（2.3 秒）</td>
+</tr>
+<tr class="even">
+<td>ThinkingInspecting</td>
+<td>身体＋表情</td>
+<td>2.2 秒</td>
+<td>台形 0.45 / 0.5 秒。roll 10°、pitch 6°、拡大 1.05、両目 0.45</td>
+</tr>
+<tr class="odd">
+<td>ThinkingConsideringTwoOptions</td>
+<td>身体</td>
+<td>2.8 秒</td>
+<td>yaw 0 → 20°（0.4 秒）→ 保持（1 秒まで）→ −20°（1.5 秒）→ 保持（2.2
+秒まで）→ 0。roll は yaw の 0.3 倍</td>
+</tr>
+<tr class="even">
+<td>ThinkingDisagreeing</td>
+<td>身体＋表情</td>
+<td>1.2 秒</td>
+<td>yaw 12° × sin(2π·2.5t)、両目 0.3。どちらも 1.2 秒の山で包む</td>
+</tr>
 </tbody>
 </table>
 <p>閉じて開く山は、u を 0〜1 に正規化した時間として smoothstep(1 − |2u −
-1|)。自動まばたきは 3〜7 秒間隔、0.25 秒の山を両目に使う。</p>
+1|)。台形 a / b は a 秒で 0 から 1 へ上がり、終わりの b 秒で 0
+へ戻る係数で、表の振幅に掛ける。反転は
+yaw・roll・横移動の符号を逆にする。拡大は回転中心まわりの等方な倍率で、最大
+1.08。自動まばたきは 3〜7 秒間隔、0.25 秒の山を両目に使う。</p>
 <p>基本動作は位相 φ を毎フレーム経過時間 ÷
 周期だけ進める。周期を変えても姿勢は跳ばない。呼吸と浮遊の振幅（play の
-intensity を含む）は 0.5 秒かけて目標に寄せる。Throttled
-では浮遊の振幅を 0、呼吸の周期を 1.5 倍にする。</p>
+intensity を含む）は 0.5
+秒かけて目標に寄せる。浮遊と呼吸周期は状態の構えに従う。</p>
 <h3 id="割り込みと合成">割り込みと合成</h3>
 <ol type="1">
 <li>チャンネルの動作が途中で取り消されたら、その時点の値から次の値（新しい動作、なければ中立）へ、身体は
@@ -627,7 +802,8 @@ Ry·Rx·Rz
 の順で掛ける。補間は四元数の最短経路を使う。毎フレーム基準姿勢から計算し、変形を累積させない。</li>
 <li>左右の閉眼率は別々に解決する。表情固定した側は固定値をそのまま使う。</li>
 <li>進行中の明示再生は状態変更で止めない。活動状態 Paused
-では時計ごと止まり、解除後に続きから動く。</li>
+も他の状態と同じく時計を進め、うとうとした構えで仕草を出す。時計を止めるのは
+SDK の pause。</li>
 </ol>
 <p><strong>例</strong>　Thinking 中に Wink
 を再生すると、首の傾き（身体）は続き、左目だけが閉じる。Wink 中に Ready
@@ -658,8 +834,8 @@ Ry·Rx·Rz
 <tr class="even">
 <td>play</td>
 <td>speed は 0.25〜3、intensity は 0〜1、既定は両方 1。開始時は
-started、チャンネルやモーフが足りなければ unsupported、停止中・活動状態
-Paused・§2 の開始条件を満たさないときは
+started、チャンネルやモーフが足りなければ unsupported、停止中・§2
+の開始条件を満たさないときは
 blocked。基本動作を指定すると、速度と強度を更新して started を返す</td>
 </tr>
 <tr class="odd">
@@ -776,7 +952,7 @@ INVALID_MODEL。</li>
 に正規化する。回転は境界箱の中心、伸縮は底面の中心を基準にする。縦倍率 s
 のとき横と奥行きは 1/√s にして体積を保つ。</li>
 <li>枠は回転中心からの外接球の半径 r で決める。左右と下に 1.1r
-を取る。上は 1.1r と、底から全高の 1.12
+を取る。上は 1.1r と、底から全高の 1.14
 倍（最大の伸びと呼吸）の高さの大きいほうに jumpHeight を足す。Canvas
 の縦横比に合わせて短い側を広げる。どの回転でもはみ出さず、動作中に枠は動かない。</li>
 </ul>
@@ -869,8 +1045,8 @@ GPU 資源を作り直す。作り直しに失敗したら CONTEXT_LOST
 </tr>
 <tr class="even">
 <td>2　動作</td>
-<td>固定時計で 12
-動作の開始・極値・終了を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink
+<td>固定時計で 36
+動作の開始・極値・終了と、終了後の中立・枠内を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink
 中は左目と左反射だけが変形する</td>
 </tr>
 <tr class="odd">
@@ -881,7 +1057,7 @@ GPU 資源を作り直す。作り直しに失敗したら CONTEXT_LOST
 </tr>
 <tr class="even">
 <td>4　モデル交換</td>
-<td>猫 → モーフのない球体 → 猫で 12 → 9 → 12 動作。球体で Wink は
+<td>猫 → モーフのない球体 → 猫で 36 → 30 → 36 動作。球体で Wink は
 unsupported。交換失敗時は直前のモデルを操作可能</td>
 </tr>
 <tr class="odd">
@@ -912,52 +1088,75 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <h2 id="付録-a-typescript-型定義">付録 A　TypeScript 型定義</h2>
 <div class="sourceCode" id="cb4"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Activity <span class="op">=</span> <span class="st">&#39;None&#39;</span> <span class="op">|</span> <span class="st">&#39;Working&#39;</span> <span class="op">|</span> <span class="st">&#39;Searching&#39;</span> <span class="op">|</span> <span class="st">&#39;Creating&#39;</span> <span class="op">|</span> <span class="st">&#39;Payment&#39;</span> <span class="op">|</span> <span class="st">&#39;Thinking&#39;</span> <span class="op">|</span> <span class="st">&#39;NeedsInput&#39;</span> <span class="op">|</span> <span class="st">&#39;Ready&#39;</span> <span class="op">|</span> <span class="st">&#39;Paused&#39;</span> <span class="op">|</span> <span class="st">&#39;Error&#39;</span> <span class="op">|</span> <span class="st">&#39;Throttled&#39;</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Motion <span class="op">=</span> <span class="st">&#39;Breathe&#39;</span> <span class="op">|</span> <span class="st">&#39;Float&#39;</span> <span class="op">|</span> <span class="st">&#39;DoubleBlink&#39;</span> <span class="op">|</span> <span class="st">&#39;EyesClosed&#39;</span> <span class="op">|</span> <span class="st">&#39;Wink&#39;</span> <span class="op">|</span> <span class="st">&#39;LookAround&#39;</span> <span class="op">|</span> <span class="st">&#39;CuriousTilt&#39;</span> <span class="op">|</span> <span class="st">&#39;SlowNod&#39;</span> <span class="op">|</span> <span class="st">&#39;LittleHop&#39;</span> <span class="op">|</span> <span class="st">&#39;SquishAndStretch&#39;</span> <span class="op">|</span> <span class="st">&#39;LittleShiver&#39;</span> <span class="op">|</span> <span class="st">&#39;TurnToProfile&#39;</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Expression <span class="op">=</span> <span class="st">&#39;blinkLeft&#39;</span> <span class="op">|</span> <span class="st">&#39;blinkRight&#39;</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Binding <span class="op">=</span> { node<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> target<span class="op">:</span> <span class="dt">string</span> }</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> CharacterConfig {</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  version<span class="op">:</span> <span class="dv">1</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  expressions<span class="op">?:</span> <span class="bu">Partial</span><span class="op">&lt;</span><span class="bu">Record</span><span class="op">&lt;</span>Expression<span class="op">,</span> Binding[]<span class="op">&gt;&gt;</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  motion<span class="op">?:</span> { jumpHeight<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> tiltDegrees<span class="op">?:</span> <span class="dt">number</span> }</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Model <span class="op">=</span> string <span class="op">|</span> <span class="bu">ArrayBuffer</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Config <span class="op">=</span> string <span class="op">|</span> CharacterConfig</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> Options {</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">HTMLCanvasElement</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  model<span class="op">:</span> Model</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  config<span class="op">?:</span> Config</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  autoPlay<span class="op">?:</span> <span class="dt">boolean</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  fps<span class="op">?:</span> <span class="dv">30</span> <span class="op">|</span> <span class="dv">60</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Result <span class="op">=</span> <span class="st">&#39;started&#39;</span> <span class="op">|</span> <span class="st">&#39;unsupported&#39;</span> <span class="op">|</span> <span class="st">&#39;blocked&#39;</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> ErrorCode <span class="op">=</span> <span class="st">&#39;WEBGL_UNAVAILABLE&#39;</span> <span class="op">|</span> <span class="st">&#39;FETCH_FAILED&#39;</span> <span class="op">|</span> <span class="st">&#39;INVALID_MODEL&#39;</span> <span class="op">|</span> <span class="st">&#39;UNSUPPORTED_MODEL&#39;</span> <span class="op">|</span> <span class="st">&#39;INVALID_CONFIG&#39;</span> <span class="op">|</span> <span class="st">&#39;CONTEXT_LOST&#39;</span></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> WarningCode <span class="op">=</span> <span class="st">&#39;BINDING_MISSING&#39;</span></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">declare</span> <span class="kw">class</span> CharacterError <span class="kw">extends</span> <span class="bu">Error</span> {</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>  <span class="kw">readonly</span> code<span class="op">:</span> ErrorCode</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> RuntimeEvent <span class="op">=</span></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;start&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion }</span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;end&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion<span class="op">;</span> reason<span class="op">:</span> <span class="st">&#39;finished&#39;</span> <span class="op">|</span> <span class="st">&#39;cancelled&#39;</span> }</span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;warning&#39;</span><span class="op">;</span> code<span class="op">:</span> WarningCode<span class="op">;</span> message<span class="op">:</span> <span class="dt">string</span> }</span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;error&#39;</span><span class="op">;</span> code<span class="op">:</span> ErrorCode<span class="op">;</span> message<span class="op">:</span> <span class="dt">string</span> }</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">declare</span> <span class="kw">class</span> Character {</span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  <span class="kw">private</span> <span class="kw">constructor</span>()</span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  <span class="kw">static</span> <span class="fu">create</span>(options<span class="op">:</span> Options)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span>Character<span class="op">&gt;</span></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">loadModel</span>(model<span class="op">:</span> Model<span class="op">,</span> config<span class="op">?:</span> Config)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setActivity</span>(activity<span class="op">:</span> Activity)<span class="op">:</span> <span class="dt">void</span></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">play</span>(motion<span class="op">:</span> Motion<span class="op">,</span> options<span class="op">?:</span> { speed<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> intensity<span class="op">?:</span> <span class="dt">number</span> })<span class="op">:</span> Result</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setExpression</span>(key<span class="op">:</span> Expression<span class="op">,</span> weight<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span>)<span class="op">:</span> <span class="dt">boolean</span></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getAnimations</span>()<span class="op">:</span> Motion[]</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getExpressions</span>()<span class="op">:</span> Expression[]</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">on</span>(listener<span class="op">:</span> (event<span class="op">:</span> RuntimeEvent) <span class="kw">=&gt;</span> <span class="dt">void</span>)<span class="op">:</span> () <span class="kw">=&gt;</span> <span class="dt">void</span></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pause</span>()<span class="op">:</span> <span class="dt">void</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">resume</span>()<span class="op">:</span> <span class="dt">void</span></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>()<span class="op">:</span> <span class="dt">void</span></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>  <span class="fu">destroy</span>()<span class="op">:</span> <span class="dt">void</span></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;RockToRest&#39;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;Peek&#39;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;LeanCloser&#39;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ComeCloser&#39;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;WatchOverhead&#39;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ReadBelow&#39;</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;EyeSmile&#39;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;Squint&#39;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;SlowToOpen&#39;</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;OneEyeAtATime&#39;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;DoubleTake&#39;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;LookUpAndNod&#39;</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ChinDip&#39;</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;TakeABow&#39;</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;PerkLittleHop&#39;</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;Shimmy&#39;</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;Pirouette&#39;</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;DriftUp&#39;</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;KeyPress&#39;</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;LeanInToRead&#39;</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;MeetingListen&#39;</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ThinkingInspecting&#39;</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ThinkingConsideringTwoOptions&#39;</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> <span class="st">&#39;ThinkingDisagreeing&#39;</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Expression <span class="op">=</span> <span class="st">&#39;blinkLeft&#39;</span> <span class="op">|</span> <span class="st">&#39;blinkRight&#39;</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Binding <span class="op">=</span> { node<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> target<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> CharacterConfig {</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  version<span class="op">:</span> <span class="dv">1</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  expressions<span class="op">?:</span> <span class="bu">Partial</span><span class="op">&lt;</span><span class="bu">Record</span><span class="op">&lt;</span>Expression<span class="op">,</span> Binding[]<span class="op">&gt;&gt;</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  motion<span class="op">?:</span> { jumpHeight<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> tiltDegrees<span class="op">?:</span> <span class="dt">number</span> }</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Model <span class="op">=</span> string <span class="op">|</span> <span class="bu">ArrayBuffer</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Config <span class="op">=</span> string <span class="op">|</span> CharacterConfig</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> Options {</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">HTMLCanvasElement</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>  model<span class="op">:</span> Model</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>  config<span class="op">?:</span> Config</span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>  autoPlay<span class="op">?:</span> <span class="dt">boolean</span></span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>  fps<span class="op">?:</span> <span class="dv">30</span> <span class="op">|</span> <span class="dv">60</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Result <span class="op">=</span> <span class="st">&#39;started&#39;</span> <span class="op">|</span> <span class="st">&#39;unsupported&#39;</span> <span class="op">|</span> <span class="st">&#39;blocked&#39;</span></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> ErrorCode <span class="op">=</span> <span class="st">&#39;WEBGL_UNAVAILABLE&#39;</span> <span class="op">|</span> <span class="st">&#39;FETCH_FAILED&#39;</span> <span class="op">|</span> <span class="st">&#39;INVALID_MODEL&#39;</span> <span class="op">|</span> <span class="st">&#39;UNSUPPORTED_MODEL&#39;</span> <span class="op">|</span> <span class="st">&#39;INVALID_CONFIG&#39;</span> <span class="op">|</span> <span class="st">&#39;CONTEXT_LOST&#39;</span></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> WarningCode <span class="op">=</span> <span class="st">&#39;BINDING_MISSING&#39;</span></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">declare</span> <span class="kw">class</span> CharacterError <span class="kw">extends</span> <span class="bu">Error</span> {</span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>  <span class="kw">readonly</span> code<span class="op">:</span> ErrorCode</span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> RuntimeEvent <span class="op">=</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;start&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion }</span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;end&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion<span class="op">;</span> reason<span class="op">:</span> <span class="st">&#39;finished&#39;</span> <span class="op">|</span> <span class="st">&#39;cancelled&#39;</span> }</span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;warning&#39;</span><span class="op">;</span> code<span class="op">:</span> WarningCode<span class="op">;</span> message<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;error&#39;</span><span class="op">;</span> code<span class="op">:</span> ErrorCode<span class="op">;</span> message<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">declare</span> <span class="kw">class</span> Character {</span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>  <span class="kw">private</span> <span class="kw">constructor</span>()</span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>  <span class="kw">static</span> <span class="fu">create</span>(options<span class="op">:</span> Options)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span>Character<span class="op">&gt;</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>  <span class="fu">loadModel</span>(model<span class="op">:</span> Model<span class="op">,</span> config<span class="op">?:</span> Config)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span></span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setActivity</span>(activity<span class="op">:</span> Activity)<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">play</span>(motion<span class="op">:</span> Motion<span class="op">,</span> options<span class="op">?:</span> { speed<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> intensity<span class="op">?:</span> <span class="dt">number</span> })<span class="op">:</span> Result</span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setExpression</span>(key<span class="op">:</span> Expression<span class="op">,</span> weight<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span>)<span class="op">:</span> <span class="dt">boolean</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getAnimations</span>()<span class="op">:</span> Motion[]</span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getExpressions</span>()<span class="op">:</span> Expression[]</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>  <span class="fu">on</span>(listener<span class="op">:</span> (event<span class="op">:</span> RuntimeEvent) <span class="kw">=&gt;</span> <span class="dt">void</span>)<span class="op">:</span> () <span class="kw">=&gt;</span> <span class="dt">void</span></span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pause</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>  <span class="fu">resume</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>  <span class="fu">destroy</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
 <h2 id="付録-b-csv-全-66-件の対応">付録 B　CSV 全 66 件の対応</h2>
-<p>動作 55 件のうち初版 12 件、次期候補 28 件、仕様未確認 15
-件。活動状態 11 件は初版で全件を扱う。説明列は提供 CSV
-の記述を保持した。</p>
+<p>動作 55 件のうち実装 36 件、次期候補 4 件、仕様未確認 15 件。活動状態
+11 件は初版で全件を扱う。説明列は提供 CSV の記述を保持した。</p>
 <table>
 <thead>
 <tr class="header">
@@ -1008,15 +1207,15 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>待機</td>
 <td>RockToRest</td>
 <td>揺れて落ち着く</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>視線・関心</td>
 <td>Peek</td>
 <td>覗く</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>視線・関心</td>
@@ -1029,29 +1228,29 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>視線・関心</td>
 <td>LeanCloser</td>
 <td>身を乗り出す</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>視線・関心</td>
 <td>ComeCloser</td>
 <td>近づく</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>視線・関心</td>
 <td>WatchOverhead</td>
 <td>上方を見る</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>視線・関心</td>
 <td>ReadBelow</td>
 <td>下方を読む</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>表情</td>
@@ -1064,15 +1263,15 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>表情</td>
 <td>EyeSmile</td>
 <td>目で笑う</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体＋表情</td>
 </tr>
 <tr class="odd">
 <td>表情</td>
 <td>Squint</td>
 <td>目を細める</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>表情</td>
 </tr>
 <tr class="even">
 <td>表情</td>
@@ -1085,22 +1284,22 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>表情</td>
 <td>SlowToOpen</td>
 <td>ゆっくり目を開くと推測</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>表情</td>
 </tr>
 <tr class="even">
 <td>表情</td>
 <td>OneEyeAtATime</td>
 <td>片目ずつ動かすと推測</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>表情</td>
 </tr>
 <tr class="odd">
 <td>反応</td>
 <td>DoubleTake</td>
 <td>二度見する</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>反応</td>
@@ -1113,15 +1312,15 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>反応</td>
 <td>LookUpAndNod</td>
 <td>見上げて頷く</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>反応</td>
 <td>ChinDip</td>
 <td>顎を引く</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>反応</td>
@@ -1141,8 +1340,8 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>挨拶</td>
 <td>TakeABow</td>
 <td>お辞儀する</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>身体</td>
@@ -1155,8 +1354,8 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>身体</td>
 <td>PerkLittleHop</td>
 <td>活気よく小さく跳ねる</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>身体</td>
@@ -1169,8 +1368,8 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>身体</td>
 <td>Shimmy</td>
 <td>身体を小刻みに揺らす</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>身体</td>
@@ -1190,8 +1389,8 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>身体</td>
 <td>Pirouette</td>
 <td>くるりと回転する</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>身体</td>
@@ -1204,50 +1403,50 @@ UI の遅延が確認された場合に Worker を検討する。</p>
 <td>身体</td>
 <td>DriftUp</td>
 <td>上方へ漂う</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>作業</td>
 <td>KeyPress</td>
 <td>キーを押すしぐさ</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>作業</td>
 <td>LeanInToRead</td>
 <td>身を乗り出して読む</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="odd">
 <td>作業</td>
 <td>MeetingListen</td>
 <td>会議を聞く</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>思考</td>
 <td>ThinkingInspecting</td>
 <td>精査する</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体＋表情</td>
 </tr>
 <tr class="odd">
 <td>思考</td>
 <td>ThinkingConsideringTwoOptions</td>
 <td>2つの選択肢を検討する</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体</td>
 </tr>
 <tr class="even">
 <td>思考</td>
 <td>ThinkingDisagreeing</td>
 <td>異論・疑念を示す</td>
-<td>次期候補</td>
-<td>—</td>
+<td>実装対象</td>
+<td>身体＋表情</td>
 </tr>
 <tr class="odd">
 <td>詳細不明</td>

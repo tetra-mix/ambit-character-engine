@@ -13,30 +13,51 @@ struct ActivityPlan {
   float minInterval;
   float maxInterval;
   std::vector<Motion> gestures;
-  bool alternateMirror;
+  bool alternateMirror = false;
 };
 
 ActivityPlan planFor(Activity activity) {
+  using M = Motion;
   switch (activity) {
-    case Activity::None: return {std::nullopt, 8, 14, {Motion::LookAround}, false};
-    case Activity::Working: return {Motion::SlowNod, 5, 9, {Motion::CuriousTilt}, false};
-    case Activity::Searching: return {Motion::LookAround, 2, 4, {Motion::LookAround}, true};
-    case Activity::Creating: return {Motion::CuriousTilt, 4, 8, {Motion::SlowNod, Motion::CuriousTilt}, false};
-    case Activity::Thinking: return {Motion::CuriousTilt, 3, 6, {Motion::LookAround, Motion::CuriousTilt}, false};
-    case Activity::NeedsInput: return {std::nullopt, 6, 10, {Motion::DoubleBlink}, false};
-    case Activity::Ready: return {Motion::LittleHop, 0, 0, {}, false};
-    case Activity::Error: return {Motion::LittleShiver, 0, 0, {}, false};
-    case Activity::Payment:
-    case Activity::Paused:
-    case Activity::Throttled: return {std::nullopt, 0, 0, {}, false};
+    case Activity::None: return {std::nullopt, 8, 14, {M::LookAround, M::RockToRest, M::DoubleBlink, M::EyeSmile}};
+    case Activity::Working: return {M::KeyPress, 4, 8, {M::KeyPress, M::LeanInToRead, M::SlowNod, M::ChinDip}};
+    case Activity::Searching: return {M::LookAround, 2, 4, {M::LookAround, M::Peek, M::ReadBelow}, true};
+    case Activity::Creating: return {M::SquishAndStretch, 3, 6, {M::Shimmy, M::PerkLittleHop, M::CuriousTilt, M::DriftUp}};
+    case Activity::Payment: return {M::TakeABow, 6, 10, {M::MeetingListen, M::DoubleBlink}};
+    case Activity::Thinking:
+      return {M::CuriousTilt, 3, 6,
+              {M::ThinkingConsideringTwoOptions, M::WatchOverhead, M::ThinkingInspecting, M::LookUpAndNod}};
+    case Activity::NeedsInput: return {M::ComeCloser, 4, 7, {M::LeanCloser, M::DoubleTake, M::CuriousTilt, M::DoubleBlink}};
+    case Activity::Ready: return {M::LittleHop, 6, 10, {M::EyeSmile, M::SquishAndStretch}};
+    case Activity::Paused: return {M::SlowToOpen, 6, 10, {M::ChinDip, M::SlowToOpen}};
+    case Activity::Error: return {M::LittleShiver, 5, 8, {M::ThinkingDisagreeing, M::ChinDip}};
+    case Activity::Throttled: return {M::ChinDip, 6, 10, {M::RockToRest, M::Squint}};
   }
   return {};
 }
 
+struct Mood {
+  float eye = 0.0f;
+  float pitch = 0.0f;
+  float sink = 1.0f;
+  float breathePeriod = 1.0f;
+  bool floating = true;
+};
+
+Mood moodFor(Activity activity) {
+  switch (activity) {
+    case Activity::Payment: return {0.1f, 3.0f, 1.0f, 1.0f, false};
+    case Activity::NeedsInput: return {0.0f, -5.0f, 1.0f, 1.0f, true};
+    case Activity::Paused: return {0.85f, 10.0f, 0.97f, 1.8f, false};
+    case Activity::Throttled: return {0.35f, 5.0f, 0.985f, 1.5f, false};
+    default: return {};
+  }
+}
+
 constexpr float kBodyBlend = 0.12f;
 constexpr float kEyeBlend = 0.04f;
-constexpr float kThrottledBreathe = 1.5f;
 constexpr float kAmplitudeRamp = 0.5f;
+constexpr float kMoodRate = 6.0f;
 
 float blendDuration(int channel) { return channel == Body ? kBodyBlend : kEyeBlend; }
 
@@ -53,7 +74,7 @@ float Controller::uniform(float lo, float hi) {
 }
 
 bool Controller::supports(Motion motion) const {
-  ChannelMask c = motionDef(motion).channels;
+  ChannelMask c = motionDef(motion).required;
   if ((c & bit(EyeL)) && !caps_.eye[0]) return false;
   if ((c & bit(EyeR)) && !caps_.eye[1]) return false;
   return true;
@@ -82,10 +103,10 @@ void Controller::setActivity(Activity activity) {
   activityTimer_ = Timer::Off;
   cancelWhere([](const Track& t) { return t.source == Source::Activity; });
   activity_ = activity;
-  candidate_ = 0;
+  lastGesture_ = std::nullopt;
   nextMirror_ = false;
   const ActivityPlan plan = planFor(activity);
-  bool bodyAllowed = !reduced_ || !plan.entry || motionDef(*plan.entry).channels != bit(Body);
+  bool bodyAllowed = !reduced_ || !plan.entry || !(motionDef(*plan.entry).channels & bit(Body));
   if (plan.entry && bodyAllowed && tryStart(*plan.entry, false, Source::Activity, 1, 1, nextMirror_)) {
     if (plan.alternateMirror) nextMirror_ = !nextMirror_;
     activityTimer_ = Timer::WaitingTrack;
@@ -106,11 +127,19 @@ void Controller::startActivityTimer() {
 
 void Controller::fireActivityGesture() {
   const ActivityPlan plan = planFor(activity_);
-  Motion motion = plan.gestures[candidate_ % plan.gestures.size()];
-  bool allowed = !(reduced_ && (motionDef(motion).channels & bit(Body)));
-  bool mirror = plan.alternateMirror && nextMirror_;
-  if (allowed && tryStart(motion, false, Source::Activity, 1, 1, mirror)) {
-    candidate_++;
+  std::vector<Motion> choices;
+  for (Motion m : plan.gestures) {
+    bool allowed = supports(m) && !(reduced_ && (motionDef(m).channels & bit(Body)));
+    if (allowed && (m != lastGesture_ || plan.gestures.size() == 1)) choices.push_back(m);
+  }
+  if (choices.empty()) {
+    startActivityTimer();
+    return;
+  }
+  Motion motion = choices[std::min(size_t(uniform(0, float(choices.size()))), choices.size() - 1)];
+  bool mirror = plan.alternateMirror ? nextMirror_ : uniform(0, 1) < 0.5f;
+  if (tryStart(motion, false, Source::Activity, 1, 1, mirror)) {
+    lastGesture_ = motion;
     if (plan.alternateMirror) nextMirror_ = !nextMirror_;
     activityTimer_ = Timer::WaitingTrack;
     return;
@@ -136,7 +165,13 @@ PlayResult Controller::play(Motion motion, float speed, float intensity) {
 
 bool Controller::tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror) {
   if (!autoBlink && !supports(motion)) return false;
-  ChannelMask channels = autoBlink ? ChannelMask(bit(EyeL) | bit(EyeR)) : motionDef(motion).channels;
+  const MotionDef def = motionDef(motion);
+  ChannelMask channels = autoBlink ? ChannelMask(bit(EyeL) | bit(EyeR)) : def.channels;
+  for (int e = 0; e < 2; e++) {
+    ChannelMask eye = bit(Channel(EyeL + e));
+    bool optional = !autoBlink && !(def.required & eye);
+    if (optional && (!caps_.eye[e] || lock_[e])) channels &= ChannelMask(~eye);
+  }
   if ((channels & bit(EyeL)) && lock_[0]) return false;
   if ((channels & bit(EyeR)) && lock_[1]) return false;
   for (const Track& t : tracks_) {
@@ -206,8 +241,9 @@ void Controller::stop() {
   clearMotions();
   amplitude_[0] = amplitude_[1] = 1.0f;
   activity_ = Activity::None;
-  candidate_ = 0;
+  lastGesture_ = std::nullopt;
   nextMirror_ = false;
+  mood_ = CurrentMood{};
   breathePhase_ = floatPhase_ = 0.0f;
   startActivityTimer();
   blinkDue_ = uniform(3, 7);
@@ -225,10 +261,15 @@ void Controller::setReducedMotion(bool reduced) {
 void Controller::update(float dt) {
   if (!clockRuns() || dt <= 0.0f) return;
 
-  float breathePeriod = kBreathePeriod * (activity_ == Activity::Throttled ? kThrottledBreathe : 1.0f);
+  const Mood mood = moodFor(activity_);
+  float follow = std::min(1.0f, dt * kMoodRate);
+  mood_.eye += (mood.eye - mood_.eye) * follow;
+  mood_.pitch += (mood.pitch - mood_.pitch) * follow;
+  mood_.sink += (mood.sink - mood_.sink) * follow;
+  float breathePeriod = kBreathePeriod * mood.breathePeriod;
   breathePhase_ = std::fmod(breathePhase_ + dt * baseSpeed_[0] / breathePeriod, 1.0f);
   floatPhase_ = std::fmod(floatPhase_ + dt * baseSpeed_[1] / kFloatPeriod, 1.0f);
-  bool floating = activity_ != Activity::Throttled && !reduced_;
+  bool floating = mood.floating && !reduced_;
   const float target[2] = {baseIntensity_[0], floating ? baseIntensity_[1] : 0.0f};
   for (int i = 0; i < 2; i++) {
     amplitude_[i] += std::clamp(target[i] - amplitude_[i], -dt / kAmplitudeRamp, dt / kAmplitudeRamp);
@@ -276,6 +317,7 @@ MotionSample Controller::channels() const {
     out.body.translate = glm::mix(f.translate, out.body.translate, a);
     out.body.rotate = glm::slerp(f.rotate, out.body.rotate, a);
     out.body.scaleY = f.scaleY + (out.body.scaleY - f.scaleY) * a;
+    out.body.grow = f.grow + (out.body.grow - f.grow) * a;
   }
   for (int e = 0; e < 2; e++) {
     float r = blend_.remaining[EyeL + e];
@@ -283,7 +325,6 @@ MotionSample Controller::channels() const {
       float a = smoothstep01(1.0f - r / kEyeBlend);
       out.eye[e] = blend_.from.eye[e] + (out.eye[e] - blend_.from.eye[e]) * a;
     }
-    if (lock_[e]) out.eye[e] = *lock_[e];
   }
   return out;
 }
@@ -295,10 +336,12 @@ Pose Controller::pose() const {
   float lift = kFloatHeight * amplitude_[1] * std::sin(tau * floatPhase_);
   Pose p;
   p.translate = s.body.translate + glm::vec3(0, lift, 0);
-  p.rotate = s.body.rotate;
-  p.scaleY = s.body.scaleY * breathe;
-  p.eye[0] = s.eye[0];
-  p.eye[1] = s.eye[1];
+  p.rotate = s.body.rotate * glm::angleAxis(glm::radians(mood_.pitch), glm::vec3(1, 0, 0));
+  p.scaleY = s.body.scaleY * breathe * mood_.sink;
+  p.grow = s.body.grow;
+  for (int e = 0; e < 2; e++) {
+    p.eye[e] = lock_[e] ? *lock_[e] : mood_.eye + (1.0f - mood_.eye) * s.eye[e];
+  }
   return p;
 }
 

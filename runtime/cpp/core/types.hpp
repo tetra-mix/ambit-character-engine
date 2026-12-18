@@ -14,8 +14,11 @@ inline constexpr int kActivityCount = 11;
 enum class Motion : uint8_t {
   Breathe, Float, DoubleBlink, EyesClosed, Wink, LookAround, CuriousTilt, SlowNod, LittleHop,
   SquishAndStretch, LittleShiver, TurnToProfile,
+  RockToRest, Peek, LeanCloser, ComeCloser, WatchOverhead, ReadBelow, EyeSmile, Squint, SlowToOpen,
+  OneEyeAtATime, DoubleTake, LookUpAndNod, ChinDip, TakeABow, PerkLittleHop, Shimmy, Pirouette, DriftUp,
+  KeyPress, LeanInToRead, MeetingListen, ThinkingInspecting, ThinkingConsideringTwoOptions, ThinkingDisagreeing,
 };
-inline constexpr int kMotionCount = 12;
+inline constexpr int kMotionCount = 36;
 
 enum class Source : uint8_t { Idle = 1, Activity = 2, Play = 3 };
 
@@ -30,12 +33,14 @@ struct BodyOffset {
   glm::vec3 translate{0.0f};
   glm::quat rotate{1.0f, 0.0f, 0.0f, 0.0f};
   float scaleY = 1.0f;
+  float grow = 1.0f;
 };
 
 struct Pose {
   glm::vec3 translate{0.0f};
   glm::quat rotate{1.0f, 0.0f, 0.0f, 0.0f};
   float scaleY = 1.0f;
+  float grow = 1.0f;
   float eye[2] = {0.0f, 0.0f};
 };
 

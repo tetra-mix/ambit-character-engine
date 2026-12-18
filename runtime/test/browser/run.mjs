@@ -84,7 +84,7 @@ const test = (name, fn) => tests.push({ name, fn })
 
 test('stage 1: the cat appears front and side with a transparent background', async page => {
   const started = Date.now()
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 12)
+  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 36)
   const createMs = Date.now() - started
   await sleep(300)
   const front = await analyze(page, await shot(page, 'cat-front'))
@@ -128,9 +128,9 @@ test('stage 2: play reports one start and one end', async page => {
 })
 
 test('stage 4: cat → sphere → cat changes the available motions', async page => {
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 12)
+  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 36)
   await page.evaluate((s, c) => a.loadModel(s, c), SPHERE, CAT_CONFIG)
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 9)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 30)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'unsupported')
   assert.equal(await page.evaluate(() => a.setExpression('blinkLeft', 1)), false)
   assert.equal(await page.evaluate(() => events.a.filter(e => e.code === 'BINDING_MISSING').length), 4)
@@ -138,7 +138,7 @@ test('stage 4: cat → sphere → cat changes the available motions', async page
   const sphere = await analyze(page, await shot(page, 'sphere'))
   assert.equal(sphere.center, 255)
   await page.evaluate((m, c) => a.loadModel(m, c), CAT, CAT_CONFIG)
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 12)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 36)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'started')
 })
 
@@ -153,7 +153,7 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 12)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 36)
   assert.equal(await page.evaluate(() => a.play('LookAround')), 'started')
 })
 
@@ -164,7 +164,7 @@ test('stage 4: a newer loadModel aborts the older one', async page => {
     const newer = a.loadModel(cat, config).then(() => 'resolved', e => e.name)
     return [await older, await newer, a.getAnimations().length]
   }, SPHERE, CAT, CAT_CONFIG)
-  assert.deepEqual(result, ['AbortError', 'resolved', 12])
+  assert.deepEqual(result, ['AbortError', 'resolved', 36])
 })
 
 test('stage 5: overlapping pause and hidden tab do not fast-forward', async page => {
@@ -193,7 +193,7 @@ test('stage 5: overlapping pause and hidden tab do not fast-forward', async page
 
 test('stage 5: two characters are independent', async page => {
   await page.evaluate(m => Promise.all([make('a', { model: m[0], config: m[1] }), make('b', { model: m[0], config: m[1] })]), [CAT, CAT_CONFIG])
-  await page.evaluate(() => { a.setActivity('Paused'); a.play('Wink'); b.play('Wink') })
+  await page.evaluate(() => { a.pause(); a.play('Wink'); b.play('Wink') })
   await page.waitForFunction(() => events.b.length >= 2, { timeout: 30000 })
   const result = await page.evaluate(() => [events.a.length, events.b.length])
   assert.deepEqual(result, [0, 2])

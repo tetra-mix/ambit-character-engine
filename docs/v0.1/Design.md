@@ -51,7 +51,7 @@ canvas.onclick = () => { cat.play("Wink") }
 ### 範囲と前提
 
 - **合意した方針**　活動状態・単発動作・表情・自律動作を提供する。TypeScript を窓口とし、C++20 を Emscripten で Wasm 化する。描画は WebGL2 を直接使う。
-- **初版の範囲**　CSV の全 11 状態を受け付け、12 動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫と、モーフを持たない簡単な別モデルで成立させる。
+- **初版の範囲**　CSV の全 11 状態を受け付け、36 動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫と、モーフを持たない簡単な別モデルで成立させる。
 - **後続候補**　複合感情、視線追従、耳用ボーン、モデル内クリップ、外部モーション JSON。LLM、エディタ、アクセサリー、Worker、独自モデル形式は初版に含めない。
 - **根拠**　動作と状態の一覧は [coverage.csv](coverage.csv)。動作の時間と形は §2 の数値を正とする。Orbit の内部構造や動作仕様は参照していない。この文書は独自実装の仕様とする。
 
@@ -85,40 +85,44 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 | チャンネル | 動作 |
 |---|---|
 | 基本 | Breathe・Float。常に動き、占有の競合はない |
-| 身体 | LookAround・CuriousTilt・SlowNod・LittleHop・SquishAndStretch・LittleShiver・TurnToProfile |
-| 左目 | Wink・DoubleBlink・EyesClosed・自動まばたき |
-| 右目 | DoubleBlink・EyesClosed・自動まばたき |
+| 身体 | 動作カタログで身体を使う動作 |
+| 左目 | 動作カタログで両目・左目を使う動作、自動まばたき |
+| 右目 | 動作カタログで両目を使う動作、自動まばたき |
 
 新しい動作は、使うチャンネルすべてについて次を満たすときだけ始まる。
 
 1. そのチャンネルが表情固定されていない。
+
+身体＋表情の動作（EyeSmile など）は、目のチャンネルを任意で使う。目がない、または表情固定された側の目は使わずに身体だけで始める。
 2. そのチャンネルが空いている、または今の動作の優先が新しい動作の優先以下。
 
 始まるときは、使うチャンネルの今の動作をすべて取り消す（明示再生なら cancelled を通知）。モデルが動かせない動作（目のないモデルの DoubleBlink など）は、どの出どころでも始めない。始まらないとき、明示再生は blocked を返し、活動状態の入場動作は省略し、継続中の仕草と自動まばたきはその時点から新しい間隔を引き直す。どの出どころも要求をためない。
 
 ### 状態の対応表
 
-継続中の間隔は、入場動作の終了（入場動作がなければ入場の時刻）または前の仕草の終了から数え、範囲内の一様乱数で決める。候補が複数あれば先頭から順に交互に選ぶ。状態を変えるまで継続し、入場動作は繰り返さない。
+継続中の間隔は、入場動作の終了（入場動作がなければ入場の時刻）または前の仕草の終了から数え、範囲内の一様乱数で決める。仕草は候補から一様乱数で選び、直前と同じ仕草は選ばない（候補が 1 つのときを除く）。左右の向きは毎回乱数で決める。状態を変えるまで継続し、入場動作は繰り返さない。
 
-| Activity | 入った直後 | 継続中 |
-|---|---|---|
-| None | 中立へ戻る | 8〜14 秒ごとに LookAround |
-| Working | SlowNod | 5〜9 秒ごとに CuriousTilt |
-| Searching | LookAround | 2〜4 秒ごとに LookAround。毎回左右を反転し、入場が左回りなので最初の継続は右回り |
-| Creating | CuriousTilt | 4〜8 秒ごとに SlowNod と CuriousTilt |
-| Payment | 中立へ戻る | 基本動作のみ。決済の成否は表現しない |
-| Thinking | CuriousTilt | 3〜6 秒ごとに LookAround と CuriousTilt |
-| NeedsInput | 中立へ戻る | 6〜10 秒ごとに DoubleBlink |
-| Ready | LittleHop | 基本動作のみ |
-| Paused | その姿勢で静止 | 時計を止め、状態変更を待つ |
-| Error | LittleShiver | 中立で待機。震えは繰り返さない |
-| Throttled | 浮遊を止める | 呼吸の周期を 1.5 倍にする |
+| Activity | 入った直後 | 継続中 | 構え |
+|---|---|---|---|
+| None | 中立へ戻る | 8〜14 秒ごとに LookAround・RockToRest・DoubleBlink・EyeSmile | なし |
+| Working | KeyPress | 4〜8 秒ごとに KeyPress・LeanInToRead・SlowNod・ChinDip | なし |
+| Searching | LookAround | 2〜4 秒ごとに LookAround・Peek・ReadBelow。左右は毎回反転し、入場が左回りなので最初の継続は右回り | なし |
+| Creating | SquishAndStretch | 3〜6 秒ごとに Shimmy・PerkLittleHop・CuriousTilt・DriftUp | なし |
+| Payment | TakeABow | 6〜10 秒ごとに MeetingListen・DoubleBlink | 目 0.1、pitch 3°、浮遊なし |
+| Thinking | CuriousTilt | 3〜6 秒ごとに ThinkingConsideringTwoOptions・WatchOverhead・ThinkingInspecting・LookUpAndNod | なし |
+| NeedsInput | ComeCloser | 4〜7 秒ごとに LeanCloser・DoubleTake・CuriousTilt・DoubleBlink | pitch −5° |
+| Ready | LittleHop | 6〜10 秒ごとに EyeSmile・SquishAndStretch | なし |
+| Paused | SlowToOpen | 6〜10 秒ごとに ChinDip・SlowToOpen | 目 0.85、pitch 10°、縦倍率 0.97、呼吸周期 1.8 倍、浮遊なし |
+| Error | LittleShiver | 5〜8 秒ごとに ThinkingDisagreeing・ChinDip | なし |
+| Throttled | ChinDip | 6〜10 秒ごとに RockToRest・Squint | 目 0.35、pitch 5°、縦倍率 0.985、呼吸周期 1.5 倍、浮遊なし |
+
+構えは状態が続くあいだ動作の下に敷く姿勢で、状態を変えると毎秒 6 の割合で新しい値へ寄せる。目の値は閉眼率の下限で、動作の閉眼率 w は 構え + (1 − 構え) × w になる。pitch は身体の回転の後に掛け、縦倍率は呼吸と同じく乗算する。表情固定した目には構えを掛けない。決済の成否は表現しない。
 
 「中立へ戻る」は、活動状態から出た身体の動作を取り消し、120 ms で中立に戻すこと。明示再生には触れない。
 
 状態を変えると、旧状態の予約と、旧状態が出した身体と目の動作を取り消す。同じ状態の再指定は無視する。アプリは処理結果を文字やアクセシブルな UI でも通知する。キャラクターの仕草だけで成功、失敗、確認要求を伝えない。
 
-### 初版の動作カタログ
+### 動作カタログ
 
 値はすべて intensity と speed が 1 のとき。intensity は振幅（目は閉じる深さ）に掛け、speed は時間を割る。キーフレームの間は smoothstep で補間する。角度の向きは次のとおり。
 
@@ -140,17 +144,41 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 | SquishAndStretch | 身体 | 0.75 秒 | 縦倍率 1 → 0.85（0.25 秒）→ 1.1（0.5 秒）→ 1 |
 | LittleShiver | 身体 | 0.45 秒 | 横移動 0.02 × sin(2π·8t) と roll −3° × sin(2π·8t)。どちらも (1 − t/0.45)² で減衰 |
 | TurnToProfile | 身体 | 2 秒 | yaw 0 → 90°（0.6 秒）→ 保持（1.4 秒まで）→ 0 |
+| RockToRest | 身体 | 2.4 秒 | roll 8° × sin(2π·1.1t) × (1 − t/2.4)² |
+| Peek | 身体 | 1.6 秒 | 台形 0.35 / 0.5 秒。yaw 18°、roll −10°、横移動 0.06 |
+| LeanCloser | 身体 | 1.8 秒 | 台形 0.5 / 0.5 秒。pitch 10°、拡大 1.04 |
+| ComeCloser | 身体 | 2 秒 | 台形 0.6 / 0.6 秒。拡大 1.08、pitch −4° |
+| WatchOverhead | 身体 | 2 秒 | 台形 0.5 / 0.6 秒。pitch −18°。yaw 0（0.5 秒）→ 8°（0.95 秒）→ −8°（1.4 秒）→ 0 |
+| ReadBelow | 身体 | 2.6 秒 | 台形 0.4 / 0.5 秒。pitch 14°。yaw −10°（0.4 秒）→ 10°（1.1 秒）→ −10°（1.25 秒）→ 10°（2.1 秒）→ 0 を台形に掛ける |
+| EyeSmile | 身体＋表情 | 1.4 秒 | 台形 0.25 / 0.35 秒。両目 0.55、pitch −3°、roll 4°、縦倍率 1.02 |
+| Squint | 両目 | 1.4 秒 | 台形 0.2 / 0.3 秒。両目 0.5 |
+| SlowToOpen | 両目 | 1.6 秒 | 閉眼率 0 → 1（0.12 秒）→ 保持（0.42 秒まで）→ 0 |
+| OneEyeAtATime | 両目 | 0.9 秒 | 0〜0.4 秒に左目、0.45〜0.85 秒に右目の閉じて開く山。反転時は右目から |
+| DoubleTake | 身体 | 1.6 秒 | yaw 0 → 25°（0.3 秒）→ 0（0.55〜0.7 秒）→ 35°（0.8 秒）→ 保持（1.2 秒まで）→ 0 |
+| LookUpAndNod | 身体 | 1.8 秒 | pitch 0 → −14°（0.45 秒）→ 保持（0.75 秒まで）→ 8°（1.05 秒）→ 0（1.3 秒）→ 6°（1.5 秒）→ 0 |
+| ChinDip | 身体 | 0.7 秒 | pitch 0 → 8°（0.25 秒）→ 0 |
+| TakeABow | 身体 | 2 秒 | 台形 0.6 / 0.8 秒。pitch 28°、高さ −0.02 |
+| PerkLittleHop | 身体 | 1.1 秒 | LittleHop を 0.55 秒に縮め、高さ 0.6h で 2 回 |
+| Shimmy | 身体 | 1.2 秒 | roll 6° × sin(2π·3.3t)、横移動 0.015 × sin(2π·3.3t)。どちらも 1.2 秒の山で包む |
+| Pirouette | 身体 | 1.4 秒 | yaw 0 → 360°（smoothstep）、高さ 0.04 の山 |
+| DriftUp | 身体 | 2.4 秒 | 台形 1 / 1 秒。高さ 0.08 |
+| KeyPress | 身体 | 1.2 秒 | 0.3 秒ごとの山で pitch 6°、縦倍率 1 − 0.02 |
+| LeanInToRead | 身体 | 2.4 秒 | 台形 0.5 / 0.5 秒。pitch 12°、拡大 1.05。yaw −6°（0.5 秒）→ 6°（1.2 秒）→ −6°（1.9 秒）→ 0 を台形に掛ける |
+| MeetingListen | 身体 | 3 秒 | 台形 0.5 / 0.6 秒で roll 5°。pitch 0（0.6 秒）→ 6°（1.0 秒）→ 0（1.4 秒）→ 6°（1.9 秒）→ 0（2.3 秒） |
+| ThinkingInspecting | 身体＋表情 | 2.2 秒 | 台形 0.45 / 0.5 秒。roll 10°、pitch 6°、拡大 1.05、両目 0.45 |
+| ThinkingConsideringTwoOptions | 身体 | 2.8 秒 | yaw 0 → 20°（0.4 秒）→ 保持（1 秒まで）→ −20°（1.5 秒）→ 保持（2.2 秒まで）→ 0。roll は yaw の 0.3 倍 |
+| ThinkingDisagreeing | 身体＋表情 | 1.2 秒 | yaw 12° × sin(2π·2.5t)、両目 0.3。どちらも 1.2 秒の山で包む |
 
-閉じて開く山は、u を 0〜1 に正規化した時間として smoothstep(1 − |2u − 1|)。自動まばたきは 3〜7 秒間隔、0.25 秒の山を両目に使う。
+閉じて開く山は、u を 0〜1 に正規化した時間として smoothstep(1 − |2u − 1|)。台形 a / b は a 秒で 0 から 1 へ上がり、終わりの b 秒で 0 へ戻る係数で、表の振幅に掛ける。反転は yaw・roll・横移動の符号を逆にする。拡大は回転中心まわりの等方な倍率で、最大 1.08。自動まばたきは 3〜7 秒間隔、0.25 秒の山を両目に使う。
 
-基本動作は位相 φ を毎フレーム経過時間 ÷ 周期だけ進める。周期を変えても姿勢は跳ばない。呼吸と浮遊の振幅（play の intensity を含む）は 0.5 秒かけて目標に寄せる。Throttled では浮遊の振幅を 0、呼吸の周期を 1.5 倍にする。
+基本動作は位相 φ を毎フレーム経過時間 ÷ 周期だけ進める。周期を変えても姿勢は跳ばない。呼吸と浮遊の振幅（play の intensity を含む）は 0.5 秒かけて目標に寄せる。浮遊と呼吸周期は状態の構えに従う。
 
 ### 割り込みと合成
 
 1. チャンネルの動作が途中で取り消されたら、その時点の値から次の値（新しい動作、なければ中立）へ、身体は 120 ms、目は 40 ms で smoothstep で移る。
 2. 移動は加算、伸縮は乗算、回転は yaw・pitch・roll から作った四元数を Ry·Rx·Rz の順で掛ける。補間は四元数の最短経路を使う。毎フレーム基準姿勢から計算し、変形を累積させない。
 3. 左右の閉眼率は別々に解決する。表情固定した側は固定値をそのまま使う。
-4. 進行中の明示再生は状態変更で止めない。活動状態 Paused では時計ごと止まり、解除後に続きから動く。
+4. 進行中の明示再生は状態変更で止めない。活動状態 Paused も他の状態と同じく時計を進め、うとうとした構えで仕草を出す。時計を止めるのは SDK の pause。
 
 **例**　Thinking 中に Wink を再生すると、首の傾き（身体）は続き、左目だけが閉じる。Wink 中に Ready になれば、首かしげ（活動状態）を取り消してジャンプへ移り、左目は予定どおり開く。Ready が連続通知されても再度跳ねない。SlowNod を play した直後に Ready になると、身体が明示再生に使われているのでジャンプは省略する。
 
@@ -161,7 +189,7 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 | 操作 | 規約 |
 |---|---|
 | create | GLB と任意の設定を取得し、GPU 転送と初回描画の後に解決。既定は自動再生、60 fps 上限、透明背景、None |
-| play | speed は 0.25〜3、intensity は 0〜1、既定は両方 1。開始時は started、チャンネルやモーフが足りなければ unsupported、停止中・活動状態 Paused・§2 の開始条件を満たさないときは blocked。基本動作を指定すると、速度と強度を更新して started を返す |
+| play | speed は 0.25〜3、intensity は 0〜1、既定は両方 1。開始時は started、チャンネルやモーフが足りなければ unsupported、停止中・§2 の開始条件を満たさないときは blocked。基本動作を指定すると、速度と強度を更新して started を返す |
 | setActivity | 未知の名前は TypeError。停止中も即座に反映し、時計が進み始めたときから入場動作を始める |
 | setExpression | 0 は開眼、1 は閉眼。null で固定を解除。対応しないモデルは false。固定した側を使う目の動作は取り消す |
 | getAnimations / getExpressions | 今のモデルで再生できる動作と表情を返す。順序に意味はない |
@@ -215,7 +243,7 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 
 - Y 上、正面 +Z、カメラは +Z 側の正投影。ノード階層と元の姿勢はそのまま使い、ランタイムはその上の仮想ルートにだけ姿勢を掛ける。
 - 静止時（モーフは既定値）の全頂点の境界箱から全高を 1 に正規化する。回転は境界箱の中心、伸縮は底面の中心を基準にする。縦倍率 s のとき横と奥行きは 1/√s にして体積を保つ。
-- 枠は回転中心からの外接球の半径 r で決める。左右と下に 1.1r を取る。上は 1.1r と、底から全高の 1.12 倍（最大の伸びと呼吸）の高さの大きいほうに jumpHeight を足す。Canvas の縦横比に合わせて短い側を広げる。どの回転でもはみ出さず、動作中に枠は動かない。
+- 枠は回転中心からの外接球の半径 r で決める。左右と下に 1.1r を取る。上は 1.1r と、底から全高の 1.14 倍（最大の伸びと呼吸）の高さの大きいほうに jumpHeight を足す。Canvas の縦横比に合わせて短い側を広げる。どの回転でもはみ出さず、動作中に枠は動かない。
 
 ## 5. 実装の境界
 
@@ -249,9 +277,9 @@ SDK が経過時間を渡す → C++ が停止理由を確認 → 予約した�
 | 段階 | 実装と合格条件 |
 |---|---|
 | 1　表示 | npm のパッケージを空の TypeScript アプリに導入。Three.js なしで猫の正面・側面に目と反射が表示され、背景が透過する |
-| 2　動作 | 固定時計で 12 動作の開始・極値・終了を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink 中は左目と左反射だけが変形する |
+| 2　動作 | 固定時計で 36 動作の開始・極値・終了と、終了後の中立・枠内を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink 中は左目と左反射だけが変形する |
 | 3　振る舞い | 全 11 状態を順に切り替える。Thinking → Wink → Ready の重なり、Ready の重複、同一チャンネルの割り込み、終了通知の回数、Throttled 切り替えで姿勢が跳ばないことを検査 |
-| 4　モデル交換 | 猫 → モーフのない球体 → 猫で 12 → 9 → 12 動作。球体で Wink は unsupported。交換失敗時は直前のモデルを操作可能 |
+| 4　モデル交換 | 猫 → モーフのない球体 → 猫で 36 → 30 → 36 動作。球体で Wink は unsupported。交換失敗時は直前のモデルを操作可能 |
 | 5　安定性 | pause と非表示を重ねてから復帰。停止時間の早送りなし。2 体の状態が独立。破棄後に描画やイベントが残らない |
 | 6　配布 | ESM、型定義、Wasm、サンプル、依存ライセンスを同梱。Chrome・Safari・Firefox・Edge と iOS Safari・Android Chrome の検証結果を記録 |
 
@@ -268,6 +296,30 @@ SDK が経過時間を渡す → C++ が停止理由を確認 → 予約した�
 ```ts
 export type Activity = 'None' | 'Working' | 'Searching' | 'Creating' | 'Payment' | 'Thinking' | 'NeedsInput' | 'Ready' | 'Paused' | 'Error' | 'Throttled'
 export type Motion = 'Breathe' | 'Float' | 'DoubleBlink' | 'EyesClosed' | 'Wink' | 'LookAround' | 'CuriousTilt' | 'SlowNod' | 'LittleHop' | 'SquishAndStretch' | 'LittleShiver' | 'TurnToProfile'
+  | 'RockToRest'
+  | 'Peek'
+  | 'LeanCloser'
+  | 'ComeCloser'
+  | 'WatchOverhead'
+  | 'ReadBelow'
+  | 'EyeSmile'
+  | 'Squint'
+  | 'SlowToOpen'
+  | 'OneEyeAtATime'
+  | 'DoubleTake'
+  | 'LookUpAndNod'
+  | 'ChinDip'
+  | 'TakeABow'
+  | 'PerkLittleHop'
+  | 'Shimmy'
+  | 'Pirouette'
+  | 'DriftUp'
+  | 'KeyPress'
+  | 'LeanInToRead'
+  | 'MeetingListen'
+  | 'ThinkingInspecting'
+  | 'ThinkingConsideringTwoOptions'
+  | 'ThinkingDisagreeing'
 export type Expression = 'blinkLeft' | 'blinkRight'
 export type Binding = { node: string; target: string }
 export interface CharacterConfig {
@@ -314,7 +366,7 @@ export declare class Character {
 
 ## 付録 B　CSV 全 66 件の対応
 
-動作 55 件のうち初版 12 件、次期候補 28 件、仕様未確認 15 件。活動状態 11 件は初版で全件を扱う。説明列は提供 CSV の記述を保持した。
+動作 55 件のうち実装 36 件、次期候補 4 件、仕様未確認 15 件。活動状態 11 件は初版で全件を扱う。説明列は提供 CSV の記述を保持した。
 
 |区分|名称|説明|計画|制御|
 |---|---|---|---|---|
@@ -323,41 +375,41 @@ export declare class Character {
 |待機|LookAround|周囲を見回す|実装対象|身体|
 |待機|DoubleBlink|2回瞬きする|実装対象|表情|
 |待機|EyesClosed|目を閉じる|実装対象|表情|
-|待機|RockToRest|揺れて落ち着く|次期候補|—|
-|視線・関心|Peek|覗く|次期候補|—|
+|待機|RockToRest|揺れて落ち着く|実装対象|身体|
+|視線・関心|Peek|覗く|実装対象|身体|
 |視線・関心|CuriousTilt|興味深そうに首を傾ける|実装対象|身体|
-|視線・関心|LeanCloser|身を乗り出す|次期候補|—|
-|視線・関心|ComeCloser|近づく|次期候補|—|
-|視線・関心|WatchOverhead|上方を見る|次期候補|—|
-|視線・関心|ReadBelow|下方を読む|次期候補|—|
+|視線・関心|LeanCloser|身を乗り出す|実装対象|身体|
+|視線・関心|ComeCloser|近づく|実装対象|身体|
+|視線・関心|WatchOverhead|上方を見る|実装対象|身体|
+|視線・関心|ReadBelow|下方を読む|実装対象|身体|
 |表情|Wink|ウインクする|実装対象|表情|
-|表情|EyeSmile|目で笑う|次期候補|—|
-|表情|Squint|目を細める|次期候補|—|
+|表情|EyeSmile|目で笑う|実装対象|身体＋表情|
+|表情|Squint|目を細める|実装対象|表情|
 |表情|RaiseABrow|眉を上げる|次期候補|—|
-|表情|SlowToOpen|ゆっくり目を開くと推測|次期候補|—|
-|表情|OneEyeAtATime|片目ずつ動かすと推測|次期候補|—|
-|反応|DoubleTake|二度見する|次期候補|—|
+|表情|SlowToOpen|ゆっくり目を開くと推測|実装対象|表情|
+|表情|OneEyeAtATime|片目ずつ動かすと推測|実装対象|表情|
+|反応|DoubleTake|二度見する|実装対象|身体|
 |反応|SlowNod|ゆっくり頷く|実装対象|身体|
-|反応|LookUpAndNod|見上げて頷く|次期候補|—|
-|反応|ChinDip|顎を引く|次期候補|—|
+|反応|LookUpAndNod|見上げて頷く|実装対象|身体|
+|反応|ChinDip|顎を引く|実装対象|身体|
 |反応|LittleShiver|小さく震える|実装対象|身体|
 |挨拶|Wave|手を振るような挨拶|次期候補|—|
-|挨拶|TakeABow|お辞儀する|次期候補|—|
+|挨拶|TakeABow|お辞儀する|実装対象|身体|
 |身体|LittleHop|小さく跳ねる|実装対象|身体|
-|身体|PerkLittleHop|活気よく小さく跳ねる|次期候補|—|
+|身体|PerkLittleHop|活気よく小さく跳ねる|実装対象|身体|
 |身体|SquishAndStretch|潰れて伸びる|実装対象|身体|
-|身体|Shimmy|身体を小刻みに揺らす|次期候補|—|
+|身体|Shimmy|身体を小刻みに揺らす|実装対象|身体|
 |身体|TurnToProfile|横を向く|実装対象|身体|
 |身体|Backflip|後方宙返りする|次期候補|—|
-|身体|Pirouette|くるりと回転する|次期候補|—|
+|身体|Pirouette|くるりと回転する|実装対象|身体|
 |身体|BarrelRoll|横方向にロールする|次期候補|—|
-|身体|DriftUp|上方へ漂う|次期候補|—|
-|作業|KeyPress|キーを押すしぐさ|次期候補|—|
-|作業|LeanInToRead|身を乗り出して読む|次期候補|—|
-|作業|MeetingListen|会議を聞く|次期候補|—|
-|思考|ThinkingInspecting|精査する|次期候補|—|
-|思考|ThinkingConsideringTwoOptions|2つの選択肢を検討する|次期候補|—|
-|思考|ThinkingDisagreeing|異論・疑念を示す|次期候補|—|
+|身体|DriftUp|上方へ漂う|実装対象|身体|
+|作業|KeyPress|キーを押すしぐさ|実装対象|身体|
+|作業|LeanInToRead|身を乗り出して読む|実装対象|身体|
+|作業|MeetingListen|会議を聞く|実装対象|身体|
+|思考|ThinkingInspecting|精査する|実装対象|身体＋表情|
+|思考|ThinkingConsideringTwoOptions|2つの選択肢を検討する|実装対象|身体|
+|思考|ThinkingDisagreeing|異論・疑念を示す|実装対象|身体＋表情|
 |詳細不明|TraceATriangle|具体的な動作は未確認|仕様未確認|—|
 |詳細不明|LowSweep|具体的な動作は未確認|仕様未確認|—|
 |詳細不明|BankAtTheEdge|具体的な動作は未確認|仕様未確認|—|

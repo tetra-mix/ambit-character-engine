@@ -145,7 +145,7 @@ TEST("a model without eyes plays body motions only") {
   CHECK(c.play(Motion::LookAround, 1, 1) == PlayResult::Started);
   int supported = 0;
   for (int m = 0; m < kMotionCount; m++) supported += c.supports(Motion(m));
-  CHECK(supported == 9);
+  CHECK(supported == 30);
 }
 
 TEST("Thinking then Wink then Ready overlaps as designed") {
@@ -205,18 +205,18 @@ TEST("switching to Throttled does not make the pose jump") {
   CHECK_NEAR(c.pose().translate.y, 0, 1e-6);
 }
 
-TEST("Paused freezes the clock and resumes the explicit motion afterwards") {
+TEST("Paused dozes with drooping eyes and still accepts play") {
   Controller c = makeController();
-  c.play(Motion::LookAround, 1, 1);
-  run(c, 0.3f);
   c.setActivity(Activity::Paused);
-  Pose frozen = c.pose();
-  run(c, 1.0f);
-  CHECK_NEAR(yaw(c.pose().rotate), yaw(frozen.rotate), 1e-5);
-  CHECK(c.play(Motion::Wink, 1, 1) == PlayResult::Blocked);
+  run(c, 0.3f);
+  CHECK(c.pose().eye[0] > 0.95f);
+  run(c, 2.5f);
+  CHECK_NEAR(c.pose().eye[0], 0.85, 0.01);
+  CHECK(pitch(c.pose().rotate) > 9);
+  CHECK(c.play(Motion::Wink, 1, 1) == PlayResult::Started);
   c.setActivity(Activity::Working);
-  run(c, 2.2f);
-  CHECK(describe(c.takeEvents()) == "start:5 end:5 ");
+  run(c, 1.0f);
+  CHECK_NEAR(c.pose().eye[1], 0, 0.01);
 }
 
 TEST("halting stops time but setActivity still takes effect on resume") {
@@ -274,31 +274,48 @@ TEST("reduced motion keeps explicit play but drops the hop and float") {
   CHECK(c.pose().translate.y > 0.12f);
 }
 
-TEST("Searching alternates the direction of LookAround") {
+TEST("Searching starts to the left and then looks both ways") {
   Controller c = makeController();
   c.setActivity(Activity::Searching);
   run(c, 0.5f);
   CHECK(yaw(c.pose().rotate) > 20);
-  run(c, 2.0f);
-  float firstSign = 0;
-  for (int i = 0; i < 120 * 6 && firstSign == 0; i++) {
+  float lowest = 0, highest = 0;
+  for (int i = 0; i < 120 * 20; i++) {
     c.update(kStep);
-    float y = yaw(c.pose().rotate);
-    if (std::fabs(y) > 10) firstSign = y;
+    lowest = std::min(lowest, yaw(c.pose().rotate));
+    highest = std::max(highest, yaw(c.pose().rotate));
   }
-  CHECK(firstSign < 0);
+  CHECK(lowest < -9);
+  CHECK(highest > 9);
 }
 
 TEST("recurring gestures wait for the interval after the previous gesture ends") {
   Controller c = makeController();
   c.setActivity(Activity::Working);
-  float firstTilt = -1;
-  for (float t = 0; t < 12 && firstTilt < 0; t += kStep) {
+  run(c, 1.3f);
+  float next = -1;
+  for (float t = 1.3f; t < 12 && next < 0; t += kStep) {
     c.update(kStep);
-    if (std::fabs(roll(c.pose().rotate)) > 1) firstTilt = t;
+    if (std::fabs(pitch(c.pose().rotate)) > 1) next = t;
   }
-  CHECK(firstTilt > 1.3f + 5.0f);
-  CHECK(firstTilt < 1.3f + 9.0f + 0.5f);
+  CHECK(next > 1.2f + 4.0f);
+  CHECK(next < 1.2f + 8.0f + 0.5f);
+}
+
+TEST("activity gestures vary instead of repeating one motion") {
+  Controller c = makeController();
+  c.setActivity(Activity::Thinking);
+  bool sawYaw = false, sawPitchUp = false, sawSquint = false;
+  for (int i = 0; i < 120 * 60; i++) {
+    c.update(kStep);
+    Pose p = c.pose();
+    sawYaw |= std::fabs(yaw(p.rotate)) > 15;
+    sawPitchUp |= pitch(p.rotate) < -12;
+    sawSquint |= p.eye[0] > 0.4f && p.eye[0] < 0.5f && std::fabs(roll(p.rotate)) > 8;
+  }
+  CHECK(sawYaw);
+  CHECK(sawPitchUp);
+  CHECK(sawSquint);
 }
 
 TEST("auto blink closes both eyes and waits while an eye is locked") {
@@ -309,6 +326,7 @@ TEST("auto blink closes both eyes and waits while an eye is locked") {
     if (c.pose().eye[0] > 0.9f && c.pose().eye[1] > 0.9f) closed++;
   }
   CHECK(closed > 0);
+  c.setActivity(Activity::Working);
   c.setExpression(0, 0.0f);
   float right = 0;
   for (int i = 0; i < 120 * 10; i++) {
@@ -351,16 +369,16 @@ TEST("every activity starts its own entry") {
   auto still = [](const Pose& p) { return std::fabs(yaw(p.rotate)) + std::fabs(pitch(p.rotate)) + std::fabs(roll(p.rotate)) < 1e-4f; };
   const std::vector<Expect> table = {
       {Activity::None, 0.6f, still},
-      {Activity::Working, 0.6f, [](const Pose& p) { return pitch(p.rotate) > 11; }},
+      {Activity::Working, 0.15f, [](const Pose& p) { return pitch(p.rotate) > 5; }},
       {Activity::Searching, 0.6f, [](const Pose& p) { return yaw(p.rotate) > 20; }},
-      {Activity::Creating, 0.6f, [](const Pose& p) { return roll(p.rotate) > 15; }},
-      {Activity::Payment, 0.6f, still},
+      {Activity::Creating, 0.25f, [](const Pose& p) { return p.scaleY < 0.9f; }},
+      {Activity::Payment, 1.0f, [](const Pose& p) { return pitch(p.rotate) > 25; }},
       {Activity::Thinking, 0.6f, [](const Pose& p) { return roll(p.rotate) > 15; }},
-      {Activity::NeedsInput, 0.6f, still},
+      {Activity::NeedsInput, 1.0f, [](const Pose& p) { return p.grow > 1.07f; }},
       {Activity::Ready, 0.45f, [](const Pose& p) { return p.translate.y > 0.12f; }},
-      {Activity::Paused, 0.6f, still},
+      {Activity::Paused, 0.3f, [](const Pose& p) { return p.eye[0] > 0.95f; }},
       {Activity::Error, 0.03f, [](const Pose& p) { return std::fabs(p.translate.x) > 0.01f; }},
-      {Activity::Throttled, 2.7f, [](const Pose& p) { return std::fabs(p.scaleY - 1.017f) < 1e-3f && p.translate.y == 0; }},
+      {Activity::Throttled, 0.25f, [](const Pose& p) { return pitch(p.rotate) > 7; }},
   };
   for (const Expect& e : table) {
     Controller c = makeController();
@@ -420,4 +438,46 @@ TEST("framing leaves room for the tallest stretch even without a jump") {
   Pose tallest;
   tallest.scaleY = 1.1f * (1.0f + kBreatheStretch);
   CHECK((rootMatrix(tallest, f) * glm::vec4(0, 0.5f, 0, 1)).y <= o.top);
+}
+
+TEST("every motion ends neutral and stays inside the frame") {
+  Frame f;
+  f.center = {0, 0, 0};
+  f.minY = -0.5f;
+  f.height = 1;
+  f.radius = 0.5f;
+  for (float jump : {0.0f, 0.3f}) {
+    MotionConfig config;
+    config.jumpHeight = jump;
+    config.tiltDegrees = 30;
+    Ortho o = framing(f, jump, 1.0f);
+    for (int m = 0; m < kMotionCount; m++) {
+      Motion motion = Motion(m);
+      float d = motionDef(motion).duration;
+      MotionSample end = sampleMotion(motion, d, 1, false, config);
+      float angle = glm::degrees(glm::angle(end.body.rotate));
+      bool neutral = (angle < 1e-3f || angle > 360 - 1e-3f) && glm::length(end.body.translate) < 1e-5f &&
+                     std::fabs(end.body.scaleY - 1) < 1e-5f && std::fabs(end.body.grow - 1) < 1e-5f &&
+                     end.eye[0] < 1e-5f && end.eye[1] < 1e-5f;
+      if (!neutral) check::fail(__FILE__, __LINE__, "motion " + std::to_string(m) + " does not end neutral");
+      for (float t = 0; t <= d; t += 0.01f) {
+        MotionSample s = sampleMotion(motion, t, 1, false, config);
+        Pose p;
+        p.translate = s.body.translate + glm::vec3(0, kFloatHeight, 0);
+        p.rotate = s.body.rotate;
+        p.scaleY = s.body.scaleY * (1 + kBreatheStretch);
+        p.grow = s.body.grow;
+        glm::mat4 root = rootMatrix(p, f);
+        for (glm::vec3 v : {glm::vec3(0, 0.5f, 0), glm::vec3(0.5f, 0, 0), glm::vec3(-0.5f, 0, 0), glm::vec3(0, -0.5f, 0),
+                            glm::vec3(0, 0, 0.5f), glm::vec3(0.35f, 0.35f, 0), glm::vec3(-0.35f, 0.35f, 0)}) {
+          glm::vec4 w = root * glm::vec4(v, 1);
+          if (w.y > o.top || w.y < o.bottom || w.x > o.right || w.x < o.left) {
+            check::fail(__FILE__, __LINE__, "motion " + std::to_string(m) + " leaves the frame at t=" + std::to_string(t));
+            t = d + 1;
+            break;
+          }
+        }
+      }
+    }
+  }
 }

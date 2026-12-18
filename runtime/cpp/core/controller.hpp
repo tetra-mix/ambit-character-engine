@@ -49,7 +49,7 @@ class Controller {
   enum class Timer : uint8_t { Off, WaitingTrack, Counting };
 
   void clearMotions();
-  bool clockRuns() const { return !halted_ && activity_ != Activity::Paused; }
+  bool clockRuns() const { return !halted_; }
   bool tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror);
   void cancelTrack(size_t index, bool snap);
   void cancelWhere(bool (*pred)(const Track&));
@@ -57,7 +57,6 @@ class Controller {
   void onActivityTrackEnded();
   void startActivityTimer();
   void fireActivityGesture();
-  float channelSampleTrack(const Track& track, MotionSample& out) const;
   MotionSample channels() const;
   float uniform(float lo, float hi);
 
@@ -80,9 +79,16 @@ class Controller {
 
   Timer activityTimer_ = Timer::Off;
   float activityDue_ = 0.0f;
-  int candidate_ = 0;
+  std::optional<Motion> lastGesture_;
   bool nextMirror_ = false;
   float blinkDue_ = 0.0f;
+
+  struct CurrentMood {
+    float eye = 0.0f;
+    float pitch = 0.0f;
+    float sink = 1.0f;
+  };
+  CurrentMood mood_;
 
   std::vector<Event> events_;
 };

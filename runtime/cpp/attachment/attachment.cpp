@@ -1,6 +1,8 @@
 #include "attachment.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <glm/matrix.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "core/motions.hpp"
@@ -14,8 +16,9 @@ constexpr float kPopDuration = 0.35f;
 constexpr float kScaleDuration = 0.25f;
 constexpr float kLeaveDuration = 0.2f;
 
-glm::mat4 offsetMatrix(const Placement& p) {
-  return glm::translate(glm::mat4(1.0f), p.position) * glm::mat4_cast(p.rotation) * glm::scale(glm::mat4(1.0f), p.scale);
+float anchorScale(const glm::mat4& anchor) {
+  float det = std::abs(glm::determinant(glm::mat3(anchor)));
+  return det > 1e-12f ? std::cbrt(det) : 1.0f;
 }
 
 void addUnique(std::vector<std::string>& list, const std::string& name) {
@@ -24,15 +27,26 @@ void addUnique(std::vector<std::string>& list, const std::string& name) {
 
 }
 
-glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const Placement& offset,
+glm::mat4 placementMatrix(const Placement& p) {
+  return glm::translate(glm::mat4(1.0f), p.position) * glm::mat4_cast(p.rotation) * glm::scale(glm::mat4(1.0f), p.scale);
+}
+
+float fitScale(const Fit& fit, float height, std::optional<float> measurement) {
+  float base = height / fit.referenceHeight;
+  if (!measurement) return base;
+  float k = *measurement * fit.referenceHeight / fit.reference;
+  return base * std::clamp(k, fit.minScale, fit.maxScale);
+}
+
+glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const glm::mat4& local,
                            FollowMode follow) {
   const glm::mat4 root = rootMatrix(pose, frame);
-  if (follow == FollowMode::Deform) return root * anchor * offsetMatrix(offset);
+  if (follow == FollowMode::Deform) return root * anchor * local;
   const glm::vec3 point = glm::vec3(root * anchor[3]);
   glm::mat4 orientation = anchor;
   orientation[3] = glm::vec4(0, 0, 0, 1);
   return glm::translate(glm::mat4(1.0f), point) * glm::mat4_cast(pose.rotate) *
-         glm::scale(glm::mat4(1.0f), glm::vec3(pose.grow / frame.height)) * orientation * offsetMatrix(offset);
+         glm::scale(glm::mat4(1.0f), glm::vec3(pose.grow / frame.height)) * orientation * local;
 }
 
 int AttachmentManager::addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held) {
@@ -155,6 +169,54 @@ std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> ancho
   return missing;
 }
 
+void AttachmentManager::setCharacter(CharacterFit character) {
+  character_ = std::move(character);
+  sync();
+}
+
+std::optional<float> AttachmentManager::measurement(const std::string& name) const {
+  for (const auto& [key, value] : character_.measurements) {
+    if (key == name) return value;
+  }
+  return std::nullopt;
+}
+
+glm::mat4 AttachmentManager::localMatrix(const Asset& asset, const glm::mat4& anchor, const Placement& transform) const {
+  glm::mat4 local = placementMatrix(transform);
+  const Fit* fit = asset.defaults.fit ? &*asset.defaults.fit : nullptr;
+  const Placement* override = nullptr;
+  if (!asset.defaults.key.empty()) {
+    for (const auto& [key, p] : character_.overrides) {
+      if (key == asset.defaults.key) override = &p;
+    }
+  }
+  if (!fit && !override) return local;
+  float a = anchorScale(anchor);
+  if (fit) local = glm::scale(glm::mat4(1.0f), glm::vec3(fitScale(*fit, character_.height, measurement(fit->measurement)) / a)) * local;
+  if (override) {
+    Placement o = *override;
+    o.position *= character_.height / a;
+    local = placementMatrix(o) * local;
+  }
+  return local;
+}
+
+CompatibilityResult AttachmentManager::compatibility(int handle) const {
+  CompatibilityResult r;
+  const Asset* a = asset(handle);
+  if (!a) return r;
+  if (!anchor(a->defaults.anchor)) {
+    r.status = Compatibility::Incompatible;
+    return r;
+  }
+  if (!a->defaults.fit) return r;
+  std::optional<float> m = measurement(a->defaults.fit->measurement);
+  r.measurementMissing = !m;
+  if (!m) r.status = Compatibility::RequiresAdjustment;
+  r.scale = fitScale(*a->defaults.fit, character_.height, m);
+  return r;
+}
+
 std::vector<std::string> AttachmentManager::anchorNames() const {
   std::vector<std::string> out;
   for (const Anchor& a : anchors_) out.push_back(a.name);
@@ -235,6 +297,11 @@ void AttachmentManager::sync() {
       enter(*v, Transition::Scale);
     }
   }
+  for (Visual& v : visuals_) {
+    const Asset* asset = this->asset(v.asset);
+    const glm::mat4* m = anchor(v.anchor);
+    if (asset && m) v.local = localMatrix(*asset, *m, v.transform);
+  }
   for (Attachment& a : attachments_) a.pending.reset();
   update(0.0f);
 }
@@ -267,7 +334,7 @@ std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const F
     const glm::mat4* a = anchor(v.anchor);
     float s = scaleOf(v);
     if (!a || s <= 0.0f) continue;
-    glm::mat4 m = attachmentMatrix(pose, frame, *a, v.transform, v.follow);
+    glm::mat4 m = attachmentMatrix(pose, frame, *a, v.local, v.follow);
     out.push_back({v.asset, m * glm::scale(glm::mat4(1.0f), glm::vec3(s))});
   }
   return out;
@@ -279,7 +346,7 @@ Extent AttachmentManager::extent(const Frame& frame, const std::vector<int>& beh
   auto include = [&](const Asset* asset, const std::string& anchorName, const Placement& offset) {
     const glm::mat4* a = anchor(anchorName);
     if (!asset || !a) return;
-    glm::mat4 m = attachmentMatrix(rest, frame, *a, offset, FollowMode::Deform);
+    glm::mat4 m = attachmentMatrix(rest, frame, *a, localMatrix(*asset, *a, offset), FollowMode::Deform);
     for (int c = 0; c < 8; c++) {
       glm::vec3 corner((c & 1) ? asset->hi.x : asset->lo.x, (c & 2) ? asset->hi.y : asset->lo.y,
                        (c & 4) ? asset->hi.z : asset->lo.z);

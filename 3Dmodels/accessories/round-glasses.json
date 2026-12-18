@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "round-glasses",
-  "model": "./glasses.glb",
+  "model": "./glasses/model.glb",
   "anchor": "face",
   "slot": "eyewear",
   "followMode": "rigid",

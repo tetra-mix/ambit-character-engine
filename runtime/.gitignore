@@ -3,3 +3,4 @@ build/
 dist/
 test/browser/output/
 test/scratch/
+__pycache__/

@@ -17,6 +17,8 @@ test('the cat config binds both eyes and keeps the motion values', () => {
     ],
     anchors: [],
     profile: {},
+    measurements: [],
+    overrides: [],
   })
 })
 
@@ -40,7 +42,7 @@ test('the v0.2 cat config resolves seven anchors on the head', () => {
 })
 
 test('a missing config uses the defaults', () => {
-  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, bindings: [], anchors: [], profile: {} })
+  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, bindings: [], anchors: [], profile: {}, measurements: [], overrides: [] })
 })
 
 test('a version 3 config adds a profile and brow bindings', () => {
@@ -54,7 +56,7 @@ test('a version 3 config adds a profile and brow bindings', () => {
 })
 
 const rejected = {
-  'a version other than 1, 2 or 3': { version: 4 },
+  'a version other than 1 to 4': { version: 0 },
   'a profile in a version 2 config': { version: 2, profile: { animationSpeed: 1 } },
   'brows in a version 2 config': { version: 2, expressions: { browLeft: [{ node: 'Head', target: 'Brow' }] } },
   'a profile speed above 2': { version: 3, profile: { animationSpeed: 2.5 } },
@@ -76,5 +78,35 @@ const rejected = {
 for (const [name, config] of Object.entries(rejected)) {
   test(`rejects ${name} as INVALID_CONFIG`, () => {
     assert.throws(() => parseConfig(config), { name: 'CharacterError', code: 'INVALID_CONFIG' })
+  })
+}
+
+test('a version 4 config adds measurements and per-accessory overrides', () => {
+  const parsed = parseConfig({
+    version: 4,
+    measurements: { eyeDistance: 0.32, 'ear.width': 0.1 },
+    accessoryOverrides: { glasses: { position: [0, 0.02, 0.01], scale: [1.05, 1.05, 1.05] }, hat: {} },
+  })
+  assert.deepEqual(parsed.measurements, [['eyeDistance', 0.32], ['ear.width', 0.1]])
+  assert.deepEqual(parsed.overrides, [
+    ['glasses', [0, 0.02, 0.01, 0, 0, 0, 1, 1.05, 1.05, 1.05]],
+    ['hat', [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]],
+  ])
+  assert.deepEqual(parseConfig({ version: 4 }).measurements, [])
+})
+
+for (const [name, config] of Object.entries({
+  'measurements in version 3': { version: 3, measurements: { eyeDistance: 0.3 } },
+  'overrides in version 2': { version: 2, accessoryOverrides: {} },
+  'a zero measurement': { version: 4, measurements: { eyeDistance: 0 } },
+  'a measurement above 4': { version: 4, measurements: { eyeDistance: 4.5 } },
+  'a measurement name with a space': { version: 4, measurements: { 'eye distance': 0.3 } },
+  'an override position outside -1..1': { version: 4, accessoryOverrides: { glasses: { position: [0, 1.5, 0] } } },
+  'an override with a zero scale': { version: 4, accessoryOverrides: { glasses: { scale: [1, 0, 1] } } },
+  'an unknown override key': { version: 4, accessoryOverrides: { glasses: { offset: [0, 0, 0] } } },
+  'version 5': { version: 5 },
+})) {
+  test(`rejects ${name} as INVALID_CONFIG`, () => {
+    assert.throws(() => parseConfig(config), { code: 'INVALID_CONFIG' })
   })
 }

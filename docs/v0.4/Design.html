@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Ambit Character Engine v0.4 ���������</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+    <style>
+    body{max-width:940px;margin:auto;padding:4vw;font:16px/1.85 system-ui,sans-serif;color:#263743;background:#fffefa}h1,h2,h3{line-height:1.4;color:#124e51}h1{border-top:6px solid #19817b;padding-top:24px}h2{margin-top:3em;border-bottom:1px solid #b3ceca;padding-bottom:.4em}nav{padding:1em;background:#edf5f2;border-radius:14px}nav ul{list-style:none;padding:0;margin:0}a{color:#176761}table{border-collapse:collapse;width:100%;font-size:.92em}td,th{text-align:left;padding:.6em;border-bottom:1px solid #dae3e2;vertical-align:top;overflow-wrap:anywhere}th{background:#175458;color:white}tr:nth-child(even){background:#f2f6f4}code{font-size:.9em;overflow-wrap:anywhere}pre{white-space:pre-wrap;padding:1.2em;background:#edf3f4;border-radius:10px}strong{color:#984a25}img{width:100%}@media print{tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}body{font-size:10pt;padding:0}th{color:black}nav{display:none}}
+    </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Ambit Character Engine v0.4 ���������</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ambit-character-engine-v0.4-設計書"
+id="toc-ambit-character-engine-v0.4-設計書">Ambit Character Engine v0.4
+設計書</a>
+<ul>
+<li><a href="#利用者に提供するもの" id="toc-利用者に提供するもの">1.
+利用者に提供するもの</a>
+<ul>
+<li><a href="#組み込み例" id="toc-組み込み例">組み込み例</a></li>
+</ul></li>
+<li><a href="#範囲" id="toc-範囲">2. 範囲</a></li>
+<li><a href="#構成と互換性" id="toc-構成と互換性">3.
+構成と互換性</a></li>
+<li><a href="#座標と単位" id="toc-座標と単位">4. 座標と単位</a></li>
+<li><a href="#character-standard" id="toc-character-standard">5.
+Character Standard</a>
+<ul>
+<li><a href="#標準アンカー" id="toc-標準アンカー">5.1
+標準アンカー</a></li>
+<li><a href="#標準寸法measurements" id="toc-標準寸法measurements">5.2
+標準寸法（measurements）</a></li>
+<li><a href="#config-v4" id="toc-config-v4">5.3 Config v4</a></li>
+</ul></li>
+<li><a href="#accessory-standard" id="toc-accessory-standard">6.
+Accessory Standard</a>
+<ul>
+<li><a href="#標準スロット" id="toc-標準スロット">6.1
+標準スロット</a></li>
+<li><a href="#package-v2" id="toc-package-v2">6.2 Package v2</a></li>
+</ul></li>
+<li><a href="#accessory-fitting" id="toc-accessory-fitting">7. Accessory
+Fitting</a>
+<ul>
+<li><a href="#指定" id="toc-指定">7.1 指定</a></li>
+<li><a href="#倍率" id="toc-倍率">7.2 倍率</a></li>
+<li><a href="#置き方の式" id="toc-置き方の式">7.3 置き方の式</a></li>
+<li><a href="#互換性の確認" id="toc-互換性の確認">7.4
+互換性の確認</a></li>
+</ul></li>
+<li><a href="#装着の指定と解決" id="toc-装着の指定と解決">8.
+装着の指定と解決</a>
+<ul>
+<li><a href="#指定の型" id="toc-指定の型">8.1 指定の型</a></li>
+<li><a href="#解決の順" id="toc-解決の順">8.2 解決の順</a></li>
+<li><a href="#層" id="toc-層">8.3 層</a></li>
+</ul></li>
+<li><a href="#behavior-patch" id="toc-behavior-patch">9. Behavior
+Patch</a></li>
+<li><a href="#material-override" id="toc-material-override">10. Material
+Override</a>
+<ul>
+<li><a href="#指定-1" id="toc-指定-1">10.1 指定</a></li>
+<li><a href="#api" id="toc-api">10.2 API</a></li>
+<li><a href="#描画" id="toc-描画">10.3 描画</a></li>
+</ul></li>
+<li><a href="#attachment-dynamics" id="toc-attachment-dynamics">11.
+Attachment Dynamics</a>
+<ul>
+<li><a href="#指定-2" id="toc-指定-2">11.1 指定</a></li>
+<li><a href="#計算" id="toc-計算">11.2 計算</a></li>
+<li><a href="#やり直すとき" id="toc-やり直すとき">11.3
+やり直すとき</a></li>
+</ul></li>
+<li><a href="#react-sdk" id="toc-react-sdk">12. React SDK</a>
+<ul>
+<li><a href="#props" id="toc-props">12.1 props</a></li>
+<li><a href="#同期の順" id="toc-同期の順">12.2 同期の順</a></li>
+<li><a href="#命令的-api-との関係" id="toc-命令的-api-との関係">12.3
+命令的 API との関係</a></li>
+</ul></li>
+<li><a href="#appearance-preset" id="toc-appearance-preset">13.
+Appearance Preset</a></li>
+<li><a href="#asset-validation" id="toc-asset-validation">14. Asset
+Validation</a>
+<ul>
+<li><a href="#api-1" id="toc-api-1">14.1 API</a></li>
+<li><a href="#コマンド" id="toc-コマンド">14.2 コマンド</a></li>
+<li><a href="#エラーと警告のコード" id="toc-エラーと警告のコード">14.3
+エラーと警告のコード</a></li>
+</ul></li>
+<li><a href="#信頼性" id="toc-信頼性">15. 信頼性</a></li>
+<li><a href="#性能" id="toc-性能">16. 性能</a></li>
+<li><a href="#テストモデル" id="toc-テストモデル">17.
+テストモデル</a></li>
+<li><a href="#受け入れ基準" id="toc-受け入れ基準">18.
+受け入れ基準</a></li>
+<li><a href="#pr-の分け方" id="toc-pr-の分け方">19. PR の分け方</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ambit-character-engine-v0.4-設計書">Ambit Character Engine v0.4
+設計書</h1>
+<p>Character &amp; Accessory Customization。対象 v0.4.0、Web /
+WebAssembly / WebGL2。</p>
+<p>提供された v0.4 案を 3 回レビューし（<a
+href="Review.md">Review.md</a>）、v0.3
+の実装（main）と突き合わせて直したもの。案の節番号とは一部ずれる。</p>
+<h2 id="利用者に提供するもの">1. 利用者に提供するもの</h2>
+<p>v0.3 までの 55
+動作・Activity・Behavior・Profile・Interaction・Attachment・React SDK
+の上に、次を足す。アニメーションの種類は増やさない。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>機能</th>
+<th>利用者から見えること</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>F01</td>
+<td>Character &amp; Accessory Standard</td>
+<td>標準のアンカー・スロット・寸法の名前。Config v4、Package v2</td>
+</tr>
+<tr class="even">
+<td>F02</td>
+<td>Accessory Fitting</td>
+<td>1
+つのアクセサリーを、大きさ・単位の違うキャラクターに合う大きさで付けられる</td>
+</tr>
+<tr class="odd">
+<td>F03</td>
+<td>Attachment Resolution</td>
+<td>通常の装備と Behavior の一時装備が同じ規則で置かれる</td>
+</tr>
+<tr class="even">
+<td>F04</td>
+<td>Material Override</td>
+<td>同じ GLB の色と透明度を装着ごとに変えられる</td>
+</tr>
+<tr class="odd">
+<td>F05</td>
+<td>Attachment Dynamics</td>
+<td>装備が動きに少し遅れて揺れる（既定は無効）</td>
+</tr>
+<tr class="even">
+<td>F06</td>
+<td>Behavior Patch</td>
+<td>Behavior の一部だけを変えられる</td>
+</tr>
+<tr class="odd">
+<td>F07</td>
+<td>React SDK</td>
+<td><code>assets</code>・<code>behaviorPatches</code> の
+props、失敗の扱い</td>
+</tr>
+<tr class="even">
+<td>F08</td>
+<td>Appearance Preset</td>
+<td>装備を JSON に書き出し、別の画面で戻せる</td>
+</tr>
+<tr class="odd">
+<td>F09</td>
+<td>Asset Validation</td>
+<td>設定・manifest・GLB の問題を読み込む前に一覧で返す。Node.js
+のコマンドもある</td>
+</tr>
+<tr class="even">
+<td>F10</td>
+<td>Reliability &amp; Performance</td>
+<td>画面外で止まる、資源の解放、計測</td>
+</tr>
+</tbody>
+</table>
+<h3 id="組み込み例">組み込み例</h3>
+<div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;ambit-character&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> character <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  package<span class="op">:</span> <span class="st">&quot;/characters/round/character.json&quot;</span><span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  assets<span class="op">:</span> [<span class="st">&quot;/accessories/glasses/accessory.json&quot;</span><span class="op">,</span> <span class="st">&quot;/accessories/hat/accessory.json&quot;</span>]<span class="op">,</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">equip</span>(<span class="st">&quot;eyewear&quot;</span><span class="op">,</span> {</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  asset<span class="op">:</span> <span class="st">&quot;glasses&quot;</span><span class="op">,</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  materials<span class="op">:</span> { Frame<span class="op">:</span> { color<span class="op">:</span> <span class="st">&quot;#FF6688&quot;</span> }<span class="op">,</span> Lens<span class="op">:</span> { color<span class="op">:</span> <span class="st">&quot;#88CCFF&quot;</span><span class="op">,</span> opacity<span class="op">:</span> <span class="fl">0.4</span> } }<span class="op">,</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">behaviors</span><span class="op">.</span><span class="fu">patch</span>(<span class="st">&quot;Working&quot;</span><span class="op">,</span> { accessories<span class="op">:</span> { headwear<span class="op">:</span> <span class="st">&quot;headphones&quot;</span> } })</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>localStorage<span class="op">.</span><span class="fu">setItem</span>(<span class="st">&quot;look&quot;</span><span class="op">,</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(character<span class="op">.</span><span class="at">appearance</span><span class="op">.</span><span class="fu">export</span>()))</span></code></pre></div>
+<h2 id="範囲">2. 範囲</h2>
+<p>対象外は案の §18 のとおり（キャラクター生成、Playground、制作
+GUI、自動メッシュフィッティング、衝突、布・毛、物理エンジン、アクセサリー内部のボーン、キーフレーム、テクスチャ、マーケット、C++
+の公開 SDK、ESP32、WebGPU、JME 固有のもの）。</p>
+<h2 id="構成と互換性">3. 構成と互換性</h2>
+<p>ディレクトリ構成は変えない。足す処理は既存のモジュールに入れる。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>層</th>
+<th>置き場所</th>
+<th>v0.4 で足すもの</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>React SDK</td>
+<td><code>react/src/index.tsx</code></td>
+<td>props の同期順、失敗の扱い</td>
+</tr>
+<tr class="even">
+<td>TypeScript SDK</td>
+<td><code>runtime/src/</code></td>
+<td>入力の検証、<code>patch</code>、<code>appearance</code>、<code>validate</code>、Node.js
+のコマンド</td>
+</tr>
+<tr class="odd">
+<td>Wasm Bridge</td>
+<td><code>runtime/cpp/wasm/exports.cpp</code></td>
+<td>装着の指定をまとめて渡す口、GLB の検査</td>
+</tr>
+<tr class="even">
+<td>Attachment Manager</td>
+<td><code>runtime/cpp/attachment/</code></td>
+<td>置き方の解決、Fitting、Material、Dynamics</td>
+</tr>
+<tr class="odd">
+<td>Model Loader</td>
+<td><code>runtime/cpp/model/</code></td>
+<td>Material の名前、GLB の一覧（ノード・Morph・Material）</td>
+</tr>
+<tr class="even">
+<td>Renderer</td>
+<td><code>runtime/cpp/render/</code></td>
+<td>装着ごとの色、半透明の並べ替え</td>
+</tr>
+</tbody>
+</table>
+<p>装着の状態・Behavior による装備・描画の行列は C++ が持つ。TypeScript
+は、利用者が渡した指定（<code>get</code>・<code>list</code>・<code>export</code>
+で返すもの）だけを持つ。解決後の値（Fitting
+の倍率、表示中かどうか）は毎回 C++ に聞く。</p>
+<p>互換性は次のとおり。</p>
+<ul>
+<li>Config v1〜v3、Package v1、v0.3 の API はそのまま使える。</li>
+<li>新しい項目を使わなければ、置かれる位置・大きさ・色は v0.3
+と同じ。</li>
+<li>変わる挙動は 1 つ。<code>behaviors.override</code> で現在の Activity
+の定義を変えたとき、動作の部分が前と同じなら再生をやり直さない（§9）。v0.3
+は常にやり直していた。</li>
+</ul>
+<h2 id="座標と単位">4. 座標と単位</h2>
+<ul>
+<li>GLB の座標系に従う。上 +Y、正面 +Z、回転は四元数
+<code>[x, y, z, w]</code>、拡大は <code>[x, y, z]</code>。</li>
+<li><strong>H</strong>: キャラクターの高さ（GLB
+単位）。静止時のメッシュの外接箱の Y の幅。v0.1 からある
+<code>Frame.height</code>。</li>
+<li><strong>正規化単位</strong>: H を 1 とした長さ。v0.4
+で足す寸法（<code>measurements</code>、<code>accessoryOverrides.position</code>、Dynamics
+の <code>maxOffset</code>）はこの単位で書く。</li>
+<li><strong>アクセサリー単位</strong>: アクセサリーの GLB
+の単位。アクセサリーの既定の <code>transform</code> と、装着時の
+<code>transform</code> はこの単位で書く。v0.3
+までは、アクセサリー単位がキャラクターの GLB
+単位と同じとみなしていた。Fitting
+がないアクセサリーは今後もそうみなす。</li>
+<li>アンカーの <code>position</code> は v0.2 のとおりキャラクターの GLB
+単位。</li>
+</ul>
+<h2 id="character-standard">5. Character Standard</h2>
+<h3 id="標準アンカー">5.1 標準アンカー</h3>
+<p>推奨の名前。どれも必須ではない。独自の名前も使える。名前は
+<code>[A-Za-z0-9_.-]{1,64}</code>。</p>
+<table>
+<thead>
+<tr class="header">
+<th>アンカー</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>head</code></td>
+<td>帽子、頭の飾り</td>
+</tr>
+<tr class="even">
+<td><code>face</code></td>
+<td>メガネ、マスク</td>
+</tr>
+<tr class="odd">
+<td><code>ear.left</code>・<code>ear.right</code></td>
+<td>耳の飾り（キャラクターから見た左右）</td>
+</tr>
+<tr class="even">
+<td><code>neck</code></td>
+<td>首輪、ネックレス</td>
+</tr>
+<tr class="odd">
+<td><code>front</code>・<code>back</code></td>
+<td>胸・背中の飾り</td>
+</tr>
+<tr class="even">
+<td><code>top</code></td>
+<td>アンテナなど</td>
+</tr>
+</tbody>
+</table>
+<p>アンカーの書き方は v0.2 のまま（GLB
+のノード名か、設定の座標）。推奨はノードを置く方法。</p>
+<h3 id="標準寸法measurements">5.2 標準寸法（measurements）</h3>
+<table>
+<thead>
+<tr class="header">
+<th>名前</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>eyeDistance</code></td>
+<td>両目の中心の間</td>
+</tr>
+<tr class="even">
+<td><code>headWidth</code>・<code>headDepth</code></td>
+<td>頭の幅・奥行き</td>
+</tr>
+<tr class="odd">
+<td><code>faceWidth</code></td>
+<td>顔の幅</td>
+</tr>
+<tr class="even">
+<td><code>neckWidth</code></td>
+<td>首の幅</td>
+</tr>
+<tr class="odd">
+<td><code>bodyWidth</code></td>
+<td>体の幅</td>
+</tr>
+</tbody>
+</table>
+<p>正規化単位で、0 より大きく 4 以下の有限の数。最大 32
+個。独自の名前も使える。メッシュから自動で測ることはしない。</p>
+<h3 id="config-v4">5.3 Config v4</h3>
+<p>version 4 は v3 に <code>measurements</code> と
+<code>accessoryOverrides</code> を足したもの。v1〜v3 にこの 2 つを書けば
+<code>INVALID_CONFIG</code>。</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">4</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;anchors&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;face&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="fl">0.1</span><span class="ot">,</span> <span class="fl">0.4</span><span class="ot">]</span> <span class="fu">}</span> <span class="fu">},</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;measurements&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;eyeDistance&quot;</span><span class="fu">:</span> <span class="fl">0.32</span><span class="fu">,</span> <span class="dt">&quot;headWidth&quot;</span><span class="fu">:</span> <span class="fl">0.95</span> <span class="fu">},</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;accessoryOverrides&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;glasses&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="fl">0.02</span><span class="ot">,</span> <span class="fl">0.01</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;scale&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fl">1.05</span><span class="ot">,</span> <span class="fl">1.05</span><span class="ot">,</span> <span class="fl">1.05</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><code>accessoryOverrides</code> のキーはアクセサリーの Asset
+ID（<code>preload</code> で登録した ID）。最大 64
+件。<code>position</code> は正規化単位で各成分
+-1〜1、<code>rotation</code> は四元数、<code>scale</code> は各成分 0
+より大きく 100 以下。</p>
+<h2 id="accessory-standard">6. Accessory Standard</h2>
+<h3 id="標準スロット">6.1 標準スロット</h3>
+<table>
+<thead>
+<tr class="header">
+<th>スロット</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>headwear</code></td>
+<td>帽子、ヘッドホン</td>
+</tr>
+<tr class="even">
+<td><code>eyewear</code></td>
+<td>メガネ</td>
+</tr>
+<tr class="odd">
+<td><code>facewear</code></td>
+<td>マスク</td>
+</tr>
+<tr class="even">
+<td><code>ear.left</code>・<code>ear.right</code></td>
+<td>耳の飾り</td>
+</tr>
+<tr class="odd">
+<td><code>neckwear</code></td>
+<td>首輪</td>
+</tr>
+<tr class="even">
+<td><code>frontwear</code>・<code>backwear</code></td>
+<td>前・後ろの飾り</td>
+</tr>
+<tr class="odd">
+<td><code>ornament</code></td>
+<td>その他</td>
+</tr>
+</tbody>
+</table>
+<p>1 つのスロットには 1 つだけ付く（v0.2
+のまま）。独自の名前も使える。</p>
+<h3 id="package-v2">6.2 Package v2</h3>
+<p>配布の形は v0.3 のまま。</p>
+<pre class="text"><code>glasses/
+├── accessory.json
+├── model.glb
+├── thumbnail.png
+└── LICENSE</code></pre>
+<p><code>packageVersion: 2</code> で <code>fit</code> と
+<code>dynamics</code> を書ける。v1 も読める。v1 に <code>fit</code> や
+<code>dynamics</code> を書けば
+<code>INVALID_PACKAGE</code>。値の誤りは、v0.3 の <code>anchor</code> や
+<code>transform</code> と同じく <code>INVALID_ATTACHMENT</code>。</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;packageVersion&quot;</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;kind&quot;</span><span class="fu">:</span> <span class="st">&quot;accessory&quot;</span><span class="fu">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;glasses&quot;</span><span class="fu">,</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Glasses&quot;</span><span class="fu">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;./model.glb&quot;</span><span class="fu">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;anchor&quot;</span><span class="fu">:</span> <span class="st">&quot;face&quot;</span><span class="fu">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;slot&quot;</span><span class="fu">:</span> <span class="st">&quot;eyewear&quot;</span><span class="fu">,</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;followMode&quot;</span><span class="fu">:</span> <span class="st">&quot;rigid&quot;</span><span class="fu">,</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;transform&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">0</span><span class="ot">,</span> <span class="fl">0.04</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;fit&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;measurement&quot;</span><span class="fu">:</span> <span class="st">&quot;eyeDistance&quot;</span><span class="fu">,</span> <span class="dt">&quot;reference&quot;</span><span class="fu">:</span> <span class="fl">0.32</span><span class="fu">,</span> <span class="dt">&quot;referenceHeight&quot;</span><span class="fu">:</span> <span class="dv">1</span> <span class="fu">},</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;license&quot;</span><span class="fu">:</span> <span class="st">&quot;CC0-1.0&quot;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>コードから登録するとき（<code>preload({ id, model, ... })</code>）も同じ
+<code>fit</code>・<code>dynamics</code> を書ける。</p>
+<h2 id="accessory-fitting">7. Accessory Fitting</h2>
+<h3 id="指定">7.1 指定</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AccessoryFit {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  measurement<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  reference<span class="op">:</span> <span class="dt">number</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  referenceHeight<span class="op">:</span> <span class="dt">number</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  minScale<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  maxScale<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<ul>
+<li><code>reference</code>:
+基準のキャラクターでのその寸法を、アクセサリー単位で書いたもの。</li>
+<li><code>referenceHeight</code>:
+基準のキャラクターの高さをアクセサリー単位で書いたもの。必須。</li>
+<li><code>minScale</code>・<code>maxScale</code>:
+基準のキャラクターと比べた倍率の下限・上限。既定は 0.5 と
+2。0.1〜10、<code>minScale ≤ maxScale</code>。</li>
+</ul>
+<h3 id="倍率">7.2 倍率</h3>
+<p>キャラクターの高さを H、そのキャラクターの寸法を
+m（正規化単位）とする。</p>
+<pre class="text"><code>s0 = H / referenceHeight                       基準のキャラクターと同じ割合で置く倍率
+k  = m × referenceHeight / reference           基準のキャラクターとの寸法の比
+s  = s0 × clamp(k, minScale, maxScale)         実際の倍率</code></pre>
+<p>k は H にも GLB
+の単位にもよらないので、制限の意味は単位系で変わらない。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>場合</th>
+<th>倍率</th>
+<th>互換性</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>fit</code> がない</td>
+<td>1（v0.3 のまま）</td>
+<td><code>compatible</code></td>
+</tr>
+<tr class="even">
+<td><code>fit</code> があり、キャラクターに寸法がある</td>
+<td>s</td>
+<td><code>compatible</code></td>
+</tr>
+<tr class="odd">
+<td><code>fit</code> があり、キャラクターに寸法がない</td>
+<td>s0</td>
+<td><code>requires-adjustment</code>。装着できる。警告
+<code>MEASUREMENT_MISSING</code></td>
+</tr>
+<tr class="even">
+<td>アンカーがない</td>
+<td>付かない</td>
+<td><code>incompatible</code>。装着は <code>UNKNOWN_ANCHOR</code></td>
+</tr>
+</tbody>
+</table>
+<p>倍率は、装着・モデルの交換・<code>accessoryOverrides</code>
+の変更・アセットの登録し直しのときに計算する。毎フレームは計算しない。</p>
+<h3 id="置き方の式">7.3 置き方の式</h3>
+<p>アンカーの空間で、次の順に掛ける。</p>
+<pre class="text"><code>local = T(o.position × H) · R(o.rotation) · S(o.scale) · S(s) · T(t.position) · R(t.rotation) · S(t.scale)</code></pre>
+<ul>
+<li><code>o</code>: キャラクターの <code>accessoryOverrides</code>
+の補正（正規化単位）。</li>
+<li><code>s</code>: Fitting の倍率。</li>
+<li><code>t</code>: 置き方（アクセサリー単位）。装着時の
+<code>transform</code>
+の項目、なければアセットの既定、なければ単位変換なし。項目ごとに上書きする（v0.2
+のまま）。</li>
+</ul>
+<p><code>local</code>
+をアンカーの行列と姿勢に掛ける規則（<code>rigid</code>・<code>deform</code>）は
+v0.2 のまま。その後に Dynamics
+を掛ける（§10）。補正もアクセサリーの置き方も、なければ単位行列なので、v0.3
+と同じ位置になる。</p>
+<h3 id="互換性の確認">7.4 互換性の確認</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AccessoryCompatibility {</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  status<span class="op">:</span> <span class="st">&quot;compatible&quot;</span> <span class="op">|</span> <span class="st">&quot;requires-adjustment&quot;</span> <span class="op">|</span> <span class="st">&quot;incompatible&quot;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  missingAnchors<span class="op">:</span> <span class="dt">string</span>[]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  missingMeasurements<span class="op">:</span> <span class="dt">string</span>[]</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  warnings<span class="op">:</span> <span class="dt">string</span>[]</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  scale<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">checkCompatibility</span>(<span class="st">&quot;glasses&quot;</span>)</span></code></pre></div>
+<p>今読み込んでいるキャラクターについての判定。設定の上で合うかどうかだけで、見た目にめり込みがないことは保証しない。登録していない
+ID は <code>UNKNOWN_ASSET</code>。<code>scale</code>
+はアンカーがないとき <code>null</code>。</p>
+<h2 id="装着の指定と解決">8. 装着の指定と解決</h2>
+<h3 id="指定の型">8.1 指定の型</h3>
+<p>通常の装備と Behavior の一時装備は同じ型を使う。</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AccessoryEquipOptions {</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  asset<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  anchor<span class="op">?:</span> <span class="dt">string</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  transform<span class="op">?:</span> Transform</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  followMode<span class="op">?:</span> FollowMode</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  transition<span class="op">?:</span> AttachmentTransition</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  visible<span class="op">?:</span> <span class="dt">boolean</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>  materials<span class="op">?:</span> MaterialOverrides</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  dynamics<span class="op">?:</span> AttachmentDynamics <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p><code>attach</code>・<code>equip</code> は v0.3 の
+<code>AttachmentOptions</code>（<code>model</code> で URL や
+<code>ArrayBuffer</code> を直接渡す形を含む）に
+<code>materials</code>・<code>dynamics</code> を足したもの。Behavior
+とプリセットは登録済みの <code>asset</code> だけを使う。</p>
+<h3 id="解決の順">8.2 解決の順</h3>
+<ol type="1">
+<li>アセットの既定（アンカー・置き方・追従・Dynamics）</li>
+<li>キャラクターの補正（<code>accessoryOverrides</code>）</li>
+<li>装着の指定（<code>equip</code> の引数、または Behavior の指定）</li>
+<li>Fitting の倍率</li>
+<li>アンカーの行列と姿勢</li>
+<li>Dynamics</li>
+<li>描画</li>
+</ol>
+<p>C++ の 1 つの関数がこの順で解決する。通常の装備も Behavior
+の装備も同じ関数を通る。</p>
+<h3 id="層">8.3 層</h3>
+<p>v0.2 の 2 層のまま。Behavior の層が優先し、Behavior
+が終われば、その時点の通常の装備が戻る。Behavior
+の間に通常の装備を変えても失われない（v0.2 の実装で満たしている）。</p>
+<p>Behavior の装備は、指定の <code>transition</code>（既定は v0.2 と同じ
+<code>scale</code>）で出入りする。<code>visible: false</code> は
+<code>null</code>（その間スロットを隠す）と同じ。</p>
+<h2 id="behavior-patch">9. Behavior Patch</h2>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> BehaviorAccessory <span class="op">=</span> <span class="dt">string</span> <span class="op">|</span> AccessoryEquipOptions <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> BehaviorPatch {</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  posture<span class="op">?:</span> Posture</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  onEnter<span class="op">?:</span> AnimationGroup <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  idle<span class="op">?:</span> IdleBehavior <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  onExit<span class="op">?:</span> AnimationGroup <span class="op">|</span> <span class="dt">null</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  accessories<span class="op">?:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> BehaviorAccessory<span class="op">&gt;</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">behaviors</span><span class="op">.</span><span class="fu">patch</span>(<span class="st">&quot;Searching&quot;</span><span class="op">,</span> { accessories<span class="op">:</span> { eyewear<span class="op">:</span> <span class="st">&quot;glasses&quot;</span> } })</span></code></pre></div>
+<p><code>patch(activity, p)</code> は
+<code>override(activity, merge(get(activity), p))</code> と同じ。</p>
+<ul>
+<li><code>posture</code>・<code>onEnter</code>・<code>idle</code>・<code>onExit</code>
+は、書いたものだけを置き換える。<code>null</code>
+はその項目を消す。</li>
+<li><code>accessories</code> はスロット単位で足す。値の
+<code>null</code> は v0.2
+と同じく「その間スロットを隠す」。スロットの指定を消すには
+<code>override</code> を使う。</li>
+<li>配列の要素単位では混ぜない。</li>
+<li>混ぜた結果の全体を <code>override</code>
+と同じ検証に掛ける。失敗すれば何も変えない。</li>
+<li>続けて呼べば、前の patch
+の結果に重なる。<code>reset(activity)</code> で既定に戻る。</li>
+</ul>
+<p><code>BehaviorDefinition.accessories</code> の値も
+<code>BehaviorAccessory</code> に広げる（v0.2 の文字列と
+<code>null</code> も使える）。</p>
+<p>現在の Activity の定義が変わったとき（<code>patch</code> でも
+<code>override</code> でも）:</p>
+<ul>
+<li><code>onEnter</code>・<code>idle</code>・<code>onExit</code>
+が前と同じなら、再生中の動作も待機の予定もそのまま。装備と構えだけ新しくする。</li>
+<li>違えば v0.3 と同じく、再生中の Activity
+の動作を止めて待機からやり直す。<code>onEnter</code>
+はもう一度は流さない。</li>
+</ul>
+<h2 id="material-override">10. Material Override</h2>
+<h3 id="指定-1">10.1 指定</h3>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> MaterialOverride { color<span class="op">?:</span> <span class="dt">string</span><span class="op">;</span> opacity<span class="op">?:</span> <span class="dt">number</span> }</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> MaterialOverrides <span class="op">=</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> MaterialOverride<span class="op">&gt;</span></span></code></pre></div>
+<ul>
+<li>キーは GLB の Material の名前。大文字と小文字を区別する。名前のない
+Material は指定できない。</li>
+<li>その名前の Material がなければ
+<code>UNKNOWN_MATERIAL</code>。同じ名前が 2 つ以上あれば
+<code>AMBIGUOUS_MATERIAL</code>。指定したときだけ調べる（同じ名前があること自体は読み込みを止めない）。</li>
+<li><code>color</code> は <code>#RRGGBB</code> か
+<code>#RGB</code>（sRGB）。線形に直して <code>baseColorFactor</code> の
+RGB
+を置き換える。頂点カラーには引き続き掛け算される。色を変えたい部分は白で作るとよい。</li>
+<li><code>opacity</code> は 0〜1。<code>baseColorFactor</code> の A
+を置き換える。</li>
+<li>1 つの装着に最大 16 個。値の誤りは
+<code>INVALID_ATTACHMENT</code>。</li>
+</ul>
+<h3 id="api">10.2 API</h3>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">equip</span>(<span class="st">&quot;eyewear&quot;</span><span class="op">,</span> { asset<span class="op">:</span> <span class="st">&quot;glasses&quot;</span><span class="op">,</span> materials<span class="op">:</span> { Frame<span class="op">:</span> { color<span class="op">:</span> <span class="st">&quot;#FF6688&quot;</span> } } })</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">setMaterial</span>(attachmentId<span class="op">,</span> <span class="st">&quot;Frame&quot;</span><span class="op">,</span> { color<span class="op">:</span> <span class="st">&quot;#222222&quot;</span> })</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">resetMaterial</span>(attachmentId<span class="op">,</span> <span class="st">&quot;Frame&quot;</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">resetMaterial</span>(attachmentId)</span></code></pre></div>
+<p><code>setMaterial</code>
+は書いた項目だけを変える。<code>resetMaterial</code>
+は名前を省けばすべて戻す。返り値は <code>setTransform</code>
+と同じく、装着が見つかれば <code>true</code>。</p>
+<h3 id="描画">10.3 描画</h3>
+<ul>
+<li>上書きはアセットではなく装着に持つ。同じ GLB
+を色違いで同時に付けられる。頂点やインデックスのバッファは複製しない。</li>
+<li>不透明か半透明かは
+<code>glTF の BLEND || 実効の opacity &lt; 1</code>
+で決め、描画のたびに選ぶ。</li>
+<li>半透明のものは、物の原点の奥行きで奥から順に描く。1
+つのメッシュの中や、重なった半透明の面の順は保証しない。</li>
+</ul>
+<h2 id="attachment-dynamics">11. Attachment Dynamics</h2>
+<h3 id="指定-2">11.1 指定</h3>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AttachmentDynamics {</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  frequency<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  dampingRatio<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  maxOffset<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  maxAngle<span class="op">?:</span> <span class="dt">number</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  translationAxes<span class="op">?:</span> [<span class="dt">boolean</span><span class="op">,</span> <span class="dt">boolean</span><span class="op">,</span> <span class="dt">boolean</span>]</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  rotationAxes<span class="op">?:</span> [<span class="dt">boolean</span><span class="op">,</span> <span class="dt">boolean</span><span class="op">,</span> <span class="dt">boolean</span>]</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<table>
+<thead>
+<tr class="header">
+<th>項目</th>
+<th style="text-align: right;">既定</th>
+<th>範囲</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>frequency</code>（Hz）</td>
+<td style="text-align: right;">5</td>
+<td>0.5〜20</td>
+</tr>
+<tr class="even">
+<td><code>dampingRatio</code></td>
+<td style="text-align: right;">0.7</td>
+<td>0.1〜2</td>
+</tr>
+<tr class="odd">
+<td><code>maxOffset</code>（正規化単位）</td>
+<td style="text-align: right;">0.03</td>
+<td>0〜0.2</td>
+</tr>
+<tr class="even">
+<td><code>maxAngle</code>（度）</td>
+<td style="text-align: right;">8</td>
+<td>0〜45</td>
+</tr>
+<tr class="odd">
+<td>軸</td>
+<td style="text-align: right;">すべて <code>true</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>既定は無効。アセットの既定（Package v2 の
+<code>dynamics</code>）、装着の指定の順に決まる。装着で
+<code>null</code>
+を渡せば、アセットに既定があっても無効。<code>{}</code>
+は既定値で有効。軸は装備の置き方の空間（アンカーの向き）で数える。</p>
+<h3 id="計算">11.2 計算</h3>
+<p>装着ごとに、描画したい位置 p* と向き q*（Dynamics
+を掛ける前の行列から取る）を目標にして、位置 p・速度 v・向き q・角速度 w
+をばねで追わせる。</p>
+<pre class="text"><code>ω = 2π × frequency
+a = ω²(p* − p) − 2ζω v           回転も同じ形（差は回転ベクトル）</code></pre>
+<p>1/240
+秒の刻みで半陰的オイラー法を回す。フレームの間隔によらず、同じ時間なら同じ結果になる。ずれは装備の空間に直して、使わない軸を
+0 にし、<code>maxOffset</code>・<code>maxAngle</code>
+で切る。描画では、目標の行列にアンカーの点を中心とした回転差と位置差を掛ける。拡大や
+<code>deform</code> の伸び縮みはそのまま残る。</p>
+<h3 id="やり直すとき">11.3 やり直すとき</h3>
+<p>次のとき、状態を目標に合わせて速度を 0 にする。</p>
+<ul>
+<li>新しく付いたとき、アンカーが変わったとき、モデルを交換したとき</li>
+<li>1 フレームの間隔が 0.25 秒を超えたとき（止まっていた後など）</li>
+<li>reduced motion の間（毎フレーム目標に合わせる。つまり揺れない）</li>
+<li>WebGL のコンテキストを戻したとき</li>
+</ul>
+<p>外したら状態は捨てる。止まっている間は計算しない。</p>
+<p>アクセサリー全体の行列だけを動かす。ボーン、布、メッシュの変形、衝突はしない。描画範囲には
+<code>maxOffset</code> を足しておく。</p>
+<h2 id="react-sdk">12. React SDK</h2>
+<h3 id="props">12.1 props</h3>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AmbitCharacterProps {</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="co">// v0.3 の props に足すもの</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  assets<span class="op">?:</span> <span class="kw">readonly</span> (AccessoryAssetOptions <span class="op">|</span> <span class="dt">string</span>)[]</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  accessories<span class="op">?:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> AttachmentOptions <span class="op">|</span> <span class="dt">null</span><span class="op">&gt;</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  behaviorPatches<span class="op">?:</span> <span class="bu">Partial</span><span class="op">&lt;</span><span class="bu">Record</span><span class="op">&lt;</span>Activity<span class="op">,</span> BehaviorPatch<span class="op">&gt;&gt;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p><code>accessories</code> の値には
+<code>materials</code>・<code>dynamics</code> も書ける。</p>
+<h3 id="同期の順">12.2 同期の順</h3>
+<p>モデル → <code>assets</code> → <code>behaviors</code> →
+<code>behaviorPatches</code> →
+<code>accessories</code>。<code>activity</code> は待たずにすぐ渡す。</p>
+<p>案は「Activity が要るアクセサリーを読み終えるまで Activity
+を保留する」としていたが、採らない。Activity
+はアプリの状態を表す表示で、遅い回線や読み込みの失敗で止まると状態が伝わらなくなる。代わりに、アセットが届いてから
+Behavior の装備を入れ、現在の Activity
+にもすぐ反映する（§9）。最後に揃う状態は同じ。</p>
+<ul>
+<li><code>assets</code>: 増えたものを <code>preload</code>、消えたものを
+<code>unload</code> する。props で登録したものだけを外す。同じ
+URL・同じ指定は読み直さない。</li>
+<li><code>behaviors</code>・<code>behaviorPatches</code>: Activity
+ごとに、どちらかが変われば <code>reset</code> → <code>override</code> →
+<code>patch</code> の順でやり直す。</li>
+<li>依存するアセットの読み込み中は待ち、終わってから入れる。読み込みに失敗したアセットを使う定義は入れず、<code>onError</code>
+で知らせる。</li>
+<li>失敗した項目は「入れた」と記録しない。次に props
+が変わったとき、または <code>assets</code>
+が変わったときに入れ直す。</li>
+<li>props
+が続けて変わったら、最後の値だけを入れる。古い非同期の結果は世代番号で捨てる。</li>
+<li>アンマウント後は何もしない。StrictMode で runtime を漏らさない（v0.3
+のまま）。</li>
+</ul>
+<h3 id="命令的-api-との関係">12.3 命令的 API との関係</h3>
+<p>props に書いた項目（<code>accessories</code>
+のスロット、<code>behaviors</code>・<code>behaviorPatches</code> の
+Activity）は props が正。<code>ref</code> から同じスロットや Activity
+を変えても、次にその props が変わったときに上書きされる。props
+に書いていないスロットや Activity は props が触らない。</p>
+<h2 id="appearance-preset">13. Appearance Preset</h2>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> AppearancePreset {</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  version<span class="op">:</span> <span class="dv">1</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  accessories<span class="op">:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> AccessoryEquipOptions<span class="op">&gt;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> preset <span class="op">=</span> character<span class="op">.</span><span class="at">appearance</span><span class="op">.</span><span class="fu">export</span>()</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">appearance</span><span class="op">.</span><span class="fu">apply</span>(preset)</span></code></pre></div>
+<ul>
+<li>書き出すのは、通常の層のうち、スロットがあり、登録済みの
+<code>asset</code>
+から付けたもの。キーはスロット。値は装着時に渡した指定（<code>setVisible</code>・<code>setTransform</code>・<code>setMaterial</code>
+の後の値）。</li>
+<li>書き出さないもの: Behavior の層、<code>model</code>
+で直接付けたもの（バイナリを持たないので戻せない）、スロットのない装着、Activity、再生位置、Dynamics
+の速度、GPU の資源。Profile は Profile の API で別に保存する。</li>
+<li><code>apply</code> は全体を先に調べる（形、登録済みの
+Asset、アンカー、Material の名前、Dynamics の値、16 件の上限）。1
+つでも誤りがあれば <code>INVALID_APPEARANCE</code>（中の原因を
+<code>cause</code> に付ける）で、何も変えない。</li>
+<li>通れば、スロットのある通常の装備をプリセットの内容に置き換える。プリセットにないスロットは外す。スロットのない装着はそのまま。</li>
+<li><code>transition</code> は書き出さない。<code>apply</code>
+では各項目の <code>transition</code> を使い、なければ
+<code>instant</code>。</li>
+</ul>
+<h2 id="asset-validation">14. Asset Validation</h2>
+<h3 id="api-1">14.1 API</h3>
+<div class="sourceCode" id="cb17"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> ValidationIssue {</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  severity<span class="op">:</span> <span class="st">&quot;error&quot;</span> <span class="op">|</span> <span class="st">&quot;warning&quot;</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  code<span class="op">:</span> ErrorCode <span class="op">|</span> WarningCode</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  path<span class="op">?:</span> <span class="dt">string</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  message<span class="op">:</span> <span class="dt">string</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> ValidationReport { kind<span class="op">:</span> <span class="st">&quot;character&quot;</span> <span class="op">|</span> <span class="st">&quot;accessory&quot;</span> <span class="op">|</span> <span class="st">&quot;config&quot;</span><span class="op">;</span> issues<span class="op">:</span> ValidationIssue[] }</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="fu">validateAsset</span>(source<span class="op">:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">object</span><span class="op">,</span> options<span class="op">?:</span> { against<span class="op">?:</span> <span class="dt">string</span> <span class="op">|</span> <span class="dt">object</span> })<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span>ValidationReport<span class="op">&gt;</span></span></code></pre></div>
+<p><code>validateAsset</code> は Character
+を作らずに使える関数。manifest・config・GLB
+を読み、読み込み時と同じ検証を通す。エラーで止めず、見つかったものをすべて返す。<code>against</code>
+にキャラクターを渡すと、アクセサリーとの互換性（§7.4）も調べる。WebGL
+は使わない。</p>
+<table>
+<thead>
+<tr class="header">
+<th>分類</th>
+<th>調べること</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GLB</td>
+<td>形式、壊れ、大きさの上限</td>
+</tr>
+<tr class="even">
+<td>Expression</td>
+<td>ノード、Morph Target</td>
+</tr>
+<tr class="odd">
+<td>Anchor</td>
+<td>ノードの有無、座標</td>
+</tr>
+<tr class="even">
+<td>Measurement</td>
+<td>正の有限値</td>
+</tr>
+<tr class="odd">
+<td>Fitting</td>
+<td>基準の値、寸法の名前</td>
+</tr>
+<tr class="even">
+<td>Material</td>
+<td>名前の有無・重複</td>
+</tr>
+<tr class="odd">
+<td>Dynamics</td>
+<td>値の範囲</td>
+</tr>
+<tr class="even">
+<td>Package</td>
+<td>版、URL、参照先</td>
+</tr>
+<tr class="odd">
+<td>Compatibility</td>
+<td>キャラクターとの設定上の互換性</td>
+</tr>
+</tbody>
+</table>
+<h3 id="コマンド">14.2 コマンド</h3>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode sh"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="ex">npx</span> ambit-character-validate path/to/accessory.json <span class="at">--against</span> path/to/character.json</span></code></pre></div>
+<p>ローカルのファイルを読み、同じ <code>validateAsset</code>
+を通す。エラーがあれば終了コード 1。</p>
+<h3 id="エラーと警告のコード">14.3 エラーと警告のコード</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>コード</th>
+<th>種類</th>
+<th>場面</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>UNKNOWN_MATERIAL</code></td>
+<td>エラー（追加）</td>
+<td>Material の名前がない</td>
+</tr>
+<tr class="even">
+<td><code>AMBIGUOUS_MATERIAL</code></td>
+<td>エラー（追加）</td>
+<td>同じ名前が複数</td>
+</tr>
+<tr class="odd">
+<td><code>INVALID_APPEARANCE</code></td>
+<td>エラー（追加）</td>
+<td>プリセットの誤り</td>
+</tr>
+<tr class="even">
+<td><code>MEASUREMENT_MISSING</code></td>
+<td>警告（追加）</td>
+<td>Fitting の寸法がキャラクターにない</td>
+</tr>
+<tr class="odd">
+<td><code>MATERIAL_DUPLICATED</code></td>
+<td>警告（追加、検証だけ）</td>
+<td>GLB に同じ名前の Material がある</td>
+</tr>
+</tbody>
+</table>
+<p>案の
+<code>INVALID_FITTING</code>・<code>INVALID_DYNAMICS</code>・<code>INVALID_MATERIAL_OVERRIDE</code>
+は既存のコードにまとめる。アセットや装着の指定の値は
+<code>INVALID_ATTACHMENT</code>、Config の値は
+<code>INVALID_CONFIG</code>、manifest の形は
+<code>INVALID_PACKAGE</code>。<code>INCOMPATIBLE_ACCESSORY</code>
+は既存の <code>UNKNOWN_ANCHOR</code>
+と同じ。<code>MISSING_MEASUREMENT</code>
+は装着を止めないので警告にした。</p>
+<h2 id="信頼性">15. 信頼性</h2>
+<ul>
+<li><strong>資源</strong>: アセットは、登録・通常の層・Behavior
+の層・Behavior
+の定義・読み込み中の装着のどれからも参照されなくなれば解放する（v0.2
+のまま）。色や Dynamics のために GLB や GPU
+のバッファを複製しない。</li>
+<li><strong>画面外</strong>: Canvas
+が画面に入っていない間（IntersectionObserver）は、タブが隠れているときと同じく描画と時計を止める。</li>
+<li><strong>コンテキストの喪失</strong>:
+モデル・登録済みアセット・両方の層・Material の上書き・Activity・Profile
+を保つ。Dynamics の状態はやり直す。</li>
+<li><strong>モデルの交換</strong>:
+付いている装備をすべて新しいモデルで解決し直す（アンカー、Fitting、補正）。アンカーがなければ隠し、戻れば出す（v0.2
+のまま）。Material
+の上書きは保つ。読み込みに失敗したら前のモデルと装備のまま。</li>
+</ul>
+<h2 id="性能">16. 性能</h2>
+<p>計測してから直す。描画器の作り替えや GPU
+資源の管理基盤は作らない。</p>
+<ul>
+<li>毎フレームの確保を減らす（描画項目の配列を使い回す）。</li>
+<li>Fitting は装着の状態にしまい、Dynamics だけ毎フレーム計算する。</li>
+<li>同じアセットは 1 回だけ読む（v0.2 のまま）。</li>
+<li>画面外は描かない（§15）。</li>
+<li>React の props が変わっても、値が同じなら付け直さない。</li>
+<li>装備で枠が変わるときは 0.3 秒かけて寄せる（v0.2 のまま）。</li>
+</ul>
+<p>計測する条件と記録する項目は案の §14.3 のとおり。結果は <a
+href="Bench.md">Bench.md</a> に書く。ここでの計測は CPU
+描画（SwiftShader）で、実機の GPU の値ではない。60 FPS・30 FPS
+の目標は実機で確かめる。</p>
+<h2 id="テストモデル">17. テストモデル</h2>
+<p><code>3Dmodels/test/</code> に、形と寸法が違う 2
+体を置く。<code>runtime/tools/make_test_characters.py</code>
+が作る。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th><code>round</code></th>
+<th><code>wide</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>形</td>
+<td>球に近い頭と胴</td>
+<td>横に広い頭</td>
+</tr>
+<tr class="even">
+<td>GLB の高さ</td>
+<td>1</td>
+<td>240</td>
+</tr>
+<tr class="odd">
+<td><code>eyeDistance</code></td>
+<td>0.32</td>
+<td>0.5</td>
+</tr>
+<tr class="even">
+<td><code>headWidth</code></td>
+<td>0.62</td>
+<td>0.98</td>
+</tr>
+<tr class="odd">
+<td>アンカー</td>
+<td><code>head</code>・<code>face</code>・<code>ear.left</code>・<code>ear.right</code></td>
+<td><code>head</code>・<code>face</code>・<code>neck</code></td>
+</tr>
+</tbody>
+</table>
+<p>アクセサリーは <code>3Dmodels/accessories/</code> を Package v2
+にし、Material に名前（<code>Frame</code>・<code>Lens</code>
+など）を付ける。猫は内部のテストと例にだけ使う。</p>
+<h2 id="受け入れ基準">18. 受け入れ基準</h2>
+<p>案の AC01〜AC15 のとおり。ここで確かめられないもの（AC13 の Safari と
+Firefox、実機の FPS）は、PR にそう書く。</p>
+<h2 id="pr-の分け方">19. PR の分け方</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>PR</th>
+<th>内容</th>
+<th>終わりの条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>本設計書、Config v4、Package
+v2、Fitting、補正、互換性、テストモデル</td>
+<td>同じアクセサリーが 2 体に合う大きさで付く</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>解決の共通化、Behavior
+の装備の指定、<code>patch</code>、実行中の変更</td>
+<td>再生をやり直さずに Activity の装備を変えられる</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Material Override</td>
+<td>同じ GLB を色違いで同時に付けられる</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Dynamics</td>
+<td>動きに合わせて揺れ、刻みの違いで結果が変わらない</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Appearance Preset</td>
+<td>書き出して別の Character で戻せる</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>React SDK</td>
+<td>props だけで登録・着せ替え・Activity の連動ができる</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Validation、画面外での停止、計測、回帰、文書</td>
+<td>npm から新しいアプリに入れて動く</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

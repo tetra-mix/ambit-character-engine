@@ -1,0 +1,39 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "test-wide",
+  "name": "Test wide",
+  "model": "./model.glb",
+  "config": {
+    "version": 4,
+    "anchors": {
+      "head": {
+        "position": [
+          0,
+          240.0,
+          0
+        ]
+      },
+      "face": {
+        "position": [
+          0,
+          163.2,
+          79.2
+        ]
+      },
+      "neck": {
+        "position": [
+          0,
+          86.4,
+          52.8
+        ]
+      }
+    },
+    "measurements": {
+      "eyeDistance": 0.5,
+      "headWidth": 0.98,
+      "headDepth": 0.66
+    }
+  },
+  "license": "CC0-1.0"
+}

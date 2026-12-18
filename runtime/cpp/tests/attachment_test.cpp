@@ -49,8 +49,8 @@ TEST("rigid follows the squashed anchor without changing its own size") {
   glm::mat4 head = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0.5f, 0));
   Pose squash;
   squash.scaleY = 0.8f;
-  glm::mat4 rigid = attachmentMatrix(squash, f, head, {}, FollowMode::Rigid);
-  glm::mat4 deform = attachmentMatrix(squash, f, head, {}, FollowMode::Deform);
+  glm::mat4 rigid = attachmentMatrix(squash, f, head, glm::mat4(1.0f), FollowMode::Rigid);
+  glm::mat4 deform = attachmentMatrix(squash, f, head, glm::mat4(1.0f), FollowMode::Deform);
   CHECK_NEAR(columnLength(rigid, 0), 1, 1e-5);
   CHECK_NEAR(columnLength(rigid, 1), 1, 1e-5);
   CHECK_NEAR(columnLength(deform, 1), 0.8, 1e-5);
@@ -60,11 +60,11 @@ TEST("rigid follows the squashed anchor without changing its own size") {
 
   Pose closer;
   closer.grow = 1.08f;
-  CHECK_NEAR(columnLength(attachmentMatrix(closer, f, head, {}, FollowMode::Rigid), 0), 1.08, 1e-5);
+  CHECK_NEAR(columnLength(attachmentMatrix(closer, f, head, glm::mat4(1.0f), FollowMode::Rigid), 0), 1.08, 1e-5);
 
   Pose turned;
   turned.rotate = glm::angleAxis(glm::radians(90.0f), glm::vec3(0, 1, 0));
-  glm::mat4 r = attachmentMatrix(turned, f, glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 0.4f)), {}, FollowMode::Rigid);
+  glm::mat4 r = attachmentMatrix(turned, f, glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 0.4f)), glm::mat4(1.0f), FollowMode::Rigid);
   CHECK_NEAR(r[3].x, 0.4, 1e-5);
 }
 

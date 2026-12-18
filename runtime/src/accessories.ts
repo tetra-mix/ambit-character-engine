@@ -2,8 +2,9 @@ import { Check, NAME, isRecord } from './check.js'
 import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
   CharacterError,
-  type AccessoryAssetOptions, type AccessoryController, type AttachmentInfo, type AttachmentOptions,
-  type AttachmentTransition, type FollowMode, type Transform,
+  type AccessoryAssetOptions, type AccessoryCompatibility, type AccessoryController, type AccessoryFit,
+  type AttachmentInfo, type AttachmentOptions, type AttachmentTransition, type FollowMode, type Transform,
+  type WarningCode,
 } from './types.js'
 import type { Runtime, TransformArray } from './wasm.js'
 
@@ -20,6 +21,7 @@ interface Defaults {
   slot?: string
   transform?: Transform
   followMode?: FollowMode
+  fit?: Required<AccessoryFit>
 }
 
 interface Asset {
@@ -56,6 +58,7 @@ export interface Host {
   destroyed(): boolean
   lost(): boolean
   changed(): void
+  warn(code: WarningCode, message: string): void
   fetchBytes(url: string, signal: AbortSignal, within?: URL): Promise<ArrayBuffer>
   fetchJson(url: string, signal: AbortSignal): Promise<{ value: unknown; url: string }>
 }
@@ -88,6 +91,19 @@ function parseDefaults(o: Record<string, unknown>, where: string): Defaults {
   if (o.transform !== undefined) out.transform = parseTransform(o.transform, `${where}.transform`)
   if (o.followMode !== undefined) out.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
   return out
+}
+
+function parseFit(value: unknown, where: string): Required<AccessoryFit> {
+  const f = check.record(value, where, ['measurement', 'reference', 'referenceHeight', 'minScale', 'maxScale'])
+  const minScale = f.minScale === undefined ? 0.5 : check.number(f.minScale, `${where}.minScale`, 0.1, 10)
+  const maxScale = f.maxScale === undefined ? 2 : check.number(f.maxScale, `${where}.maxScale`, minScale, 10)
+  return {
+    measurement: check.text(f.measurement, `${where}.measurement`, NAME),
+    reference: check.number(f.reference, `${where}.reference`, 0, 1e6, true),
+    referenceHeight: check.number(f.referenceHeight, `${where}.referenceHeight`, 0, 1e6, true),
+    minScale,
+    maxScale,
+  }
 }
 
 function parseModel(value: unknown, where: string): string | ArrayBuffer {
@@ -131,17 +147,18 @@ export class Accessories implements AccessoryController {
         checkFinalUrl(fetched.url, within)
         source = parseAccessoryManifest(source, within)
       } else {
-        const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
+        const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit'])
         if (o.version !== 1) check.fail(`${options}: version must be 1`)
         const { version: _, ...rest } = o
         source = rest
       }
     }
-    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
+    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit'])
     const id = check.text(o.id, 'options.id')
     let model = parseModel(o.model, 'options.model')
     if (base && typeof model === 'string') model = new URL(model, base).href
     const defaults = parseDefaults(o, 'options')
+    if (o.fit !== undefined) defaults.fit = parseFit(o.fit, 'options.fit')
     const url = typeof model === 'string' ? model : null
     const key = JSON.stringify([url, defaults])
 
@@ -165,7 +182,7 @@ export class Accessories implements AccessoryController {
         const bytes = await this.#bytes(model, abort.signal, within)
         if (abort.signal.aborted) throw abort.signal.reason
         this.host.alive()
-        asset.handle = this.#load(bytes, defaults, true)
+        asset.handle = this.#load(bytes, defaults, true, id)
       } catch (error) {
         if (this.#assets.get(id) === asset) this.#assets.delete(id)
         throw error
@@ -229,7 +246,7 @@ export class Accessories implements AccessoryController {
         const bytes = await this.#bytes(model, abort.signal)
         if (abort.signal.aborted) throw abort.signal.reason
         this.host.alive()
-        handle = this.#load(bytes, {}, false)
+        handle = this.#load(bytes, {}, false, '')
       }
       if (abort.signal.aborted) throw abort.signal.reason
       this.host.alive()
@@ -247,6 +264,11 @@ export class Accessories implements AccessoryController {
         }
       }
       this.#attachments.set(id, { id, num, asset: asset?.id ?? null, handle: handle!, anchor, slot, transform, followMode, visible })
+      const fit = asset?.defaults.fit
+      if (fit && !this.runtime.hasMeasurement(fit.measurement)) {
+        this.host.warn('MEASUREMENT_MISSING',
+          `asset ${asset!.id} fits to ${fit.measurement}, which this character does not define; it is scaled by height only`)
+      }
       this.host.changed()
       return id
     } catch (error) {
@@ -336,6 +358,25 @@ export class Accessories implements AccessoryController {
     for (const id of [...this.#attachments.keys()]) this.detach(id)
   }
 
+  checkCompatibility(assetId: string): AccessoryCompatibility {
+    this.host.alive()
+    const asset = this.#ready(check.text(assetId, 'assetId'))
+    if (!asset) throw new CharacterError('UNKNOWN_ASSET', `asset ${assetId} has not been preloaded`)
+    const { status, scale } = this.runtime.compatibility(asset.handle!)
+    const fit = asset.defaults.fit
+    const out: AccessoryCompatibility = { status, missingAnchors: [], missingMeasurements: [], warnings: [], scale }
+    if (status === 'incompatible') {
+      out.missingAnchors.push(asset.defaults.anchor ?? '')
+      out.warnings.push(`this model has no anchor ${asset.defaults.anchor}`)
+      out.scale = null
+    }
+    if (fit && !this.runtime.hasMeasurement(fit.measurement)) {
+      out.missingMeasurements.push(fit.measurement)
+      out.warnings.push(`this character does not define ${fit.measurement}; the asset is scaled by height only`)
+    }
+    return out
+  }
+
   destroy() {
     for (const id of [...this.#pending.keys()]) this.#cancel(id, 'The character was destroyed.')
     for (const asset of this.#assets.values()) asset.abort?.abort(abortError('The character was destroyed.'))
@@ -371,10 +412,10 @@ export class Accessories implements AccessoryController {
     return bytes
   }
 
-  #load(bytes: ArrayBuffer, defaults: Defaults, held: boolean): number {
+  #load(bytes: ArrayBuffer, defaults: Defaults, held: boolean, key: string): number {
     const t: Full = { ...identity(), ...defaults.transform }
-    const out = this.runtime.loadAsset(bytes, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
-      toArray(t), held)
+    const out = this.runtime.loadAsset(bytes, key, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
+      toArray(t), defaults.fit ?? null, held)
     if (!out.ok) throw new CharacterError(out.code, out.message)
     if (!out.uploaded && !this.host.lost()) {
       this.runtime.holdAsset(out.handle, false)

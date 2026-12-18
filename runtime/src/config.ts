@@ -1,4 +1,4 @@
-import { Check, isRecord } from './check.js'
+import { Check, NAME, isRecord } from './check.js'
 import { parseProfile } from './profile.js'
 import { CharacterError, EXPRESSIONS, type Binding, type CharacterProfile, type Expression } from './types.js'
 
@@ -15,10 +15,14 @@ export interface ParsedConfig {
   bindings: { face: number; node: string; target: string }[]
   anchors: ParsedAnchor[]
   profile: CharacterProfile
+  measurements: [string, number][]
+  overrides: [string, number[]][]
 }
 
 const LIMITS = { jumpHeight: [0, 0.3, 0.15], tiltDegrees: [0, 30, 16] } as const
 const MAX_ANCHORS = 32
+const MAX_MEASUREMENTS = 32
+const MAX_OVERRIDES = 64
 const check: Check = new Check('INVALID_CONFIG')
 
 function parseBinding(value: unknown, where: string): Binding {
@@ -50,16 +54,46 @@ function parseAnchors(value: unknown): ParsedAnchor[] {
   })
 }
 
+function parseMeasurements(value: unknown): [string, number][] {
+  if (!isRecord(value)) check.fail('config.measurements must be an object')
+  const entries = Object.entries(value)
+  if (entries.length > MAX_MEASUREMENTS) check.fail(`config.measurements has more than ${MAX_MEASUREMENTS} entries`)
+  return entries.map(([name, v]) => {
+    check.text(name, `the measurement name ${JSON.stringify(name)}`, NAME)
+    return [name, check.number(v, `config.measurements.${name}`, 0, 4, true)]
+  })
+}
+
+function parseOverrides(value: unknown): [string, number[]][] {
+  if (!isRecord(value)) check.fail('config.accessoryOverrides must be an object')
+  const entries = Object.entries(value)
+  if (entries.length > MAX_OVERRIDES) check.fail(`config.accessoryOverrides has more than ${MAX_OVERRIDES} entries`)
+  return entries.map(([id, v]) => {
+    const where = `config.accessoryOverrides.${id}`
+    check.text(id, `the asset ID ${JSON.stringify(id)} in config.accessoryOverrides`)
+    const t = check.record(v, where, ['position', 'rotation', 'scale'])
+    const position = t.position === undefined ? [0, 0, 0] : check.vector(t.position, `${where}.position`, -1, 1)
+    const rotation = t.rotation === undefined ? [0, 0, 0, 1] : check.quaternion(t.rotation, `${where}.rotation`)
+    const scale = t.scale === undefined ? [1, 1, 1] : check.vector(t.scale, `${where}.scale`, 0, 100, true)
+    return [id, [...position, ...rotation, ...scale]]
+  })
+}
+
 export function parseConfig(value: unknown): ParsedConfig {
   if (value === undefined) value = { version: 1 }
-  const config = check.record(value, 'config', ['version', 'expressions', 'motion', 'anchors', 'profile'])
-  if (config.version !== 1 && config.version !== 2 && config.version !== 3) check.fail('config.version must be 1, 2 or 3')
-  if (config.version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
-  if (config.version !== 3 && config.profile !== undefined) check.fail('config.profile needs config.version 3')
+  const config = check.record(value, 'config',
+    ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides'])
+  if (![1, 2, 3, 4].includes(config.version as number)) check.fail('config.version must be 1, 2, 3 or 4')
+  const version = config.version as number
+  if (version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
+  if (version < 3 && config.profile !== undefined) check.fail('config.profile needs config.version 3 or later')
+  for (const key of ['measurements', 'accessoryOverrides'] as const) {
+    if (version < 4 && config[key] !== undefined) check.fail(`config.${key} needs config.version 4`)
+  }
 
   const bindings: ParsedConfig['bindings'] = []
   if (config.expressions !== undefined) {
-    const allowed = config.version === 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2)
+    const allowed = version >= 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2)
     const expressions = check.record(config.expressions, 'config.expressions', allowed)
     allowed.forEach((key: Expression, face) => {
       const list = expressions[key]
@@ -84,6 +118,8 @@ export function parseConfig(value: unknown): ParsedConfig {
     bindings,
     anchors: config.anchors === undefined ? [] : parseAnchors(config.anchors),
     profile: config.profile === undefined ? {} : parseConfigProfile(config.profile),
+    measurements: config.measurements === undefined ? [] : parseMeasurements(config.measurements),
+    overrides: config.accessoryOverrides === undefined ? [] : parseOverrides(config.accessoryOverrides),
   }
 }
 

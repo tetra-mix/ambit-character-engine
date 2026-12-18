@@ -65,6 +65,8 @@ struct Instance {
   std::vector<Binding> pendingBindings;
   std::vector<AnchorSpec> anchors;
   std::vector<AnchorSpec> pendingAnchors;
+  CharacterFit fit;
+  CharacterFit pendingFit;
   MotionConfig pendingConfig;
   std::string message;
   std::vector<Warning> warnings;
@@ -173,7 +175,16 @@ EMSCRIPTEN_KEEPALIVE float* ace_scratch(Instance* in, int count) {
 EMSCRIPTEN_KEEPALIVE void ace_config(Instance* in, float jumpHeight, float tiltDegrees) {
   in->pendingBindings.clear();
   in->pendingAnchors.clear();
+  in->pendingFit = {};
   in->pendingConfig = {jumpHeight, tiltDegrees};
+}
+
+EMSCRIPTEN_KEEPALIVE void ace_measurement(Instance* in, const char* name, float value) {
+  in->pendingFit.measurements.push_back({name, value});
+}
+
+EMSCRIPTEN_KEEPALIVE void ace_override(Instance* in, const char* key, const float* t) {
+  in->pendingFit.overrides.push_back({key, placement(t)});
 }
 
 EMSCRIPTEN_KEEPALIVE void ace_bind(Instance* in, int face, const char* node, const char* target) {
@@ -202,6 +213,9 @@ EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
   in->bindings = in->pendingBindings;
   in->anchors = in->pendingAnchors;
   in->controller.setModel(data.caps, in->pendingConfig);
+  in->fit = in->pendingFit;
+  in->fit.height = data.frame.height;
+  in->attachments.setCharacter(in->fit);
   in->anchorNames.clear();
   for (const Anchor& a : data.anchors) in->anchorNames.push_back(a.name);
   for (const std::string& name : in->attachments.setAnchors(std::move(data.anchors))) {
@@ -230,8 +244,8 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   return kOk;
 }
 
-EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t size, const char* anchor, int follow,
-                                        const float* t, int held) {
+EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t size, const char* key, const char* anchor,
+                                        int follow, const float* t, const char* measurement, int held) {
   in->message.clear();
   if (size > kMaxAssetBytes) {
     free(bytes);
@@ -245,7 +259,8 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
     in->message = r.message;
     return -statusOf(r.status);
   }
-  AssetDefaults defaults{anchor, placement(t), FollowMode(follow)};
+  AssetDefaults defaults{anchor, placement(t), FollowMode(follow), key};
+  if (t[10] != 0.0f) defaults.fit = Fit{measurement, t[11], t[12], t[13], t[14]};
   int handle = in->attachments.addAsset(std::move(defaults), data.frame.lo, data.frame.hi, held != 0);
   if (!handle) {
     free(bytes);
@@ -256,6 +271,19 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
   a.uploaded = in->renderer.upload(data, a.gpu);
   in->assets.push_back(std::move(a));
   return handle;
+}
+
+EMSCRIPTEN_KEEPALIVE float ace_compatibility(Instance* in, int handle, int* status) {
+  CompatibilityResult r = in->attachments.compatibility(handle);
+  *status = int(r.status);
+  return r.scale;
+}
+
+EMSCRIPTEN_KEEPALIVE int ace_has_measurement(Instance* in, const char* name) {
+  for (const auto& [key, value] : in->fit.measurements) {
+    if (key == name) return 1;
+  }
+  return 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_asset_uploaded(Instance* in, int handle) {

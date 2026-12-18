@@ -252,7 +252,7 @@ TEST("an attachment turns over with the body during a backflip") {
   c.play(Motion::Backflip, 1, 1);
   run(c, 0.75f);
   glm::mat4 head = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0.5f, 0));
-  glm::mat4 m = attachmentMatrix(c.pose(), f, head, {}, FollowMode::Rigid);
+  glm::mat4 m = attachmentMatrix(c.pose(), f, head, glm::mat4(1.0f), FollowMode::Rigid);
   CHECK(m[3].y < 0.0f);
   CHECK(m[1].y < -0.9f);
 }

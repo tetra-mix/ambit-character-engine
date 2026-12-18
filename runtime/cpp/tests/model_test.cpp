@@ -36,7 +36,7 @@ TEST("the cat loads with both eyes bound") {
   LoadResult r = loadModel(cat().data(), cat().size(), kCatBindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.empty());
-  CHECK(m.caps.eye[0] && m.caps.eye[1]);
+  CHECK(m.caps.face[0] && m.caps.face[1]);
   CHECK(m.primitives.size() == 26);
   CHECK(morphCount(m) == 4);
   CHECK(m.frame.height > 0);
@@ -50,8 +50,8 @@ TEST("a missing binding disables only that side and warns") {
   LoadResult r = loadModel(cat().data(), cat().size(), bindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 1);
-  CHECK(!m.caps.eye[0]);
-  CHECK(m.caps.eye[1]);
+  CHECK(!m.caps.face[0]);
+  CHECK(m.caps.face[1]);
   CHECK(morphCount(m) == 2);
 }
 
@@ -61,7 +61,7 @@ TEST("the sphere loads without expressions") {
   LoadResult r = loadModel(bytes.data(), bytes.size(), kCatBindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 4);
-  CHECK(!m.caps.eye[0] && !m.caps.eye[1]);
+  CHECK(!m.caps.face[0] && !m.caps.face[1]);
   CHECK_NEAR(m.frame.height, 1.0, 1e-5);
   CHECK_NEAR(m.frame.radius, 0.5, 1e-5);
 }
@@ -78,7 +78,7 @@ TEST("binding one morph to both eyes keeps the first eye and warns") {
   LoadResult r = loadModel(cat().data(), cat().size(), {{0, "Eye.L", "Blink"}, {1, "Eye.L", "Blink"}}, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 1);
-  CHECK(m.caps.eye[0] && !m.caps.eye[1]);
+  CHECK(m.caps.face[0] && !m.caps.face[1]);
 }
 
 TEST("anchors resolve from a node, from the scene, and warn when the node is missing") {
@@ -108,4 +108,19 @@ TEST("blend materials are marked for the second pass") {
   CHECK(blended == 2);
   CHECK(m.primitives.size() == 5);
   CHECK_NEAR(m.frame.hi.x, 285, 1);
+}
+
+TEST("brow morphs bind to their own channels next to the eyes") {
+  std::vector<uint8_t> bytes = readFile(ACE_REPO_ROOT "/runtime/test/fixtures/face-sphere.glb");
+  ModelData m;
+  LoadResult r = loadModel(bytes.data(), bytes.size(),
+                           {{0, "Ball", "Blink.L"}, {1, "Ball", "Blink.R"}, {2, "Ball", "BrowUp.L"}, {3, "Ball", "BrowUp.R"}}, m);
+  CHECK(r.status == LoadStatus::Ok);
+  CHECK(r.warnings.empty());
+  CHECK(m.caps.face[0] && m.caps.face[1] && m.caps.face[2] && m.caps.face[3]);
+  CHECK(morphCount(m) == 4);
+
+  ModelData left;
+  loadModel(bytes.data(), bytes.size(), {{2, "Ball", "BrowUp.L"}}, left);
+  CHECK(left.caps.face[2] && !left.caps.face[3] && !left.caps.face[0]);
 }

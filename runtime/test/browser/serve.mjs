@@ -11,7 +11,10 @@ const types = {
 
 export function serve(port = 0) {
   const server = createServer((req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname))
+    const url = new URL(req.url, 'http://x')
+    const to = url.searchParams.get('to')
+    if (to?.startsWith('/')) return res.writeHead(302, { location: to }).end()
+    const path = normalize(decodeURIComponent(url.pathname))
     const file = join(root, path.endsWith('/') ? join(path, 'index.html') : path)
     if (!file.startsWith(root)) return res.writeHead(403).end()
     try {
@@ -27,5 +30,7 @@ export function serve(port = 0) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = await serve(Number(process.env.PORT ?? 8080))
-  console.log(`http://127.0.0.1:${server.address().port}/runtime/examples/basic/`)
+  for (const name of ['basic', 'accessories', 'behavior-customization', 'interactions']) {
+    console.log(`http://127.0.0.1:${server.address().port}/runtime/examples/${name}/`)
+  }
 }

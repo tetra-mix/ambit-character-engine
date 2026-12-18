@@ -152,6 +152,14 @@ std::vector<float> encodeBehavior(const BehaviorDefinition& d) {
   return out;
 }
 
+bool decodeGroup(const float* data, size_t size, std::optional<Group>& out) {
+  Reader r(data, size);
+  std::optional<Group> g;
+  if (!readGroup(r, g) || !r.done()) return false;
+  out = std::move(g);
+  return true;
+}
+
 bool decodeBehavior(const float* data, size_t size, BehaviorDefinition& out) {
   Reader r(data, size);
   BehaviorDefinition d;

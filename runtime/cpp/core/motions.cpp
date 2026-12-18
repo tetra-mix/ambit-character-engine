@@ -12,6 +12,7 @@ constexpr ChannelMask kBody = bit(Body);
 constexpr ChannelMask kLeft = bit(EyeL);
 constexpr ChannelMask kBoth = bit(EyeL) | bit(EyeR);
 constexpr ChannelMask kAll = kBody | kBoth;
+constexpr ChannelMask kBrowL = bit(BrowL);
 
 struct Key {
   float t;
@@ -47,6 +48,15 @@ float wave(float t, float hz) { return std::sin(2.0f * glm::pi<float>() * hz * t
 
 float hold(float t, float duration, float in, float out) {
   return keyframes({{0.0f, 0.0f}, {in, 1.0f}, {duration - out, 1.0f}, {duration, 0.0f}}, t);
+}
+
+float hill(float t, float duration) { return blinkBump(std::clamp(t / duration, 0.0f, 1.0f)); }
+
+float sweep(float t, float duration) { return smoothstep01(t / duration); }
+
+float pulses(float t, float period, int count) {
+  if (t >= period * float(count)) return 0.0f;
+  return blinkBump(std::fmod(t, period) / period);
 }
 
 }
@@ -96,6 +106,25 @@ MotionDef motionDef(Motion motion) {
     case Motion::ThinkingInspecting: return {kAll, 2.2f, kBody};
     case Motion::ThinkingConsideringTwoOptions: return {kBody, 2.8f};
     case Motion::ThinkingDisagreeing: return {kAll, 1.2f, kBody};
+    case Motion::RaiseABrow: return {kBrowL, 1.2f, 0};
+    case Motion::Wave: return {kBody, 1.8f};
+    case Motion::Backflip: return {kBody, 1.5f};
+    case Motion::BarrelRoll: return {kBody, 1.4f};
+    case Motion::TraceATriangle: return {kBody, 2.4f};
+    case Motion::LowSweep: return {kBody, 1.8f};
+    case Motion::BankAtTheEdge: return {kBody, 1.6f};
+    case Motion::Unfold: return {kBody, 1.5f};
+    case Motion::BlossieLookAround: return {kBody, 2.6f};
+    case Motion::StudyFindTheMiddle: return {kBody, 2.4f};
+    case Motion::StudyFactorDown: return {kBody, 2.1f};
+    case Motion::StudyOddOneLeft: return {kBody | kLeft, 1.8f, kBody};
+    case Motion::WorkCountThrough: return {kBody, 2.0f};
+    case Motion::WorkProofTwoColumns: return {kBody, 2.8f};
+    case Motion::WorkWorkTheEraser: return {kBody, 1.6f};
+    case Motion::WorkUnderline: return {kBody, 1.6f};
+    case Motion::PulseTwoTicksAndAHold: return {kBody, 1.6f};
+    case Motion::BusyTwoLaneDash: return {kBody, 2.0f};
+    case Motion::BusyAugerWalk: return {kBody, 2.4f};
   }
   return {0, 0.0f};
 }
@@ -114,16 +143,16 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
     case Motion::DoubleBlink: {
       float w = blinkBump(std::fmod(t, 0.29f) / 0.29f) * i;
       if (t >= 0.58f) w = 0.0f;
-      s.eye[0] = s.eye[1] = w;
+      s.face[0] = s.face[1] = w;
       break;
     }
     case Motion::EyesClosed: {
       float w = keyframes({{0.0f, 0.0f}, {0.15f, 1.0f}, {0.85f, 1.0f}, {1.1f, 0.0f}}, t) * i;
-      s.eye[0] = s.eye[1] = w;
+      s.face[0] = s.face[1] = w;
       break;
     }
     case Motion::Wink:
-      s.eye[0] = blinkBump(t / 0.55f) * i;
+      s.face[0] = blinkBump(t / 0.55f) * i;
       break;
     case Motion::LookAround: {
       float yaw = keyframes({{0.0f, 0.0f}, {0.5f, 22.0f}, {0.9f, 22.0f}, {1.5f, -22.0f}, {1.9f, -22.0f}, {2.4f, 0.0f}}, t);
@@ -196,24 +225,24 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
     }
     case Motion::EyeSmile: {
       float h = hold(t, 1.4f, 0.25f, 0.35f) * i;
-      s.eye[0] = s.eye[1] = 0.55f * h;
+      s.face[0] = s.face[1] = 0.55f * h;
       s.body.rotate = euler(0, -3.0f * h, sign * 4.0f * h);
       s.body.scaleY = 1.0f + 0.02f * h;
       break;
     }
     case Motion::Squint: {
       float h = hold(t, 1.4f, 0.2f, 0.3f) * i;
-      s.eye[0] = s.eye[1] = 0.5f * h;
+      s.face[0] = s.face[1] = 0.5f * h;
       break;
     }
     case Motion::SlowToOpen: {
       float w = keyframes({{0.0f, 0.0f}, {0.12f, 1.0f}, {0.42f, 1.0f}, {1.6f, 0.0f}}, t) * i;
-      s.eye[0] = s.eye[1] = w;
+      s.face[0] = s.face[1] = w;
       break;
     }
     case Motion::OneEyeAtATime:
-      s.eye[mirror ? 1 : 0] = (t < 0.4f ? blinkBump(t / 0.4f) : 0.0f) * i;
-      s.eye[mirror ? 0 : 1] = (t > 0.45f && t < 0.85f ? blinkBump((t - 0.45f) / 0.4f) : 0.0f) * i;
+      s.face[mirror ? 1 : 0] = (t < 0.4f ? blinkBump(t / 0.4f) : 0.0f) * i;
+      s.face[mirror ? 0 : 1] = (t > 0.45f && t < 0.85f ? blinkBump((t - 0.45f) / 0.4f) : 0.0f) * i;
       break;
     case Motion::DoubleTake: {
       float yaw = keyframes({{0.0f, 0.0f}, {0.3f, 25.0f}, {0.55f, 0.0f}, {0.7f, 0.0f}, {0.8f, 35.0f}, {1.2f, 35.0f}, {1.6f, 0.0f}}, t);
@@ -248,7 +277,7 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
       break;
     }
     case Motion::Pirouette: {
-      s.body.rotate = euler(sign * 360.0f * smoothstep01(t / 1.4f) * i, 0, 0);
+      s.body.rotate = euler(sign * 360.0f * smoothstep01(t / 1.4f), 0, 0);
       s.body.translate.y = 0.04f * blinkBump(t / 1.4f) * i;
       break;
     }
@@ -280,7 +309,7 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
       float h = hold(t, 2.2f, 0.45f, 0.5f) * i;
       s.body.rotate = euler(0, 6.0f * h, sign * 10.0f * h);
       s.body.grow = 1.0f + 0.05f * h;
-      s.eye[0] = s.eye[1] = 0.45f * h;
+      s.face[0] = s.face[1] = 0.45f * h;
       break;
     }
     case Motion::ThinkingConsideringTwoOptions: {
@@ -291,9 +320,106 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
     case Motion::ThinkingDisagreeing: {
       float env = blinkBump(t / 1.2f) * i;
       s.body.rotate = euler(12.0f * wave(t, 2.5f) * env, 0, 0);
-      s.eye[0] = s.eye[1] = 0.3f * env;
+      s.face[0] = s.face[1] = 0.3f * env;
+      break;
+    }    case Motion::RaiseABrow:
+      s.face[mirror ? 3 : 2] = keyframes({{0.0f, 0.0f}, {0.25f, 0.8f}, {0.85f, 0.8f}, {1.2f, 0.0f}}, t) * i;
+      break;
+    case Motion::Wave:
+      s.body.rotate = euler(0, 0, sign * 9.0f * wave(t, 2.0f) * hill(t, 1.8f) * i);
+      break;
+    case Motion::Backflip:
+      s.body.rotate = euler(0, -360.0f * sweep(t, 1.5f), 0);
+      s.body.translate.y = config.jumpHeight * hill(t, 1.5f) * i;
+      s.body.scaleY = stretch(keyframes({{1.25f, 1.0f}, {1.4f, 0.92f}, {1.5f, 1.0f}}, t));
+      break;
+    case Motion::BarrelRoll:
+      s.body.rotate = euler(0, 0, sign * 360.0f * sweep(t, 1.4f));
+      s.body.translate.y = 0.4f * config.jumpHeight * hill(t, 1.4f) * i;
+      break;
+    case Motion::TraceATriangle:
+      s.body.translate.x = sign * keyframes({{0.0f, 0.0f}, {0.6f, -0.06f}, {1.2f, 0.0f}, {1.8f, 0.06f}, {2.4f, 0.0f}}, t) * i;
+      s.body.translate.y = keyframes({{0.0f, 0.0f}, {0.6f, 0.03f}, {1.2f, 0.10f}, {1.8f, 0.03f}, {2.4f, 0.0f}}, t) * i;
+      break;
+    case Motion::LowSweep: {
+      float h = hold(t, 1.8f, 0.3f, 0.4f) * i;
+      s.body.translate.x = sign * (-0.08f + 0.16f * sweep(t, 1.8f)) * h;
+      s.body.rotate = euler(0, 12.0f * h, 0);
       break;
     }
+    case Motion::BankAtTheEdge: {
+      float h = hold(t, 1.6f, 0.4f, 0.4f) * i;
+      s.body.translate.x = sign * 0.08f * h;
+      s.body.rotate = euler(0, 0, sign * -18.0f * h);
+      break;
+    }
+    case Motion::Unfold:
+      s.body.scaleY = stretch(keyframes({{0.0f, 1.0f}, {0.3f, 0.84f}, {1.2f, 1.1f}, {1.5f, 1.0f}}, t));
+      break;
+    case Motion::BlossieLookAround: {
+      float yaw = keyframes({{0.0f, 0.0f}, {0.5f, -18.0f}, {1.2f, 18.0f}, {1.8f, -8.0f}, {2.2f, -8.0f}, {2.6f, 0.0f}}, t);
+      s.body.rotate = euler(sign * yaw * i, -5.0f * hold(t, 2.6f, 0.3f, 0.4f) * i, 0);
+      break;
+    }
+    case Motion::StudyFindTheMiddle: {
+      float yaw = keyframes({{0.0f, 0.0f}, {0.6f, -18.0f}, {1.3f, 18.0f}, {1.8f, 0.0f}}, t);
+      float pitch = keyframes({{1.6f, 0.0f}, {1.85f, 8.0f}, {2.15f, 8.0f}, {2.4f, 0.0f}}, t);
+      s.body.rotate = euler(sign * yaw * i, pitch * i, 0);
+      break;
+    }
+    case Motion::StudyFactorDown: {
+      float pitch = keyframes({{0.0f, 0.0f}, {0.25f, 5.0f}, {0.5f, 5.0f}, {0.75f, 10.0f}, {1.0f, 10.0f},
+                               {1.25f, 15.0f}, {1.5f, 15.0f}, {2.1f, 0.0f}}, t);
+      s.body.rotate = euler(0, pitch * i, 0);
+      break;
+    }
+    case Motion::StudyOddOneLeft: {
+      float h = hold(t, 1.8f, 0.3f, 0.4f) * i;
+      s.body.rotate = euler(sign * -20.0f * h, 0, sign * 8.0f * h);
+      s.face[mirror ? 1 : 0] = 0.35f * h;
+      break;
+    }
+    case Motion::WorkCountThrough:
+      s.body.rotate = euler(0, 7.0f * pulses(t, 0.4f, 4) * i, 0);
+      break;
+    case Motion::WorkProofTwoColumns: {
+      float yaw = keyframes({{0.0f, 0.0f}, {0.3f, -15.0f}, {0.6f, -15.0f}, {0.9f, 15.0f}, {1.2f, 15.0f}, {1.5f, -15.0f},
+                             {1.8f, -15.0f}, {2.1f, 15.0f}, {2.45f, 15.0f}, {2.8f, 0.0f}}, t);
+      s.body.rotate = euler(sign * yaw * i, 8.0f * hold(t, 2.8f, 0.4f, 0.4f) * i, 0);
+      break;
+    }
+    case Motion::WorkWorkTheEraser: {
+      float h = hill(t, 1.6f) * i;
+      s.body.translate.x = sign * 0.035f * wave(t, 3.0f) * h;
+      s.body.rotate = euler(0, 10.0f * h, 0);
+      break;
+    }
+    case Motion::WorkUnderline: {
+      float h = hold(t, 1.6f, 0.3f, 0.3f) * i;
+      s.body.translate.x = sign * (-0.07f + 0.14f * sweep(t, 1.6f)) * h;
+      s.body.rotate = euler(0, 10.0f * h, 0);
+      break;
+    }
+    case Motion::PulseTwoTicksAndAHold: {
+      float g = t < 0.6f ? pulses(t, 0.3f, 2) : keyframes({{0.6f, 0.0f}, {0.7f, 1.0f}, {1.2f, 1.0f}, {1.6f, 0.0f}}, t);
+      s.body.scaleY = 1.0f + 0.045f * g * i;
+      break;
+    }
+    case Motion::BusyTwoLaneDash: {
+      constexpr float lanes[] = {0.0f, 0.09f, -0.09f, 0.09f, 0.0f};
+      int k = std::clamp(int(t / 0.5f), 0, 3);
+      float u = std::clamp(t / 0.5f - float(k), 0.0f, 1.0f);
+      float from = lanes[k], to = lanes[k + 1];
+      float lean = 4.0f * u * (1.0f - u);
+      s.body.translate.x = sign * (from + (to - from) * smoothstep01(u)) * i;
+      s.body.rotate = euler(0, 0, sign * (to > from ? -10.0f : 10.0f) * lean * i);
+      break;
+    }
+    case Motion::BusyAugerWalk:
+      s.body.rotate = euler(sign * 360.0f * sweep(t, 2.4f), 0, 0);
+      s.body.translate.x = sign * 0.05f * std::sin(2.0f * glm::pi<float>() * t / 2.4f) * i;
+      s.body.translate.y = 0.04f * hill(t, 2.4f) * i;
+      break;
   }
   return s;
 }

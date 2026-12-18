@@ -36,7 +36,7 @@ const rejected = {
   'an unknown key': { pose: 'drowsy' },
   'an unknown posture': { posture: 'sleepy' },
   'a base motion': { onEnter: { mode: 'sequence', animations: [{ animation: 'Float' }] } },
-  'an unknown animation': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wave' }] } },
+  'an unknown animation': { onEnter: { mode: 'sequence', animations: [{ animation: 'Moonwalk' }] } },
   'a speed above 3': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wink', speed: 4 }] } },
   'a zero weight': { idle: { selection: 'random', interval: [0, 1], animations: [{ animation: 'Wink', weight: 0 }] } },
   'a weight in a group': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wink', weight: 1 }] } },

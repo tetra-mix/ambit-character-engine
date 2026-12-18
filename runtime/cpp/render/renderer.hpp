@@ -32,14 +32,14 @@ class Renderer {
   struct Item {
     const GpuModel* model;
     glm::mat4 matrix;
-    const float* eye;
+    const float* face;
   };
 
   void draw(const std::vector<Item>& items, const glm::mat4& projection);
 
  private:
   GLuint program_ = 0;
-  void drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* eye);
+  void drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* face);
 
   GLint uModel_ = -1, uNormal_ = -1, uProjection_ = -1, uWeights_ = -1, uBase_ = -1, uRoughness_ = -1;
 };

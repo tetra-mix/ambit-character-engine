@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "expressions": {
+    "blinkLeft": [{ "node": "Ball", "target": "Blink.L" }],
+    "blinkRight": [{ "node": "Ball", "target": "Blink.R" }],
+    "browLeft": [{ "node": "Ball", "target": "BrowUp.L" }],
+    "browRight": [{ "node": "Ball", "target": "BrowUp.R" }]
+  }
+}

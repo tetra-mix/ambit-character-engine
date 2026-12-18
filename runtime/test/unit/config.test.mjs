@@ -10,12 +10,13 @@ test('the cat config binds both eyes and keeps the motion values', () => {
     jumpHeight: 0.15,
     tiltDegrees: 16,
     bindings: [
-      { eye: 0, node: 'Eye.L', target: 'Blink' },
-      { eye: 0, node: 'Glint.L', target: 'Blink' },
-      { eye: 1, node: 'Eye.R', target: 'Blink' },
-      { eye: 1, node: 'Glint.R', target: 'Blink' },
+      { face: 0, node: 'Eye.L', target: 'Blink' },
+      { face: 0, node: 'Glint.L', target: 'Blink' },
+      { face: 1, node: 'Eye.R', target: 'Blink' },
+      { face: 1, node: 'Glint.R', target: 'Blink' },
     ],
     anchors: [],
+    profile: {},
   })
 })
 
@@ -39,11 +40,25 @@ test('the v0.2 cat config resolves seven anchors on the head', () => {
 })
 
 test('a missing config uses the defaults', () => {
-  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, bindings: [], anchors: [] })
+  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, bindings: [], anchors: [], profile: {} })
+})
+
+test('a version 3 config adds a profile and brow bindings', () => {
+  const parsed = parseConfig({
+    version: 3,
+    expressions: { browRight: [{ node: 'Head', target: 'BrowUp.R' }] },
+    profile: { animationSpeed: 0.8, blinkFrequency: 2 },
+  })
+  assert.deepEqual(parsed.bindings, [{ face: 3, node: 'Head', target: 'BrowUp.R' }])
+  assert.deepEqual(parsed.profile, { animationSpeed: 0.8, blinkFrequency: 2 })
 })
 
 const rejected = {
-  'a version other than 1 or 2': { version: 3 },
+  'a version other than 1, 2 or 3': { version: 4 },
+  'a profile in a version 2 config': { version: 2, profile: { animationSpeed: 1 } },
+  'brows in a version 2 config': { version: 2, expressions: { browLeft: [{ node: 'Head', target: 'Brow' }] } },
+  'a profile speed above 2': { version: 3, profile: { animationSpeed: 2.5 } },
+  'an unknown profile key': { version: 3, profile: { mood: 1 } },
   'anchors in a version 1 config': { version: 1, anchors: { head: { node: 'Head' } } },
   'an anchor with neither node nor position': { version: 2, anchors: { head: {} } },
   'an anchor rotation of zero length': { version: 2, anchors: { head: { position: [0, 0, 0], rotation: [0, 0, 0, 0] } } },

@@ -125,7 +125,7 @@ bool Renderer::upload(const ModelData& model, GpuModel& out) {
     for (size_t m = 0; m < p.morphs.size(); m++) {
       g.buffers.push_back(arrayBuffer(GLuint(kMorphPosition + m), p.morphs[m].position, 3));
       g.buffers.push_back(arrayBuffer(GLuint(kMorphNormal + m), p.morphs[m].normal, 3));
-      g.morphEye[m] = p.morphs[m].eye;
+      g.morphEye[m] = p.morphs[m].face;
     }
     GLuint ib = 0;
     glGenBuffers(1, &ib);
@@ -157,7 +157,7 @@ void Renderer::release(GpuModel& model) {
 
 void Renderer::forget() { program_ = 0; }
 
-void Renderer::drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* eye) {
+void Renderer::drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* face) {
   glm::mat4 m = matrix * g.world;
   glm::mat3 n = glm::inverseTranspose(glm::mat3(m));
   glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
@@ -165,7 +165,7 @@ void Renderer::drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, con
   float w[kMaxMorphsPerPrimitive] = {0, 0, 0, 0};
   for (int i = 0; i < kMaxMorphsPerPrimitive; i++) {
     if (g.morphEye[i] >= 0) {
-      w[i] = eye ? eye[g.morphEye[i]] : 0.0f;
+      w[i] = face ? face[g.morphEye[i]] : 0.0f;
     } else {
       glVertexAttrib3f(kMorphPosition + i, 0, 0, 0);
       glVertexAttrib3f(kMorphNormal + i, 0, 0, 0);
@@ -195,7 +195,7 @@ void Renderer::draw(const std::vector<Item>& items, const glm::mat4& projection)
     }
     for (const Item& item : items) {
       for (const GpuPrimitive& g : *item.model) {
-        if (g.blend == blend) drawPrimitive(g, item.matrix, item.eye);
+        if (g.blend == blend) drawPrimitive(g, item.matrix, item.face);
       }
     }
   }

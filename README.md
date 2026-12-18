@@ -4,7 +4,16 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 ## 実装
 
-[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。
+[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。
+
+## v0.3 設計資料
+
+動作を 55 種類に増やし、キャラクターの個性（Profile）、クリックやホバーへの反応（Interaction）、配布形式（Asset Package）、React コンポーネントを追加した版です。
+
+- [設計書](docs/v0.3/Design.md)
+- [セルフレビューの指摘と反映箇所](docs/v0.3/Review.md)
+- [TypeScript 公開 API](docs/v0.3/index.d.ts)
+- [オフライン閲覧用 HTML](docs/v0.3/Design.html)
 
 ## v0.2 設計資料
 

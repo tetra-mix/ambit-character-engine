@@ -86,7 +86,7 @@ const test = (name, fn) => tests.push({ name, fn })
 
 test('stage 1: the cat appears front and side with a transparent background', async page => {
   const started = Date.now()
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 36)
+  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 54)
   const createMs = Date.now() - started
   await sleep(300)
   const front = await analyze(page, await shot(page, 'cat-front'))
@@ -130,9 +130,9 @@ test('stage 2: play reports one start and one end', async page => {
 })
 
 test('stage 4: cat → sphere → cat changes the available motions', async page => {
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 36)
+  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 54)
   await page.evaluate((s, c) => a.loadModel(s, c), SPHERE, CAT_CONFIG)
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 30)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 48)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'unsupported')
   assert.equal(await page.evaluate(() => a.setExpression('blinkLeft', 1)), false)
   assert.equal(await page.evaluate(() => events.a.filter(e => e.code === 'BINDING_MISSING').length), 4)
@@ -140,7 +140,7 @@ test('stage 4: cat → sphere → cat changes the available motions', async page
   const sphere = await analyze(page, await shot(page, 'sphere'))
   assert.equal(sphere.center, 255)
   await page.evaluate((m, c) => a.loadModel(m, c), CAT, CAT_CONFIG)
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 36)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 54)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'started')
 })
 
@@ -151,11 +151,11 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 3 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 4 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
-  assert.equal(await page.evaluate(() => a.getAnimations().length), 36)
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 54)
   assert.equal(await page.evaluate(() => a.play('LookAround')), 'started')
 })
 
@@ -166,7 +166,7 @@ test('stage 4: a newer loadModel aborts the older one', async page => {
     const newer = a.loadModel(cat, config).then(() => 'resolved', e => e.name)
     return [await older, await newer, a.getAnimations().length]
   }, SPHERE, CAT, CAT_CONFIG)
-  assert.deepEqual(result, ['AbortError', 'resolved', 36])
+  assert.deepEqual(result, ['AbortError', 'resolved', 54])
 })
 
 test('stage 5: overlapping pause and hidden tab do not fast-forward', async page => {
@@ -492,8 +492,160 @@ test('v0.2: create rejects when an asset cannot be loaded', async page => {
   assert.equal(code, 'FETCH_FAILED')
 })
 
+const PKG = '/runtime/test/fixtures/packages/'
+
+async function center(page) {
+  const box = await page.$eval('#a', el => el.getBoundingClientRect().toJSON())
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+const interactions = page => page.evaluate(() =>
+  events.a.filter(e => e.type === 'interaction' && !e.interaction.startsWith('pointer')).map(e => e.interaction))
+
+test('v0.3: clicks, double clicks, long presses and drags are told apart', async page => {
+  await page.evaluate(m => make('a', { model: m }), SPHERE)
+  await page.evaluate(() => a.interactions.configure({ enabled: true, drag: true }))
+  assert.equal(await page.$eval('#a', el => el.style.touchAction), 'none')
+  const { x, y } = await center(page)
+  await page.mouse.move(x, y)
+  await page.mouse.click(x, y)
+  await sleep(450)
+  await page.mouse.click(x, y)
+  await sleep(80)
+  await page.mouse.click(x, y)
+  await sleep(450)
+  await page.mouse.down()
+  await sleep(700)
+  await page.mouse.up()
+  await sleep(450)
+  await page.mouse.down()
+  await page.mouse.move(x + 60, y, { steps: 4 })
+  await page.mouse.move(x + 600, y + 300, { steps: 4 })
+  await page.mouse.up()
+  await sleep(100)
+  assert.deepEqual(await interactions(page), ['click', 'doubleClick', 'longPress', 'dragStart', 'dragEnd'])
+  assert.ok(await page.evaluate(() => events.a.some(e => e.interaction === 'pointerEnter')))
+  await page.evaluate(() => a.interactions.configure({ drag: false }))
+  assert.equal(await page.$eval('#a', el => el.style.touchAction), '')
+})
+
+test('v0.3: without a double-click reaction a click is immediate; pause, cancel and destroy leave nothing behind', async page => {
+  await page.evaluate(m => make('a', { model: m }), SPHERE)
+  await page.evaluate(() => a.interactions.configure({ enabled: true, actions: { doubleClick: null } }))
+  const { x, y } = await center(page)
+  await page.mouse.click(x, y)
+  assert.deepEqual(await interactions(page), ['click'])
+  await page.mouse.click(x, y)
+  assert.deepEqual(await interactions(page), ['click', 'click'])
+  await page.evaluate(() => a.pause())
+  await page.mouse.click(x, y)
+  await page.evaluate(() => a.resume())
+  await page.mouse.down()
+  await page.$eval('#a', el => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, isPrimary: true })))
+  await page.mouse.up()
+  await sleep(50)
+  assert.deepEqual(await interactions(page), ['click', 'click'])
+  const settings = await page.evaluate(() => a.interactions.get())
+  assert.equal(settings.actions.doubleClick, null)
+  assert.deepEqual(settings.actions.click, { mode: 'sequence', animations: [{ animation: 'LittleHop' }] })
+  const codes = await page.evaluate(() => {
+    const out = []
+    for (const config of [{ actions: { click: { mode: 'sequence', animations: [{ animation: 'Moonwalk' }] } } },
+      { actions: { tap: null } }, { enabled: 'yes' }]) {
+      try { a.interactions.configure(config) } catch (e) { out.push(e.code ?? e.name) }
+    }
+    return out
+  })
+  assert.deepEqual(codes, ['INVALID_BEHAVIOR', 'TypeError', 'TypeError'])
+  await page.evaluate(() => a.destroy())
+  await page.mouse.click(x, y)
+  await sleep(350)
+  assert.deepEqual(await interactions(page), ['click', 'click'])
+})
+
+test('v0.3: profile layers resolve in order and bad values change nothing', async page => {
+  await page.evaluate(p => make('a', { package: p + 'sphere/character.json', profile: { blinkFrequency: 2 } }), PKG)
+  const read = () => page.evaluate(() => a.getProfile())
+  assert.deepEqual(await read(), { animationSpeed: 0.5, animationIntensity: 1, idleFrequency: 2, blinkFrequency: 2 })
+  const errors = await page.evaluate(() => {
+    a.setProfile({ animationSpeed: 1.5 })
+    const out = []
+    for (const p of [{ animationSpeed: 3 }, { animationIntensity: -1 }, { idleFrequency: NaN }, { mood: 1 }]) {
+      try { a.setProfile(p) } catch (e) { out.push(e.name) }
+    }
+    return out
+  })
+  assert.deepEqual(errors, ['RangeError', 'RangeError', 'RangeError', 'TypeError'])
+  assert.equal((await read()).animationSpeed, 1.5)
+  await page.evaluate(m => a.loadModel(m), SPHERE)
+  assert.deepEqual(await read(), { animationSpeed: 1.5, animationIntensity: 1, idleFrequency: 1, blinkFrequency: 2 })
+  await page.evaluate(() => a.resetProfile())
+  assert.deepEqual(await read(), { animationSpeed: 1, animationIntensity: 1, idleFrequency: 1, blinkFrequency: 2 })
+})
+
+test('v0.3: the motion catalog and brows follow the model', async page => {
+  await page.evaluate(p => make('a', { package: p + 'face/character.json' }), PKG)
+  const catalog = await page.evaluate(() => a.getMotionCatalog())
+  assert.equal(catalog.length, 55)
+  const byName = Object.fromEntries(catalog.map(c => [c.motion, c]))
+  assert.deepEqual(byName.StudyOddOneLeft, { motion: 'StudyOddOneLeft', duration: 1.8, channels: ['body', 'eyeLeft'],
+    requires: ['body'], supported: true })
+  assert.deepEqual(byName.RaiseABrow, { motion: 'RaiseABrow', duration: 1.2, channels: ['browLeft'], requires: [],
+    supported: true })
+  assert.equal(byName.Breathe.duration, 0)
+  assert.deepEqual(await page.evaluate(() => a.getExpressions()), ['blinkLeft', 'blinkRight', 'browLeft', 'browRight'])
+  assert.equal(await page.evaluate(() => a.play('RaiseABrow')), 'started')
+  assert.equal(await page.evaluate(() => a.setExpression('browRight', 1)), true)
+  await page.evaluate(m => a.loadModel(m), SPHERE)
+  assert.equal(await page.evaluate(() => a.play('RaiseABrow')), 'unsupported')
+  assert.equal(await page.evaluate(() => a.getMotionCatalog().filter(c => c.supported).length), 48)
+})
+
+test('v0.3: packages resolve relative paths and a rejected one leaves the character as it was', async page => {
+  assert.equal(await page.evaluate(p => make('a', { package: p + 'sphere/character.json' }), PKG), 48)
+  const codes = await page.evaluate(async p => {
+    const out = {}
+    for (const name of ['escape', 'data', 'remote', 'redirect', 'missing', 'kind', 'version', 'config']) {
+      try { await a.loadPackage(`${p}bad/${name}.json`); out[name] = 'loaded' } catch (e) { out[name] = e.code ?? e.name }
+    }
+    try { await a.loadPackage('ftp://example.com/character.json') } catch (e) { out.ftp = e.code }
+    try { await Character.create({ canvas: document.getElementById('b'), package: 'x.json', model: 'y.glb' }) } catch (e) {
+      out.both = e.name
+    }
+    return out
+  }, PKG)
+  assert.deepEqual(codes, {
+    escape: 'INVALID_PACKAGE', data: 'INVALID_PACKAGE', remote: 'INVALID_PACKAGE', redirect: 'INVALID_PACKAGE',
+    missing: 'FETCH_FAILED', kind: 'INVALID_PACKAGE', version: 'INVALID_PACKAGE', config: 'INVALID_CONFIG',
+    ftp: 'INVALID_PACKAGE', both: 'TypeError',
+  })
+  assert.equal(await page.evaluate(() => a.getAnimations().length), 48)
+  assert.equal(await page.evaluate(() => a.getProfile().animationSpeed), 0.5)
+  const race = await page.evaluate(async p => {
+    const first = a.loadPackage(p + 'face/character.json').then(() => 'resolved', e => e.name)
+    const second = a.loadPackage(p + 'sphere/character.json').then(() => 'resolved', e => e.name)
+    return [await first, await second, a.getAnimations().length]
+  }, PKG)
+  assert.deepEqual(race, ['AbortError', 'resolved', 48])
+})
+
+test('v0.3: an accessory package preloads and is equipped by its id', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const info = await page.evaluate(async p => {
+    await a.accessories.preload(p + 'glasses/accessory.json')
+    const id = await a.accessories.equip('eyewear', { asset: 'package-glasses' })
+    return a.accessories.get(id)
+  }, PKG)
+  assert.equal(info.anchor, 'face')
+  assert.equal(info.slot, 'eyewear')
+  assert.deepEqual(info.transform.position, [0, 0, 10])
+  assert.equal(info.shown, true)
+})
+
 let failed = 0
-for (const { name, fn } of tests) {
+const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
+const selected = tests.filter(t => !only || only.test(t.name))
+for (const { name, fn } of selected) {
   const page = await openPage()
   try {
     const note = await fn(page)
@@ -508,5 +660,5 @@ for (const { name, fn } of tests) {
 }
 await browser.close()
 server.close()
-console.log(`${tests.length} tests, ${failed} failed`)
+console.log(`${selected.length} tests, ${failed} failed`)
 process.exitCode = failed ? 1 : 0

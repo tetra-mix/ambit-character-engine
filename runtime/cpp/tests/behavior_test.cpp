@@ -15,7 +15,7 @@ constexpr float kDt = 1.0f / 120.0f;
 Controller eyed() {
   Controller c(11);
   Capabilities caps;
-  caps.eye[0] = caps.eye[1] = true;
+  caps.face[0] = caps.face[1] = true;
   c.setModel(caps, MotionConfig{});
   return c;
 }
@@ -118,7 +118,7 @@ TEST("a parallel group starts together and waits for the longest") {
   std::vector<Start> starts = record(c, 0.3f);
   Pose p = c.pose();
   CHECK(pitchOf(p) > 5);
-  CHECK(p.eye[0] > 0.9f);
+  CHECK(p.face[0] > 0.9f);
   CHECK(starts.empty());
   starts = record(c, 1.5f, 0.3f);
   CHECK(!starts.empty());
@@ -242,7 +242,7 @@ TEST("a sequence skips a step that an explicit play is holding") {
   c.setActivity(Activity::Working);
   CHECK(c.lastActivityStart() == Motion::Wink);
   record(c, 0.3f);
-  CHECK(c.pose().eye[0] > 0.5f);
+  CHECK(c.pose().face[0] > 0.5f);
   CHECK(c.takeEvents().size() == 1);
 }
 
@@ -266,10 +266,10 @@ TEST("the posture comes from the definition") {
   c.setBehavior(Activity::Working, d);
   c.setActivity(Activity::Working);
   record(c, 2);
-  CHECK(c.pose().eye[0] > 0.8f);
+  CHECK(c.pose().face[0] > 0.8f);
   c.setBehavior(Activity::Working, std::nullopt);
   record(c, 2);
-  CHECK(c.pose().eye[0] < 0.05f);
+  CHECK(c.pose().face[0] < 0.05f);
 }
 
 TEST("accessories follow the activity and survive rapid switching") {

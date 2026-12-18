@@ -105,11 +105,11 @@ using BoundTargets = std::map<const cgltf_node*, std::map<size_t, int>>;
 BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bindings, LoadResult& result,
                              Capabilities& caps) {
   BoundTargets bound;
-  for (int eye = 0; eye < 2; eye++) {
+  for (int face = 0; face < kFaceCount; face++) {
     BoundTargets side;
     bool any = false, ok = true;
     for (const Binding& b : bindings) {
-      if (b.eye != eye) continue;
+      if (b.face != face) continue;
       any = true;
       const cgltf_node* found = nullptr;
       int matches = 0;
@@ -136,14 +136,14 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
       }
       auto other = bound.find(found);
       if (other != bound.end() && other->second.count(target)) {
-        result.warnings.push_back({WarningCode::BindingMissing, "node " + b.node + " is already bound to the other eye"});
+        result.warnings.push_back({WarningCode::BindingMissing, "node " + b.node + " is already bound to another expression"});
         ok = false;
         continue;
       }
-      side[found][target] = eye;
+      side[found][target] = face;
     }
     if (!any || !ok) continue;
-    caps.eye[eye] = true;
+    caps.face[face] = true;
     for (auto& [node, targets] : side) bound[node].insert(targets.begin(), targets.end());
   }
   return bound;
@@ -332,9 +332,9 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
   for (auto& [node, targets] : bound) {
     bool inScene = std::find(nodes.begin(), nodes.end(), node) != nodes.end();
     if (inScene) continue;
-    for (auto& [target, eye] : targets) {
-      if (model.caps.eye[eye]) result.warnings.push_back({WarningCode::BindingMissing, "node " + nameOf(node->name) + " is not in the scene"});
-      model.caps.eye[eye] = false;
+    for (auto& [target, face] : targets) {
+      if (model.caps.face[face]) result.warnings.push_back({WarningCode::BindingMissing, "node " + nameOf(node->name) + " is not in the scene"});
+      model.caps.face[face] = false;
     }
   }
   model.frame = computeFrame(model.primitives);

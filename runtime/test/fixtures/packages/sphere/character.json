@@ -1,0 +1,9 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "sphere",
+  "name": "Sphere",
+  "model": "./model.glb",
+  "license": "CC0-1.0",
+  "config": { "version": 3, "profile": { "animationSpeed": 0.5, "idleFrequency": 2 } }
+}

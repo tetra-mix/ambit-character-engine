@@ -68,5 +68,6 @@ bool channelsOverlap(const Group& group);
 
 std::vector<float> encodeBehavior(const BehaviorDefinition& definition);
 bool decodeBehavior(const float* data, size_t size, BehaviorDefinition& out);
+bool decodeGroup(const float* data, size_t size, std::optional<Group>& out);
 
 }

@@ -3,7 +3,8 @@ import { Check, NAME, isRecord } from './check.js'
 import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
   CharacterError,
-  type AccessoryAssetOptions, type AccessoryCompatibility, type AccessoryController, type AccessoryFit, type AttachmentDynamics,
+  type AccessoryAssetOptions, type AccessoryCompatibility, type AccessoryController, type AccessoryEquipOptions, type AccessoryFit,
+  type AppearancePreset, type AttachmentDynamics,
   type AttachmentInfo, type AttachmentOptions, type AttachmentTransition, type FollowMode, type MaterialOverride,
   type MaterialOverrides, type Transform, type WarningCode,
 } from './types.js'
@@ -14,6 +15,10 @@ import type { Runtime, TransformArray } from './wasm.js'
 const FOLLOW: FollowMode[] = ['rigid', 'deform']
 const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
 const MAX_ASSET_BYTES = 64 * 1024 * 1024
+const MAX_BASE = 16
+const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials', 'dynamics']
+const ATTACH_KEYS = ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials',
+  'dynamics'] as const
 
 const check: Check = new Check('INVALID_ATTACHMENT')
 
@@ -51,7 +56,29 @@ interface Attachment {
   followMode: FollowMode
   visible: boolean
   materials: MaterialOverrides
+  own: Own
+}
+
+interface Own {
+  anchor?: string
+  transform?: Transform
+  followMode?: FollowMode
   dynamics?: AttachmentDynamics | null
+}
+
+interface Plan {
+  id: string
+  asset?: Asset
+  model?: string | ArrayBuffer
+  anchor: string
+  slot: string | null
+  transform: Full
+  followMode: FollowMode
+  visible: boolean
+  transition: AttachmentTransition
+  materials: MaterialOverrides
+  dynamics?: AttachmentDynamics | null
+  own: Own
 }
 
 interface Request {
@@ -218,39 +245,12 @@ export class Accessories implements AccessoryController {
 
   async attach(options: AttachmentOptions): Promise<string> {
     this.host.alive()
-    const o = check.record(options, 'options',
-      ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials', 'dynamics'])
-    if ((o.model === undefined) === (o.asset === undefined)) check.fail('options needs exactly one of model and asset')
-    const own = parseDefaults(o, 'options')
-    const visible = o.visible === undefined ? true : check.boolean(o.visible, 'options.visible')
-    const transition = o.transition === undefined ? 'instant' : check.oneOf(o.transition, 'options.transition', TRANSITIONS)
-    const materials = o.materials === undefined ? {} : parseMaterials(o.materials, 'options.materials', check)
-    const dynamics = o.dynamics === undefined || o.dynamics === null ? o.dynamics : parseDynamics(o.dynamics, 'options.dynamics', check)
-    const model = o.model === undefined ? undefined : parseModel(o.model, 'options.model')
-    let asset: Asset | undefined
-    if (o.asset !== undefined) {
-      asset = this.#ready(check.text(o.asset, 'options.asset'))
-      if (!asset) throw new CharacterError('UNKNOWN_ASSET', `asset ${String(o.asset)} has not been preloaded`)
-    }
-    const defaults = asset?.defaults ?? {}
-    const anchor = own.anchor ?? defaults.anchor
-    if (!anchor) check.fail('options.anchor is required when the asset has no anchor')
-    const slot = own.slot ?? defaults.slot ?? null
-    const transform: Full = { ...identity(), ...defaults.transform, ...own.transform }
-    const followMode = own.followMode ?? defaults.followMode ?? 'rigid'
-    const id = o.id === undefined ? this.#freshId() : check.text(o.id, 'options.id')
-    if (this.#attachments.has(id) || this.#pending.has(id)) {
-      throw new CharacterError('DUPLICATE_ID', `attachment ${id} already exists`)
-    }
-
+    const plan = this.#plan(options, 'options', 'instant')
+    const { id, slot, model } = plan
     const abort = new AbortController()
-    if (slot !== null) {
-      for (const [other, request] of this.#pending) {
-        if (request.slot === slot) this.#cancel(other, `A newer request for slot ${slot} replaced this one.`)
-      }
-    }
+    if (slot !== null) this.#cancelSlot(slot)
     this.#pending.set(id, { slot, abort })
-    let handle = asset?.handle
+    let handle = plan.asset?.handle
     try {
       if (model !== undefined) {
         const bytes = await this.#bytes(model, abort.signal)
@@ -260,28 +260,7 @@ export class Accessories implements AccessoryController {
       }
       if (abort.signal.aborted) throw abort.signal.reason
       this.host.alive()
-      const num = this.#nextNum++
-      const status = this.runtime.attach(num, handle!, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
-        TRANSITIONS.indexOf(transition), toArray(transform),
-        encodeDynamics(dynamics === undefined ? defaults.dynamics : dynamics),
-        encodeMaterials(materials, this.runtime.materials(handle!), 'options.materials'))
-      if (status !== 0) {
-        const code = status === 6 ? 'UNKNOWN_ANCHOR' : status === 7 ? 'UNKNOWN_ASSET' : 'LIMIT_EXCEEDED'
-        throw new CharacterError(code, code === 'UNKNOWN_ANCHOR' ? `this model has no anchor ${anchor}` :
-          code === 'UNKNOWN_ASSET' ? 'the asset is no longer loaded' : 'more than 16 attachments')
-      }
-      if (slot !== null) {
-        for (const [other, a] of this.#attachments) {
-          if (a.slot === slot) this.#attachments.delete(other)
-        }
-      }
-      this.#attachments.set(id, { id, num, asset: asset?.id ?? null, handle: handle!, anchor, slot, transform, followMode, visible,
-        materials, dynamics })
-      const fit = asset?.defaults.fit
-      if (fit && !this.runtime.hasMeasurement(fit.measurement)) {
-        this.host.warn('MEASUREMENT_MISSING',
-          `asset ${asset!.id} fits to ${fit.measurement}, which this character does not define; it is scaled by height only`)
-      }
+      this.#commit(plan, handle!)
       this.host.changed()
       return id
     } catch (error) {
@@ -348,6 +327,7 @@ export class Accessories implements AccessoryController {
     const a = this.#attachments.get(id)
     if (!a) return false
     a.transform = { ...a.transform, ...t }
+    a.own.transform = { ...a.own.transform, ...t }
     const mask = (t.position ? 1 : 0) | (t.rotation ? 2 : 0) | (t.scale ? 4 : 0)
     this.runtime.setTransform(a.num, mask, toArray(a.transform))
     this.host.changed()
@@ -420,9 +400,132 @@ export class Accessories implements AccessoryController {
     return out
   }
 
+  exportAppearance(): AppearancePreset {
+    this.host.alive()
+    const accessories: Record<string, AccessoryEquipOptions> = {}
+    for (const a of this.#attachments.values()) {
+      if (a.slot === null || a.asset === null) continue
+      const item: AccessoryEquipOptions = { asset: a.asset, ...copy(a.own) }
+      if (!a.visible) item.visible = false
+      if (Object.keys(a.materials).length) item.materials = copy(a.materials)
+      accessories[a.slot] = item
+    }
+    return { version: 1, accessories }
+  }
+
+  async applyAppearance(preset: AppearancePreset): Promise<void> {
+    this.host.alive()
+    let plans: Plan[]
+    try {
+      plans = this.#planAppearance(preset)
+    } catch (error) {
+      if (!(error instanceof CharacterError)) throw error
+      throw new CharacterError('INVALID_APPEARANCE', `the preset was rejected: ${error.message}`, { cause: error })
+    }
+    for (const [id, request] of [...this.#pending]) {
+      if (request.slot !== null) this.#cancel(id, 'appearance.apply() replaced this request.')
+    }
+    const slots = new Set(plans.map(plan => plan.slot))
+    for (const a of [...this.#attachments.values()]) {
+      if (a.slot !== null && !slots.has(a.slot)) {
+        this.runtime.detach(a.num)
+        this.#attachments.delete(a.id)
+      }
+    }
+    for (const plan of plans) this.#commit(plan, plan.asset!.handle!)
+    this.host.changed()
+  }
+
+  #planAppearance(preset: unknown): Plan[] {
+    const p = check.record(preset, 'preset', ['version', 'accessories'])
+    if (p.version !== 1) check.fail('preset.version must be 1')
+    if (!isRecord(p.accessories)) check.fail('preset.accessories must be an object')
+    const entries = Object.entries(p.accessories)
+    const kept = [...this.#attachments.values()].filter(a => a.slot === null).length
+    if (kept + entries.length > MAX_BASE) {
+      throw new CharacterError('LIMIT_EXCEEDED', `the preset and the attachments without a slot come to more than ${MAX_BASE}`)
+    }
+    const anchors = this.runtime.anchors()
+    return entries.map(([slot, value]) => {
+      const where = `preset.accessories.${slot}`
+      check.text(slot, `${where} slot`, NAME)
+      const o = check.record(value, where, EQUIP_KEYS)
+      if (o.asset === undefined) check.fail(`${where}.asset is required`)
+      const plan = this.#plan({ ...o, slot }, where, 'instant')
+      if (!anchors.includes(plan.anchor)) throw new CharacterError('UNKNOWN_ANCHOR', `${where}: this model has no anchor ${plan.anchor}`)
+      return plan
+    })
+  }
+
   destroy() {
     for (const id of [...this.#pending.keys()]) this.#cancel(id, 'The character was destroyed.')
     for (const asset of this.#assets.values()) asset.abort?.abort(abortError('The character was destroyed.'))
+  }
+
+  #plan(options: unknown, where: string, transitionDefault: AttachmentTransition): Plan {
+    const o = check.record(options, where, ATTACH_KEYS)
+    if ((o.model === undefined) === (o.asset === undefined)) check.fail(`${where} needs exactly one of model and asset`)
+    const given = parseDefaults(o, where)
+    const visible = o.visible === undefined ? true : check.boolean(o.visible, `${where}.visible`)
+    const transition = o.transition === undefined ? transitionDefault : check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
+    const materials = o.materials === undefined ? {} : parseMaterials(o.materials, `${where}.materials`, check)
+    const dynamics = o.dynamics === undefined || o.dynamics === null ? o.dynamics : parseDynamics(o.dynamics, `${where}.dynamics`, check)
+    const model = o.model === undefined ? undefined : parseModel(o.model, `${where}.model`)
+    let asset: Asset | undefined
+    if (o.asset !== undefined) {
+      asset = this.#ready(check.text(o.asset, `${where}.asset`))
+      if (!asset) throw new CharacterError('UNKNOWN_ASSET', `asset ${String(o.asset)} has not been preloaded`)
+      encodeMaterials(materials, this.runtime.materials(asset.handle!), `${where}.materials`)
+    }
+    const defaults = asset?.defaults ?? {}
+    const anchor = given.anchor ?? defaults.anchor
+    if (!anchor) check.fail(`${where}.anchor is required when the asset has no anchor`)
+    const id = o.id === undefined ? this.#freshId() : check.text(o.id, `${where}.id`)
+    if (this.#attachments.has(id) || this.#pending.has(id)) {
+      throw new CharacterError('DUPLICATE_ID', `attachment ${id} already exists`)
+    }
+    const own: Own = {}
+    if (given.anchor !== undefined) own.anchor = given.anchor
+    if (given.transform !== undefined) own.transform = given.transform
+    if (given.followMode !== undefined) own.followMode = given.followMode
+    if (dynamics !== undefined) own.dynamics = dynamics
+    return {
+      id, asset, model, anchor, slot: given.slot ?? defaults.slot ?? null,
+      transform: { ...identity(), ...defaults.transform, ...given.transform },
+      followMode: given.followMode ?? defaults.followMode ?? 'rigid',
+      visible, transition, materials, dynamics: dynamics === undefined ? defaults.dynamics : dynamics, own,
+    }
+  }
+
+  #commit(plan: Plan, handle: number) {
+    const { id, asset, anchor, slot, transform, followMode, visible, materials, own } = plan
+    const num = this.#nextNum++
+    const status = this.runtime.attach(num, handle, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
+      TRANSITIONS.indexOf(plan.transition), toArray(transform), encodeDynamics(plan.dynamics),
+      encodeMaterials(materials, this.runtime.materials(handle), 'options.materials'))
+    if (status !== 0) {
+      const code = status === 6 ? 'UNKNOWN_ANCHOR' : status === 7 ? 'UNKNOWN_ASSET' : 'LIMIT_EXCEEDED'
+      throw new CharacterError(code, code === 'UNKNOWN_ANCHOR' ? `this model has no anchor ${anchor}` :
+        code === 'UNKNOWN_ASSET' ? 'the asset is no longer loaded' : 'more than 16 attachments')
+    }
+    if (slot !== null) {
+      for (const [other, a] of this.#attachments) {
+        if (a.slot === slot) this.#attachments.delete(other)
+      }
+    }
+    this.#attachments.set(id, { id, num, asset: asset?.id ?? null, handle, anchor, slot, transform, followMode, visible,
+      materials, own })
+    const fit = asset?.defaults.fit
+    if (fit && !this.runtime.hasMeasurement(fit.measurement)) {
+      this.host.warn('MEASUREMENT_MISSING',
+        `asset ${asset!.id} fits to ${fit.measurement}, which this character does not define; it is scaled by height only`)
+    }
+  }
+
+  #cancelSlot(slot: string) {
+    for (const [other, request] of this.#pending) {
+      if (request.slot === slot) this.#cancel(other, `A newer request for slot ${slot} replaced this one.`)
+    }
   }
 
   #info(a: Attachment): AttachmentInfo {

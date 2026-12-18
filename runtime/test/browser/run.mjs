@@ -875,6 +875,58 @@ test('v0.4: a hat with dynamics trails the motion and comes back to rest where a
   return `${moving.toFixed(1)} px during, ${settled.toFixed(2)} px at rest`
 })
 
+test('v0.4: appearance exports slot equips from assets and applies a preset all at once or not at all', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const result = await page.evaluate(async acc => {
+    const list = () => a.accessories.list().map(i => [i.slot, i.asset, i.visible, i.transform.position, i.materials])
+    await a.accessories.equip('eyewear', { asset: 'glasses', materials: { Frame: { color: '#00FF00' } }, dynamics: { maxAngle: 4 } })
+    a.accessories.setTransform(a.accessories.list()[0].id, { position: [0, 20, 0] })
+    const hat = await a.accessories.equip('headwear', { asset: 'hat', followMode: 'deform' })
+    a.accessories.setVisible(hat, false)
+    await a.accessories.attach({ model: acc + 'sunglasses/model.glb', anchor: 'face', id: 'free' })
+    await a.accessories.attach({ model: acc + 'sunglasses/model.glb', anchor: 'face', slot: 'direct' })
+    const preset = JSON.parse(JSON.stringify(a.appearance.export()))
+    const before = list()
+
+    a.accessories.unequip('eyewear')
+    await a.accessories.equip('headwear', { asset: 'sunglasses', anchor: 'head' })
+    await a.accessories.equip('neck', { asset: 'glasses', anchor: 'face' })
+    const changed = list()
+
+    const failures = []
+    const many = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`s${i}`, { asset: 'hat' }]))
+    for (const bad of [
+      { version: 2, accessories: {} },
+      { version: 1, accessories: { eyewear: { asset: 'monocle' } } },
+      { version: 1, accessories: { eyewear: { asset: 'glasses', materials: { Strap: {} } } } },
+      { version: 1, accessories: { eyewear: { asset: 'glasses', dynamics: { frequency: 99 } } } },
+      { version: 1, accessories: { eyewear: { asset: 'glasses', anchor: 'tail' } } },
+      { version: 1, accessories: { eyewear: { asset: 'glasses' }, ...many } },
+      { version: 1, accessories: { eyewear: { asset: 'glasses' }, headwear: { model: acc + 'hat/model.glb', anchor: 'head' } } },
+    ]) {
+      try { await a.appearance.apply(bad) } catch (e) { failures.push([e.code, e.cause?.code]) }
+    }
+    const untouched = JSON.stringify(list()) === JSON.stringify(changed)
+
+    await a.appearance.apply(preset)
+    return { preset, before, after: list(), failures, untouched, again: a.appearance.export() }
+  }, ACC)
+  assert.deepEqual(result.preset, { version: 1, accessories: {
+    eyewear: { asset: 'glasses', dynamics: { maxAngle: 4 }, transform: { position: [0, 20, 0] }, materials: { Frame: { color: '#00FF00' } } },
+    headwear: { asset: 'hat', followMode: 'deform', visible: false },
+  } })
+  assert.deepEqual(result.failures, [
+    ['INVALID_APPEARANCE', 'INVALID_ATTACHMENT'], ['INVALID_APPEARANCE', 'UNKNOWN_ASSET'],
+    ['INVALID_APPEARANCE', 'UNKNOWN_MATERIAL'], ['INVALID_APPEARANCE', 'INVALID_ATTACHMENT'],
+    ['INVALID_APPEARANCE', 'UNKNOWN_ANCHOR'], ['INVALID_APPEARANCE', 'LIMIT_EXCEEDED'],
+    ['INVALID_APPEARANCE', 'INVALID_ATTACHMENT'],
+  ])
+  assert.equal(result.untouched, true)
+  const sort = rows => [...rows].sort((x, y) => String(x[0]).localeCompare(String(y[0])))
+  assert.deepEqual(sort(result.after), sort(result.before.filter(row => row[0] !== 'direct')))
+  assert.deepEqual(result.again, result.preset)
+})
+
 let failed = 0
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))

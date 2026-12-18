@@ -58,7 +58,7 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 esbuild でバンドルする場合は、`dist/runtime.wasm` をバンドルの隣に置いてください（Vite などは自動で含めます）。
 
-`tools/make_sphere.py` は `test/fixtures/sphere.glb` を（`--faces` で目と眉のモーフ付きの `face-sphere.glb` を）、`tools/make_accessories.py test/fixtures/accessories` はアクセサリーの GLB を作り直します。
+`tools/make_sphere.py` は `test/fixtures/sphere.glb` を（`--faces` で目と眉のモーフ付きの `face-sphere.glb` を）、`tools/make_accessories.py ../3Dmodels/accessories` は [アクセサリー](../3Dmodels/accessories/) の GLB を作り直します。
 
 ## 依存ライセンス
 

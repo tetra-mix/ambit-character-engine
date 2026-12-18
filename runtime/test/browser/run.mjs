@@ -7,7 +7,7 @@ const CAT = '/3Dmodels/cat/SoftCat.glb'
 const CAT_CONFIG = '/docs/v0.1/cat.json'
 const SPHERE = '/runtime/test/fixtures/sphere.glb'
 const CAT_V2 = '/docs/v0.2/cat.json'
-const ACC = '/runtime/test/fixtures/accessories/'
+const ACC = '/3Dmodels/accessories/'
 const output = new URL('./output/', import.meta.url)
 mkdirSync(output, { recursive: true })
 
@@ -356,12 +356,12 @@ test('v0.2: a preloaded asset is equipped without fetching again', async page =>
   })
   assert.deepEqual(fetched, [])
   assert.equal(await page.evaluate(async () => {
-    await a.accessories.preload({ id: 'hat', model: '/runtime/test/fixtures/accessories/hat.glb', anchor: 'head', slot: 'headwear' })
+    await a.accessories.preload({ id: 'hat', model: '/3Dmodels/accessories/hat.glb', anchor: 'head', slot: 'headwear' })
     return a.accessories.list().length
   }), 2)
   assert.deepEqual(fetched, [])
   const fromJson = await page.evaluate(async () => {
-    await a.accessories.preload('/runtime/test/fixtures/accessories/round-glasses.json')
+    await a.accessories.preload('/3Dmodels/accessories/round-glasses.json')
     return a.accessories.get(await a.accessories.attach({ asset: 'round-glasses' }))
   })
   assert.deepEqual(fromJson.slot, 'eyewear')
@@ -386,7 +386,7 @@ test('v0.2: a failed swap keeps the previous accessory', async page => {
 test('v0.2: the last equip on a slot wins and the earlier one is aborted', async page => {
   await page.evaluate(o => make('a', o), withAssets())
   const result = await page.evaluate(async () => {
-    const first = a.accessories.equip('eyewear', { model: '/runtime/test/fixtures/accessories/sunglasses.glb', anchor: 'face' })
+    const first = a.accessories.equip('eyewear', { model: '/3Dmodels/accessories/sunglasses.glb', anchor: 'face' })
     const second = a.accessories.equip('eyewear', { asset: 'glasses' })
     const outcome = await first.then(() => 'resolved', e => e.name)
     await second

@@ -100,7 +100,7 @@ TEST("anchors resolve from a node, from the scene, and warn when the node is mis
 }
 
 TEST("blend materials are marked for the second pass") {
-  std::vector<uint8_t> glasses = readFile(ACE_REPO_ROOT "/runtime/test/fixtures/accessories/glasses.glb");
+  std::vector<uint8_t> glasses = readFile(ACE_REPO_ROOT "/3Dmodels/accessories/glasses.glb");
   ModelData m;
   CHECK(loadModel(glasses.data(), glasses.size(), {}, m).status == LoadStatus::Ok);
   int blended = 0;

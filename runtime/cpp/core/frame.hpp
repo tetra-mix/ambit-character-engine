@@ -7,7 +7,6 @@
 
 namespace ace {
 
-// Rest-pose bounds of the model in its own world space.
 struct Frame {
   glm::vec3 center{0.0f};
   float minY = -0.5f;
@@ -22,4 +21,4 @@ struct Ortho {
 glm::mat4 rootMatrix(const Pose& pose, const Frame& frame);
 Ortho framing(const Frame& frame, float jumpHeight, float aspect);
 
-}  // namespace ace
+}

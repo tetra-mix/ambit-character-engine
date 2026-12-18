@@ -1,5 +1,6 @@
 #include "frame.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -8,6 +9,7 @@ namespace ace {
 
 namespace {
 constexpr float kStretchMargin = 1.1f;
+constexpr float kTallestStretch = 1.12f;
 }
 
 glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
@@ -24,7 +26,8 @@ glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
 
 Ortho framing(const Frame& frame, float jumpHeight, float aspect) {
   const float half = kStretchMargin * frame.radius / frame.height;
-  float left = -half, right = half, bottom = -half, top = half + jumpHeight;
+  const float stretchedTop = kTallestStretch - 0.5f;
+  float left = -half, right = half, bottom = -half, top = std::max(half, stretchedTop) + jumpHeight;
   const float width = right - left, height = top - bottom;
   if (width / height < aspect) {
     const float grow = (height * aspect - width) / 2;
@@ -39,4 +42,4 @@ Ortho framing(const Frame& frame, float jumpHeight, float aspect) {
   return {left, right, bottom, top, -depth, depth};
 }
 
-}  // namespace ace
+}

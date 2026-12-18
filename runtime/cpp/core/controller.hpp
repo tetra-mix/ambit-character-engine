@@ -48,6 +48,7 @@ class Controller {
 
   enum class Timer : uint8_t { Off, WaitingTrack, Counting };
 
+  void clearMotions();
   bool clockRuns() const { return !halted_ && activity_ != Activity::Paused; }
   bool tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror);
   void cancelTrack(size_t index, bool snap);
@@ -73,7 +74,7 @@ class Controller {
 
   float breathePhase_ = 0.0f;
   float floatPhase_ = 0.0f;
-  float floatAmp_ = 1.0f;
+  float amplitude_[2] = {1.0f, 1.0f};
   float baseSpeed_[2] = {1.0f, 1.0f};
   float baseIntensity_[2] = {1.0f, 1.0f};
 
@@ -86,4 +87,4 @@ class Controller {
   std::vector<Event> events_;
 };
 
-}  // namespace ace
+}

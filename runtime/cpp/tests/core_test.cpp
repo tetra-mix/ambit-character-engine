@@ -1,3 +1,4 @@
+#include <functional>
 #include <cmath>
 #include <glm/gtc/quaternion.hpp>
 
@@ -44,7 +45,7 @@ MotionSample at(Motion m, float t, float intensity = 1.0f, bool mirror = false) 
   return sampleMotion(m, t, intensity, mirror, MotionConfig{});
 }
 
-}  // namespace
+}
 
 TEST("body motions reach their extremes and return to neutral") {
   CHECK_NEAR(yaw(at(Motion::LookAround, 0.5f).body.rotate), 22, 1e-3);
@@ -339,4 +340,84 @@ TEST("the root matrix squashes from the bottom and lifts by the jump height") {
   CHECK_NEAR(o.top - o.bottom, o.right - o.left, 1e-5);
   CHECK(o.top >= 1.1f * 0.6f + 0.15f - 1e-5f);
   CHECK(o.left <= -0.66f + 1e-5f);
+}
+
+TEST("every activity starts its own entry") {
+  struct Expect {
+    Activity activity;
+    float at;
+    std::function<bool(const Pose&)> ok;
+  };
+  auto still = [](const Pose& p) { return std::fabs(yaw(p.rotate)) + std::fabs(pitch(p.rotate)) + std::fabs(roll(p.rotate)) < 1e-4f; };
+  const std::vector<Expect> table = {
+      {Activity::None, 0.6f, still},
+      {Activity::Working, 0.6f, [](const Pose& p) { return pitch(p.rotate) > 11; }},
+      {Activity::Searching, 0.6f, [](const Pose& p) { return yaw(p.rotate) > 20; }},
+      {Activity::Creating, 0.6f, [](const Pose& p) { return roll(p.rotate) > 15; }},
+      {Activity::Payment, 0.6f, still},
+      {Activity::Thinking, 0.6f, [](const Pose& p) { return roll(p.rotate) > 15; }},
+      {Activity::NeedsInput, 0.6f, still},
+      {Activity::Ready, 0.45f, [](const Pose& p) { return p.translate.y > 0.12f; }},
+      {Activity::Paused, 0.6f, still},
+      {Activity::Error, 0.03f, [](const Pose& p) { return std::fabs(p.translate.x) > 0.01f; }},
+      {Activity::Throttled, 2.7f, [](const Pose& p) { return std::fabs(p.scaleY - 1.017f) < 1e-3f && p.translate.y == 0; }},
+  };
+  for (const Expect& e : table) {
+    Controller c = makeController();
+    c.setActivity(e.activity);
+    run(c, e.at);
+    if (!e.ok(c.pose())) check::fail(__FILE__, __LINE__, "entry of activity " + std::to_string(int(e.activity)));
+  }
+}
+
+TEST("stop after a frozen blend still shows the neutral pose") {
+  Controller c = makeController();
+  c.setActivity(Activity::Thinking);
+  run(c, 0.6f);
+  c.setActivity(Activity::Paused);
+  CHECK(roll(c.pose().rotate) > 15);
+  c.stop();
+  c.setHalted(true);
+  CHECK_NEAR(roll(c.pose().rotate), 0, 1e-5);
+}
+
+TEST("base motion intensity changes smoothly and is reset by stop") {
+  Controller c = makeController();
+  run(c, 1.2f);
+  float before = c.pose().translate.y;
+  CHECK(before > 0.014f);
+  c.play(Motion::Float, 1, 0);
+  c.update(kStep);
+  CHECK_NEAR(c.pose().translate.y, before, 1e-3);
+  run(c, 1.0f);
+  CHECK_NEAR(c.pose().translate.y, 0, 1e-6);
+  c.stop();
+  run(c, 1.2f);
+  CHECK(c.pose().translate.y > 0.014f);
+}
+
+TEST("activity gestures skip motions the model cannot play") {
+  Controller c(7);
+  Capabilities left;
+  left.eye[0] = true;
+  c.setModel(left, MotionConfig{});
+  c.setActivity(Activity::NeedsInput);
+  float closed = 0;
+  for (int i = 0; i < 120 * 12; i++) {
+    c.update(kStep);
+    closed = std::max(closed, c.pose().eye[0]);
+  }
+  CHECK_NEAR(closed, 0, 1e-6);
+}
+
+TEST("framing leaves room for the tallest stretch even without a jump") {
+  Frame f;
+  f.center = {0, 0, 0};
+  f.minY = -0.5f;
+  f.height = 1;
+  f.radius = 0.5f;
+  Ortho o = framing(f, 0.0f, 1.0f);
+  Pose tallest;
+  tallest.scaleY = 1.1f * (1.0f + kBreatheStretch);
+  CHECK((rootMatrix(tallest, f) * glm::vec4(0, 0.5f, 0, 1)).y <= o.top);
 }

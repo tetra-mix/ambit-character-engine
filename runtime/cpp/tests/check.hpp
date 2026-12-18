@@ -32,7 +32,7 @@ inline void fail(const char* file, int line, const std::string& what) {
   failures()++;
 }
 
-}  // namespace check
+}
 
 #define ACE_CAT2(a, b) a##b
 #define ACE_CAT(a, b) ACE_CAT2(a, b)

@@ -40,6 +40,8 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 ヘッドレス Chrome は GPU を使わないため、約 95 万三角形の猫は 3 fps ほどで描かれます。1 回の更新で進む時間は最大 0.1 秒なので、時間を測るテストは球体を使います。
 
+設計書 §6 の段階 6 のうち、確認したのはヘッドレス Chrome だけです。Safari・Firefox・Edge・iOS Safari・Android Chrome と、npm パッケージとして別アプリに導入する確認はまだ行っていません。
+
 `tools/make_sphere.py` は `test/fixtures/sphere.glb` を作り直します。
 
 ## 依存ライセンス

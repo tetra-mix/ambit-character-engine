@@ -1,6 +1,8 @@
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { ParsedConfig } from './config.js'
-import { MOTIONS, type ErrorCode, type RuntimeEvent } from './types.js'
+import { CharacterError, MOTIONS, type ErrorCode, type RuntimeEvent } from './types.js'
+
+const MAX_MODEL_BYTES = 256 * 1024 * 1024
 
 let compiled: Promise<WebAssembly.Module> | undefined
 
@@ -16,12 +18,11 @@ const LOAD_STATUS: Record<number, ErrorCode> = {
   1: 'INVALID_MODEL',
   2: 'UNSUPPORTED_MODEL',
   3: 'INVALID_CONFIG',
-  4: 'CONTEXT_LOST',
+  4: 'WEBGL_UNAVAILABLE',
 }
 
 export type LoadOutcome = { ok: true; warnings: string[] } | { ok: false; code: ErrorCode; message: string }
 
-/** One Wasm instance bound to one WebGL2 context. */
 export class Runtime {
   private constructor(
     private readonly m: RuntimeModule,
@@ -30,13 +31,23 @@ export class Runtime {
   ) {}
 
   static async create(gl: WebGL2RenderingContext, seed: number): Promise<Runtime | undefined> {
-    const module = await compile()
-    const m = await createRuntime({
-      instantiateWasm(imports, receive) {
-        WebAssembly.instantiate(module, imports).then(instance => receive(instance, module))
-        return {}
-      },
-    })
+    let m: RuntimeModule
+    try {
+      const module = await compile()
+      let failed: (error: unknown) => void = () => {}
+      const instantiation = new Promise<never>((_, reject) => { failed = reject })
+      m = await Promise.race([
+        createRuntime({
+          instantiateWasm(imports, receive) {
+            WebAssembly.instantiate(module, imports).then(instance => receive(instance, module), failed)
+            return {}
+          },
+        }),
+        instantiation,
+      ])
+    } catch (error) {
+      throw new CharacterError('FETCH_FAILED', 'The runtime Wasm could not be loaded', { cause: error })
+    }
     const context = m.GL.registerContext(gl, { majorVersion: 2, minorVersion: 0 })
     m.GL.makeContextCurrent(context)
     const ptr = m._ace_create(seed >>> 0)
@@ -56,6 +67,9 @@ export class Runtime {
       m._ace_bind(ptr, b.eye, node, target)
       m._free(node)
       m._free(target)
+    }
+    if (bytes.byteLength > MAX_MODEL_BYTES) {
+      return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
     }
     const data = m._malloc(bytes.byteLength)
     if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the model' }

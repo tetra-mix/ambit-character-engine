@@ -11,8 +11,8 @@ const MAX_STEP = 0.1
 
 type StopReason = 'sdk' | 'hidden' | 'lost'
 
-function abortError(): DOMException {
-  return new DOMException('A newer loadModel call replaced this one.', 'AbortError')
+function abortError(message: string): DOMException {
+  return new DOMException(message, 'AbortError')
 }
 
 function indexOf<T extends string>(list: readonly T[], value: unknown, what: string): number {
@@ -28,35 +28,32 @@ function inRange(value: unknown, min: number, max: number, what: string): number
   return value
 }
 
-async function fetchModel(model: Model, signal: AbortSignal): Promise<ArrayBuffer> {
-  if (model instanceof ArrayBuffer) return model
-  if (typeof model !== 'string') throw new TypeError('model must be a URL string or an ArrayBuffer')
+async function get(url: string, signal?: AbortSignal): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(model, { signal })
+    response = await fetch(url, { signal })
   } catch (error) {
-    if (signal.aborted) throw error
-    throw new CharacterError('FETCH_FAILED', `Could not fetch ${model}`, { cause: error })
+    if (signal?.aborted) throw error
+    throw new CharacterError('FETCH_FAILED', `Could not fetch ${url}`, { cause: error })
   }
-  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${model} returned ${response.status}`)
-  return response.arrayBuffer()
+  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
+  return response
 }
 
-async function fetchConfig(config: Config | undefined, signal: AbortSignal): Promise<ParsedConfig> {
+async function fetchModel(model: Model, signal?: AbortSignal): Promise<ArrayBuffer> {
+  if (model instanceof ArrayBuffer) return model
+  if (typeof model !== 'string') throw new TypeError('model must be a URL string or an ArrayBuffer')
+  return (await get(model, signal)).arrayBuffer()
+}
+
+async function fetchConfig(config: Config | undefined, signal?: AbortSignal): Promise<ParsedConfig> {
   if (typeof config !== 'string') return parseConfig(config)
-  let response: Response
-  try {
-    response = await fetch(config, { signal })
-  } catch (error) {
-    if (signal.aborted) throw error
-    throw new CharacterError('FETCH_FAILED', `Could not fetch ${config}`, { cause: error })
-  }
-  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${config} returned ${response.status}`)
+  const response = await get(config, signal)
   let json: unknown
   try {
     json = await response.json()
   } catch (error) {
-    if (signal.aborted) throw error
+    if (signal?.aborted) throw error
     throw new CharacterError('INVALID_CONFIG', `${config} is not valid JSON`, { cause: error })
   }
   return parseConfig(json)
@@ -78,6 +75,9 @@ export class Character {
   #lastTime: number | null = null
   #dirty = true
   #destroyed = false
+  #destroying = false
+  #flushing = false
+  #halted: boolean | undefined
   #load: AbortController | undefined
 
   private constructor(runtime: Runtime, canvas: HTMLCanvasElement, fps: 30 | 60) {
@@ -95,8 +95,7 @@ export class Character {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
     if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
 
-    const signal = new AbortController().signal
-    const [bytes, parsed] = await Promise.all([fetchModel(model, signal), fetchConfig(config, signal)])
+    const [bytes, parsed] = await Promise.all([fetchModel(model), fetchConfig(config)])
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const runtime = await Runtime.create(gl, seed)
     if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
@@ -118,7 +117,7 @@ export class Character {
 
   async loadModel(model: Model, config?: Config): Promise<void> {
     this.#alive()
-    this.#load?.abort(abortError())
+    this.#load?.abort(abortError('A newer loadModel call replaced this one.'))
     const controller = new AbortController()
     this.#load = controller
     const { signal } = controller
@@ -193,19 +192,20 @@ export class Character {
   }
 
   destroy(): void {
-    if (this.#destroyed) return
-    this.#load?.abort(abortError())
+    if (this.#destroying) return
+    this.#destroying = true
+    this.#load?.abort(abortError('The character was destroyed.'))
     this.#runtime.stop()
-    this.#flush()
+    this.#queue.push(...this.#runtime.takeEvents())
+    this.#runtime.destroy()
     this.#destroyed = true
     cancelAnimationFrame(this.#frame)
     for (const undo of this.#cleanup) undo()
-    this.#listeners.clear()
-    this.#runtime.destroy()
+    this.#flush()
   }
 
   #alive() {
-    if (this.#destroyed) throw new DOMException('The character was destroyed.', 'InvalidStateError')
+    if (this.#destroying) throw new DOMException('The character was destroyed.', 'InvalidStateError')
   }
 
   #watch() {
@@ -217,13 +217,18 @@ export class Character {
 
     this.#resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, MAX_PIXEL_RATIO))
     const observer = new ResizeObserver(([entry]) => {
+      if (this.#destroyed) return
       const device = entry.devicePixelContentBoxSize?.[0]
       const box = entry.contentBoxSize[0]
       const scale = Math.min(devicePixelRatio, MAX_PIXEL_RATIO) / devicePixelRatio
       if (device) this.#resize(device.inlineSize * scale, device.blockSize * scale, 1)
       else this.#resize(box.inlineSize, box.blockSize, Math.min(devicePixelRatio, MAX_PIXEL_RATIO))
     })
-    observer.observe(canvas)
+    try {
+      observer.observe(canvas, { box: 'device-pixel-content-box' })
+    } catch {
+      observer.observe(canvas)
+    }
     this.#cleanup.push(() => observer.disconnect())
 
     const visibility = () => this.#setStop('hidden', document.hidden)
@@ -267,6 +272,8 @@ export class Character {
 
   #applyStop() {
     const halted = this.#stopped.size > 0
+    if (halted === this.#halted) return
+    this.#halted = halted
     this.#runtime.setHalted(halted)
     if (halted) return
     this.#lastTime = null
@@ -309,17 +316,27 @@ export class Character {
   }
 
   #flush() {
-    if (this.#destroyed) return
-    const events = [...this.#queue, ...this.#runtime.takeEvents()]
-    this.#queue = []
-    for (const event of events) {
-      for (const listener of [...this.#listeners]) {
-        try {
-          listener(event)
-        } catch (error) {
-          reportError(error)
+    if (this.#flushing) return
+    this.#flushing = true
+    try {
+      for (;;) {
+        const events = this.#queue
+        if (!this.#destroyed) events.push(...this.#runtime.takeEvents())
+        this.#queue = []
+        if (events.length === 0) break
+        for (const event of events) {
+          for (const listener of [...this.#listeners]) {
+            try {
+              listener(event)
+            } catch (error) {
+              reportError(error)
+            }
+          }
         }
       }
+    } finally {
+      this.#flushing = false
+      if (this.#destroyed) this.#listeners.clear()
     }
   }
 }

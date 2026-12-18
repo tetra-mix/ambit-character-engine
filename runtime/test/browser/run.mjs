@@ -5,8 +5,6 @@ import { serve } from './serve.mjs'
 
 const CAT = '/3Dmodels/cat/SoftCat.glb'
 const CAT_CONFIG = '/docs/v0.1/cat.json'
-// Headless Chrome renders the 950k-triangle cat on the CPU at about 3 fps, and each update
-// advances at most 0.1 s, so timing checks use the sphere and cat checks wait on events.
 const SPHERE = '/runtime/test/fixtures/sphere.glb'
 const output = new URL('./output/', import.meta.url)
 mkdirSync(output, { recursive: true })
@@ -220,6 +218,25 @@ test('stage 5: destroy cancels, releases and blocks further calls', async page =
     { type: 'end', motion: 'TurnToProfile', reason: 'cancelled' },
   ])
   assert.equal(result.grew, false)
+})
+
+test('stage 5: calling destroy, stop or loadModel from a listener is safe', async page => {
+  await page.evaluate(m => make('a', { model: m }), SPHERE)
+  const result = await page.evaluate(async () => {
+    const seen = []
+    a.on(e => {
+      seen.push(e.reason ?? e.type)
+      if (e.reason !== 'cancelled') return
+      a.destroy()
+      try { a.stop() } catch (error) { seen.push(error.name) }
+      a.loadModel('/x.glb').catch(error => seen.push(error.name))
+    })
+    a.play('LookAround')
+    a.destroy()
+    await new Promise(r => setTimeout(r, 200))
+    return seen
+  })
+  assert.deepEqual(result, ['start', 'cancelled', 'InvalidStateError', 'InvalidStateError'])
 })
 
 test('stage 5: the cat comes back after the WebGL context is lost and restored', async page => {

@@ -12,21 +12,6 @@ constexpr ChannelMask kBody = bit(Body);
 constexpr ChannelMask kLeft = bit(EyeL);
 constexpr ChannelMask kBoth = bit(EyeL) | bit(EyeR);
 
-constexpr MotionDef kDefs[kMotionCount] = {
-    {0, 0.0f},        // Breathe
-    {0, 0.0f},        // Float
-    {kBoth, 0.58f},   // DoubleBlink
-    {kBoth, 1.1f},    // EyesClosed
-    {kLeft, 0.55f},   // Wink
-    {kBody, 2.4f},    // LookAround
-    {kBody, 1.4f},    // CuriousTilt
-    {kBody, 1.3f},    // SlowNod
-    {kBody, 0.86f},   // LittleHop
-    {kBody, 0.75f},   // SquishAndStretch
-    {kBody, 0.45f},   // LittleShiver
-    {kBody, 2.0f},    // TurnToProfile
-};
-
 struct Key {
   float t;
   float v;
@@ -57,7 +42,7 @@ float hopHeight(float t) {
   return 4.0f * u * (1.0f - u);
 }
 
-}  // namespace
+}
 
 float smoothstep01(float x) {
   x = std::clamp(x, 0.0f, 1.0f);
@@ -66,7 +51,23 @@ float smoothstep01(float x) {
 
 float blinkBump(float u) { return smoothstep01(1.0f - std::abs(2.0f * u - 1.0f)); }
 
-const MotionDef& motionDef(Motion motion) { return kDefs[int(motion)]; }
+MotionDef motionDef(Motion motion) {
+  switch (motion) {
+    case Motion::Breathe:
+    case Motion::Float: return {0, 0.0f};
+    case Motion::DoubleBlink: return {kBoth, 0.58f};
+    case Motion::EyesClosed: return {kBoth, 1.1f};
+    case Motion::Wink: return {kLeft, 0.55f};
+    case Motion::LookAround: return {kBody, 2.4f};
+    case Motion::CuriousTilt: return {kBody, 1.4f};
+    case Motion::SlowNod: return {kBody, 1.3f};
+    case Motion::LittleHop: return {kBody, 0.86f};
+    case Motion::SquishAndStretch: return {kBody, 0.75f};
+    case Motion::LittleShiver: return {kBody, 0.45f};
+    case Motion::TurnToProfile: return {kBody, 2.0f};
+  }
+  return {0, 0.0f};
+}
 
 bool isBase(Motion motion) { return motion == Motion::Breathe || motion == Motion::Float; }
 
@@ -131,4 +132,4 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
   return s;
 }
 
-}  // namespace ace
+}

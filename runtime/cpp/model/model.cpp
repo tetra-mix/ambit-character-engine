@@ -51,6 +51,7 @@ Check checkDocument(const cgltf_data* d) {
   if (d->extensions_required_count > 0) {
     return unsupported("required extension " + nameOf(d->extensions_required[0]));
   }
+  if (d->buffers_count > 1) return unsupported("more than one buffer");
   for (size_t i = 0; i < d->buffers_count; i++) {
     if (d->buffers[i].uri) return unsupported("external buffer " + nameOf(d->buffers[i].uri));
   }
@@ -98,7 +99,6 @@ const cgltf_accessor* targetAttribute(const cgltf_morph_target& t, cgltf_attribu
   return nullptr;
 }
 
-// node -> target index -> eye
 using BoundTargets = std::map<const cgltf_node*, std::map<size_t, int>>;
 
 BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bindings, LoadResult& result,
@@ -130,6 +130,12 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
       }
       if (target == SIZE_MAX) {
         result.warnings.push_back("morph target " + b.target + " was not found on node " + b.node);
+        ok = false;
+        continue;
+      }
+      auto other = bound.find(found);
+      if (other != bound.end() && other->second.count(target)) {
+        result.warnings.push_back("node " + b.node + " is already bound to the other eye");
         ok = false;
         continue;
       }
@@ -220,6 +226,7 @@ Check buildPrimitive(const cgltf_node* node, const cgltf_primitive& p, const std
 }
 
 void collectNodes(const cgltf_node* node, std::vector<const cgltf_node*>& out) {
+  if (std::find(out.begin(), out.end(), node) != out.end()) return;
   out.push_back(node);
   for (size_t i = 0; i < node->children_count; i++) collectNodes(node->children[i], out);
 }
@@ -249,7 +256,7 @@ Frame computeFrame(const std::vector<Primitive>& prims) {
   return f;
 }
 
-}  // namespace
+}
 
 LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out) {
   LoadResult result;
@@ -302,4 +309,4 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
   return result;
 }
 
-}  // namespace ace
+}

@@ -15,7 +15,6 @@ using namespace ace;
 
 namespace {
 
-// Shared with src/wasm.ts.
 enum Status : int { kOk = 0, kInvalidModel = 1, kUnsupportedModel = 2, kInvalidConfig = 3, kGpuFailed = 4 };
 
 int statusOf(LoadStatus s) {
@@ -61,7 +60,7 @@ int loadInto(Instance* in, const Glb& glb, const std::vector<Binding>& bindings,
   return kOk;
 }
 
-}  // namespace
+}
 
 extern "C" {
 
@@ -89,7 +88,6 @@ EMSCRIPTEN_KEEPALIVE void ace_bind(Instance* in, int eye, const char* node, cons
   in->pendingBindings.push_back({eye, node, target});
 }
 
-// Takes ownership of bytes, which must come from malloc.
 EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
   in->warnings.clear();
   Glb glb{bytes, size};
@@ -153,7 +151,6 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
                     pose.eye);
 }
 
-// Each event is three int32 values: type (0 start, 1 end), motion, reason (0 finished, 1 cancelled).
 EMSCRIPTEN_KEEPALIVE int32_t* ace_take_events(Instance* in, int* count) {
   in->events.clear();
   for (const Event& e : in->controller.takeEvents()) {

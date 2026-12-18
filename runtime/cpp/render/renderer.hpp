@@ -35,4 +35,4 @@ class Renderer {
   GLint uModel_ = -1, uNormal_ = -1, uProjection_ = -1, uWeights_ = -1, uBase_ = -1, uRoughness_ = -1;
 };
 
-}  // namespace ace
+}

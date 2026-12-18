@@ -85,7 +85,7 @@ GLuint arrayBuffer(GLuint location, const std::vector<float>& data, GLint compon
   return b;
 }
 
-}  // namespace
+}
 
 bool Renderer::init() {
   GLuint vs = compile(GL_VERTEX_SHADER, kVertex);
@@ -188,4 +188,4 @@ void Renderer::draw(const GpuModel& model, const glm::mat4& root, const glm::mat
   glBindVertexArray(0);
 }
 
-}  // namespace ace
+}

@@ -27,7 +27,7 @@ size_t morphCount(const ModelData& m) {
   return n;
 }
 
-}  // namespace
+}
 
 TEST("the cat loads with both eyes bound") {
   ModelData m;
@@ -69,4 +69,12 @@ TEST("broken input is rejected as an invalid model") {
   const uint8_t junk[16] = {'n', 'o', 'p', 'e'};
   CHECK(loadModel(junk, sizeof junk, {}, m).status == LoadStatus::InvalidModel);
   CHECK(loadModel(cat().data(), cat().size() / 2, {}, m).status == LoadStatus::InvalidModel);
+}
+
+TEST("binding one morph to both eyes keeps the first eye and warns") {
+  ModelData m;
+  LoadResult r = loadModel(cat().data(), cat().size(), {{0, "Eye.L", "Blink"}, {1, "Eye.L", "Blink"}}, m);
+  CHECK(r.status == LoadStatus::Ok);
+  CHECK(r.warnings.size() == 1);
+  CHECK(m.caps.eye[0] && !m.caps.eye[1]);
 }

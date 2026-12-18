@@ -50,12 +50,12 @@ export function parseConfig(value: unknown): ParsedConfig {
     })
   }
 
-  const motion = value.motion ?? {}
+  const motion = value.motion === undefined ? {} : value.motion
   if (!isRecord(motion)) fail('config.motion must be an object')
   onlyKeys(motion, Object.keys(LIMITS), 'config.motion')
   const number = (key: keyof typeof LIMITS) => {
     const [min, max, fallback] = LIMITS[key]
-    const v = motion[key] ?? fallback
+    const v = motion[key] === undefined ? fallback : motion[key]
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
       fail(`config.motion.${key} must be a number from ${min} to ${max}`)
     }

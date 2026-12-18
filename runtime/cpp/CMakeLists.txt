@@ -10,11 +10,11 @@ set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(glm
   GIT_REPOSITORY https://github.com/g-truc/glm.git
-  GIT_TAG 0af55ccecd98d4e5a8d1fad7de25ba429d60e863 # 1.0.1
+  GIT_TAG 0af55ccecd98d4e5a8d1fad7de25ba429d60e863
   GIT_SHALLOW FALSE)
 FetchContent_Declare(cgltf
   GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
-  GIT_TAG 52c23814dbb60c2fbb54750ddf41d342d432a498 # v1.14
+  GIT_TAG 52c23814dbb60c2fbb54750ddf41d342d432a498
   SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(glm cgltf)
 

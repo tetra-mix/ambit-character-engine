@@ -53,4 +53,4 @@ struct LoadResult {
 
 LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out);
 
-}  // namespace ace
+}

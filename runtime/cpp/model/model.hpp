@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 #include <string>
@@ -20,6 +21,18 @@ struct Binding {
   std::string target;
 };
 
+struct AnchorSpec {
+  std::string name;
+  std::string node;
+  glm::vec3 position{0.0f};
+  glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+};
+
+struct Anchor {
+  std::string name;
+  glm::mat4 matrix{1.0f};
+};
+
 struct Morph {
   int eye;
   std::vector<float> position;
@@ -34,6 +47,7 @@ struct Primitive {
   std::vector<uint32_t> index;
   glm::vec4 baseColor{1.0f};
   float roughness = 1.0f;
+  bool blend = false;
   std::vector<Morph> morphs;
 };
 
@@ -41,16 +55,25 @@ struct ModelData {
   std::vector<Primitive> primitives;
   Frame frame;
   Capabilities caps;
+  std::vector<Anchor> anchors;
 };
 
 enum class LoadStatus : uint8_t { Ok, InvalidModel, UnsupportedModel, InvalidConfig };
 
+enum class WarningCode : uint8_t { BindingMissing, AnchorMissing };
+
+struct Warning {
+  WarningCode code;
+  std::string message;
+};
+
 struct LoadResult {
   LoadStatus status = LoadStatus::Ok;
   std::string message;
-  std::vector<std::string> warnings;
+  std::vector<Warning> warnings;
 };
 
-LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out);
+LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
+                     const std::vector<AnchorSpec>& anchors = {});
 
 }

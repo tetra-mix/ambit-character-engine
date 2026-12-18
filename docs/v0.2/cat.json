@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Eye.L",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Eye.R",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      }
+    ]
+  },
+  "motion": {
+    "jumpHeight": 0.15,
+    "tiltDegrees": 16
+  },
+  "anchors": {
+    "head": {
+      "node": "Head",
+      "position": [
+        0,
+        430,
+        0
+      ]
+    },
+    "face": {
+      "node": "Head",
+      "position": [
+        0,
+        12,
+        395
+      ]
+    },
+    "neck": {
+      "node": "Head",
+      "position": [
+        0,
+        -390,
+        120
+      ]
+    },
+    "leftEar": {
+      "node": "Head",
+      "position": [
+        330,
+        430,
+        0
+      ]
+    },
+    "rightEar": {
+      "node": "Head",
+      "position": [
+        -330,
+        430,
+        0
+      ]
+    },
+    "front": {
+      "node": "Head",
+      "position": [
+        0,
+        -250,
+        420
+      ]
+    },
+    "back": {
+      "node": "Head",
+      "position": [
+        0,
+        0,
+        -430
+      ]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { ParsedConfig } from './config.js'
-import { CharacterError, MOTIONS, type ErrorCode, type RuntimeEvent } from './types.js'
+import { CharacterError, MOTIONS, type ErrorCode, type RuntimeEvent, type WarningCode } from './types.js'
 
 const MAX_MODEL_BYTES = 256 * 1024 * 1024
 
@@ -19,9 +19,16 @@ const LOAD_STATUS: Record<number, ErrorCode> = {
   2: 'UNSUPPORTED_MODEL',
   3: 'INVALID_CONFIG',
   4: 'WEBGL_UNAVAILABLE',
+  5: 'LIMIT_EXCEEDED',
+  6: 'UNKNOWN_ANCHOR',
+  7: 'UNKNOWN_ASSET',
 }
+const WARNINGS: WarningCode[] = ['BINDING_MISSING', 'ANCHOR_MISSING']
 
-export type LoadOutcome = { ok: true; warnings: string[] } | { ok: false; code: ErrorCode; message: string }
+export interface Warning { code: WarningCode; message: string }
+export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
+export type AssetOutcome = { ok: true; handle: number; uploaded: boolean } | { ok: false; code: ErrorCode; message: string }
+export type TransformArray = number[]
 
 export class Runtime {
   private constructor(
@@ -62,18 +69,17 @@ export class Runtime {
     const { m, ptr } = this
     m._ace_config(ptr, config.jumpHeight, config.tiltDegrees)
     for (const b of config.bindings) {
-      const node = this.string(b.node)
-      const target = this.string(b.target)
-      m._ace_bind(ptr, b.eye, node, target)
-      m._free(node)
-      m._free(target)
+      this.withStrings([b.node, b.target], ([node, target]) => m._ace_bind(ptr, b.eye, node, target))
+    }
+    for (const a of config.anchors) {
+      const floats = this.floats([...a.position, ...a.rotation])
+      this.withStrings([a.name, a.node], ([name, node]) => m._ace_anchor(ptr, name, node, floats))
     }
     if (bytes.byteLength > MAX_MODEL_BYTES) {
       return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
     }
-    const data = m._malloc(bytes.byteLength)
+    const data = this.copy(bytes)
     if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the model' }
-    m.HEAPU8.set(new Uint8Array(bytes), data)
     const status = m._ace_load(ptr, data, bytes.byteLength)
     const warnings = this.takeWarnings()
     if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)) }
@@ -97,6 +103,57 @@ export class Runtime {
   update(dt: number) { this.m._ace_update(this.ptr, dt) }
   render(width: number, height: number) { this.m._ace_render(this.ptr, width, height) }
 
+  motionChannels(index: number): number { return this.m._ace_motion_channels(index) }
+
+  setBehavior(activity: number, encoded: number[], slots: [string, number][]): boolean {
+    for (const [slot, handle] of slots) this.withStrings([slot], ([s]) => this.m._ace_behavior_slot(this.ptr, s, handle))
+    return this.m._ace_behavior_set(this.ptr, activity, this.floats(encoded), encoded.length) === 0
+  }
+
+  resetBehavior(activity: number) { this.m._ace_behavior_reset(this.ptr, activity) }
+
+  behaviorDefault(activity: number): number[] {
+    const { m } = this
+    const countPtr = m._malloc(4)
+    const data = m._ace_behavior_default(this.ptr, activity, countPtr) >> 2
+    const count = new Int32Array(m.HEAPU8.buffer, countPtr, 1)[0]
+    m._free(countPtr)
+    return Array.from(new Float32Array(m.HEAPU8.buffer).subarray(data, data + count))
+  }
+
+  loadAsset(bytes: ArrayBuffer, anchor: string, follow: number, transform: TransformArray, held: boolean): AssetOutcome {
+    const { m, ptr } = this
+    const data = this.copy(bytes)
+    if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the accessory' }
+    const floats = this.floats(transform)
+    const handle = this.withStrings([anchor], ([a]) => m._ace_asset_load(ptr, data, bytes.byteLength, a, follow, floats, held ? 1 : 0))
+    if (handle < 0) return { ok: false, code: LOAD_STATUS[-handle], message: m.UTF8ToString(m._ace_message(ptr)) }
+    return { ok: true, handle, uploaded: m._ace_asset_uploaded(ptr, handle) !== 0 }
+  }
+
+  holdAsset(handle: number, held: boolean) { this.m._ace_asset_hold(this.ptr, handle, held ? 1 : 0) }
+  assetAlive(handle: number): boolean { return this.m._ace_asset_alive(this.ptr, handle) !== 0 }
+
+  attach(id: number, handle: number, anchor: string, slot: string, follow: number, visible: boolean,
+    transition: number, transform: TransformArray): number {
+    const floats = this.floats(transform)
+    return this.withStrings([anchor, slot], ([a, s]) =>
+      this.m._ace_attach(this.ptr, id, handle, a, s, follow, visible ? 1 : 0, transition, floats))
+  }
+
+  detach(id: number): boolean { return this.m._ace_detach(this.ptr, id) !== 0 }
+  setVisible(id: number, visible: boolean): boolean { return this.m._ace_set_visible(this.ptr, id, visible ? 1 : 0) !== 0 }
+  setTransform(id: number, mask: number, transform: TransformArray): boolean {
+    return this.m._ace_set_transform(this.ptr, id, mask, this.floats(transform)) !== 0
+  }
+  shown(id: number): boolean { return this.m._ace_attachment_shown(this.ptr, id) !== 0 }
+
+  anchors(): string[] {
+    const out: string[] = []
+    for (let i = 0; i < this.m._ace_anchor_count(this.ptr); i++) out.push(this.m.UTF8ToString(this.m._ace_anchor_name(this.ptr, i)))
+    return out
+  }
+
   takeEvents(): RuntimeEvent[] {
     const { m, ptr } = this
     const countPtr = m._malloc(4)
@@ -119,19 +176,40 @@ export class Runtime {
     this.m.GL.deleteContext(this.context)
   }
 
-  private takeWarnings(): string[] {
+  private takeWarnings(): Warning[] {
     const { m, ptr } = this
-    const out: string[] = []
+    const out: Warning[] = []
     const n = m._ace_warning_count(ptr)
-    for (let i = 0; i < n; i++) out.push(m.UTF8ToString(m._ace_warning(ptr, i)))
+    for (let i = 0; i < n; i++) {
+      out.push({ code: WARNINGS[m._ace_warning_code(ptr, i)], message: m.UTF8ToString(m._ace_warning(ptr, i)) })
+    }
     m._ace_clear_warnings(ptr)
     return out
   }
 
-  private string(text: string): number {
-    const size = this.m.lengthBytesUTF8(text) + 1
-    const p = this.m._malloc(size)
-    this.m.stringToUTF8(text, p, size)
+  private copy(bytes: ArrayBuffer): number {
+    const data = this.m._malloc(bytes.byteLength)
+    if (data) this.m.HEAPU8.set(new Uint8Array(bytes), data)
+    return data
+  }
+
+  private floats(values: number[]): number {
+    const p = this.m._ace_scratch(this.ptr, values.length)
+    new Float32Array(this.m.HEAPU8.buffer).set(values, p >> 2)
     return p
+  }
+
+  private withStrings<T>(texts: string[], use: (pointers: number[]) => T): T {
+    const pointers = texts.map(text => {
+      const size = this.m.lengthBytesUTF8(text) + 1
+      const p = this.m._malloc(size)
+      this.m.stringToUTF8(text, p, size)
+      return p
+    })
+    try {
+      return use(pointers)
+    } finally {
+      for (const p of pointers) this.m._free(p)
+    }
   }
 }

@@ -31,6 +31,27 @@ export interface RuntimeModule {
   _ace_update(instance: number, dt: number): void
   _ace_render(instance: number, width: number, height: number): void
   _ace_take_events(instance: number, count: number): number
+  _ace_scratch(instance: number, count: number): number
+  _ace_anchor(instance: number, name: number, node: number, transform: number): void
+  _ace_warning_code(instance: number, index: number): number
+  _ace_motion_channels(motion: number): number
+  _ace_behavior_slot(instance: number, slot: number, asset: number): void
+  _ace_behavior_set(instance: number, activity: number, data: number, count: number): number
+  _ace_behavior_reset(instance: number, activity: number): void
+  _ace_behavior_default(instance: number, activity: number, count: number): number
+  _ace_asset_load(instance: number, bytes: number, size: number, anchor: number, follow: number, transform: number,
+    held: number): number
+  _ace_asset_uploaded(instance: number, handle: number): number
+  _ace_asset_hold(instance: number, handle: number, held: number): void
+  _ace_asset_alive(instance: number, handle: number): number
+  _ace_attach(instance: number, id: number, asset: number, anchor: number, slot: number, follow: number,
+    visible: number, transition: number, transform: number): number
+  _ace_detach(instance: number, id: number): number
+  _ace_set_visible(instance: number, id: number, visible: number): number
+  _ace_set_transform(instance: number, id: number, mask: number, transform: number): number
+  _ace_attachment_shown(instance: number, id: number): number
+  _ace_anchor_count(instance: number): number
+  _ace_anchor_name(instance: number, index: number): number
 }
 
 export default function createRuntime(options: {

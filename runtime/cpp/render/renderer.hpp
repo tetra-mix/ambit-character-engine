@@ -17,6 +17,7 @@ struct GpuPrimitive {
   glm::vec4 baseColor{1.0f};
   float roughness = 1.0f;
   bool hasColor = false;
+  bool blend = false;
   int morphEye[kMaxMorphsPerPrimitive] = {-1, -1, -1, -1};
 };
 
@@ -28,10 +29,18 @@ class Renderer {
   bool upload(const ModelData& model, GpuModel& out);
   void release(GpuModel& model);
   void forget();
-  void draw(const GpuModel& model, const glm::mat4& root, const glm::mat4& projection, const float eye[2]);
+  struct Item {
+    const GpuModel* model;
+    glm::mat4 matrix;
+    const float* eye;
+  };
+
+  void draw(const std::vector<Item>& items, const glm::mat4& projection);
 
  private:
   GLuint program_ = 0;
+  void drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* eye);
+
   GLint uModel_ = -1, uNormal_ = -1, uProjection_ = -1, uWeights_ = -1, uBase_ = -1, uRoughness_ = -1;
 };
 

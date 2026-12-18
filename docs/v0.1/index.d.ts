@@ -17,10 +17,16 @@ export interface Options {
   fps?: 30 | 60
 }
 export type Result = 'started' | 'unsupported' | 'blocked'
+export type ErrorCode = 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
+export type WarningCode = 'BINDING_MISSING'
+export declare class CharacterError extends Error {
+  readonly code: ErrorCode
+}
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }
   | { type: 'end'; motion: Motion; reason: 'finished' | 'cancelled' }
-  | { type: 'error'; code: string; message: string }
+  | { type: 'warning'; code: WarningCode; message: string }
+  | { type: 'error'; code: ErrorCode; message: string }
 export declare class Character {
   private constructor()
   static create(options: Options): Promise<Character>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Character Runtime</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; display: grid; grid-template-columns: 512px 1fr; gap: 16px; padding: 16px; }
+    canvas { width: 512px; height: 512px; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
+    fieldset { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+    button[aria-pressed="true"] { font-weight: bold; }
+    pre { height: 160px; overflow: auto; background: #f5f5f5; padding: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="character"></canvas>
+  <div>
+    <fieldset id="activities"><legend>setActivity</legend></fieldset>
+    <fieldset id="motions"><legend>play</legend></fieldset>
+    <fieldset id="expressions"><legend>setExpression</legend></fieldset>
+    <fieldset id="control"><legend>control</legend></fieldset>
+    <pre id="log"></pre>
+  </div>
+  <script type="module">
+    import { Character } from '../../dist/index.js'
+
+    const activities = ['None', 'Working', 'Searching', 'Creating', 'Payment', 'Thinking', 'NeedsInput', 'Ready', 'Paused', 'Error', 'Throttled']
+    const params = new URLSearchParams(location.search)
+    const character = await Character.create({
+      canvas: document.querySelector('#character'),
+      model: params.get('model') ?? '/3Dmodels/cat/SoftCat.glb',
+      config: params.get('config') ?? '/docs/v0.1/cat.json',
+    })
+    window.character = character
+
+    const log = document.querySelector('#log')
+    character.on(event => { log.textContent = JSON.stringify(event) + '\n' + log.textContent })
+
+    const button = (parent, label, onClick) => {
+      const b = document.createElement('button')
+      b.textContent = label
+      b.onclick = () => onClick(b)
+      document.querySelector(parent).append(b)
+      return b
+    }
+    for (const a of activities) {
+      button('#activities', a, b => {
+        character.setActivity(a)
+        for (const other of b.parentElement.querySelectorAll('button')) other.setAttribute('aria-pressed', other === b)
+      })
+    }
+    for (const m of character.getAnimations()) button('#motions', m, () => character.play(m))
+    for (const e of character.getExpressions()) {
+      for (const w of [0, 0.5, 1]) button('#expressions', `${e} ${w}`, () => character.setExpression(e, w))
+      button('#expressions', `${e} null`, () => character.setExpression(e, null))
+    }
+    button('#control', 'pause', () => character.pause())
+    button('#control', 'resume', () => character.resume())
+    button('#control', 'stop', () => character.stop())
+  </script>
+</body>
+</html>

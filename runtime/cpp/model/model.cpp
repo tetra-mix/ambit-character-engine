@@ -1,0 +1,312 @@
+#define CGLTF_IMPLEMENTATION
+#include "model.hpp"
+
+#include <cgltf.h>
+
+#include <algorithm>
+#include <cstring>
+#include <glm/geometric.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+
+namespace ace {
+namespace {
+
+struct DataDeleter {
+  void operator()(cgltf_data* d) const { cgltf_free(d); }
+};
+
+struct Failure {
+  LoadStatus status;
+  std::string message;
+};
+using Check = std::optional<Failure>;
+
+Failure unsupported(std::string m) { return {LoadStatus::UnsupportedModel, std::move(m)}; }
+Failure invalid(std::string m) { return {LoadStatus::InvalidModel, std::move(m)}; }
+
+std::string nameOf(const char* name) { return name ? name : "(unnamed)"; }
+
+bool isFloatVec3(const cgltf_accessor* a) {
+  return a && a->component_type == cgltf_component_type_r_32f && a->type == cgltf_type_vec3 && !a->normalized;
+}
+
+bool hasTexture(const cgltf_material* m) {
+  if (!m) return false;
+  return m->pbr_metallic_roughness.base_color_texture.texture ||
+         m->pbr_metallic_roughness.metallic_roughness_texture.texture || m->normal_texture.texture ||
+         m->occlusion_texture.texture || m->emissive_texture.texture;
+}
+
+std::vector<float> unpack(const cgltf_accessor* a, size_t components) {
+  std::vector<float> out(a->count * components);
+  cgltf_accessor_unpack_floats(a, out.data(), out.size());
+  return out;
+}
+
+Check checkDocument(const cgltf_data* d) {
+  if (d->extensions_required_count > 0) {
+    return unsupported("required extension " + nameOf(d->extensions_required[0]));
+  }
+  if (d->buffers_count > 1) return unsupported("more than one buffer");
+  for (size_t i = 0; i < d->buffers_count; i++) {
+    if (d->buffers[i].uri) return unsupported("external buffer " + nameOf(d->buffers[i].uri));
+  }
+  if (d->skins_count > 0) return unsupported("skins are not supported");
+  for (size_t i = 0; i < d->materials_count; i++) {
+    if (hasTexture(&d->materials[i])) return unsupported("material " + nameOf(d->materials[i].name) + " uses a texture");
+  }
+  if (d->scenes_count == 0) return invalid("no scene");
+  return std::nullopt;
+}
+
+Check checkPrimitive(const cgltf_primitive& p, const std::string& mesh) {
+  if (p.type != cgltf_primitive_type_triangles) return unsupported("mesh " + mesh + " has non-triangle primitives");
+  const cgltf_accessor *pos = nullptr, *nrm = nullptr;
+  for (size_t i = 0; i < p.attributes_count; i++) {
+    const cgltf_attribute& a = p.attributes[i];
+    if (a.type == cgltf_attribute_type_position) pos = a.data;
+    if (a.type == cgltf_attribute_type_normal) nrm = a.data;
+    if (a.type == cgltf_attribute_type_color && a.index == 0) {
+      const cgltf_accessor* c = a.data;
+      bool vec = c->type == cgltf_type_vec3 || c->type == cgltf_type_vec4;
+      bool comp = c->component_type == cgltf_component_type_r_32f ||
+                  ((c->component_type == cgltf_component_type_r_8u || c->component_type == cgltf_component_type_r_16u) &&
+                   c->normalized);
+      if (!vec || !comp) return unsupported("mesh " + mesh + " has an unsupported COLOR_0 format");
+      if (c->is_sparse) return unsupported("sparse accessors are not supported");
+    }
+  }
+  if (!isFloatVec3(pos) || !isFloatVec3(nrm)) return unsupported("mesh " + mesh + " needs float VEC3 POSITION and NORMAL");
+  if (pos->is_sparse || nrm->is_sparse || (p.indices && p.indices->is_sparse)) {
+    return unsupported("sparse accessors are not supported");
+  }
+  for (size_t t = 0; t < p.targets_count; t++) {
+    for (size_t i = 0; i < p.targets[t].attributes_count; i++) {
+      if (p.targets[t].attributes[i].data->is_sparse) return unsupported("sparse accessors are not supported");
+    }
+  }
+  return std::nullopt;
+}
+
+const cgltf_accessor* targetAttribute(const cgltf_morph_target& t, cgltf_attribute_type type) {
+  for (size_t i = 0; i < t.attributes_count; i++) {
+    if (t.attributes[i].type == type) return t.attributes[i].data;
+  }
+  return nullptr;
+}
+
+using BoundTargets = std::map<const cgltf_node*, std::map<size_t, int>>;
+
+BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bindings, LoadResult& result,
+                             Capabilities& caps) {
+  BoundTargets bound;
+  for (int eye = 0; eye < 2; eye++) {
+    BoundTargets side;
+    bool any = false, ok = true;
+    for (const Binding& b : bindings) {
+      if (b.eye != eye) continue;
+      any = true;
+      const cgltf_node* found = nullptr;
+      int matches = 0;
+      for (size_t i = 0; i < d->nodes_count; i++) {
+        if (d->nodes[i].name && b.node == d->nodes[i].name) {
+          found = &d->nodes[i];
+          matches++;
+        }
+      }
+      if (matches != 1) {
+        result.warnings.push_back("node " + b.node + (matches ? " is not unique" : " was not found"));
+        ok = false;
+        continue;
+      }
+      const cgltf_mesh* mesh = found->mesh;
+      size_t target = SIZE_MAX;
+      for (size_t t = 0; mesh && t < mesh->target_names_count; t++) {
+        if (b.target == mesh->target_names[t]) target = t;
+      }
+      if (target == SIZE_MAX) {
+        result.warnings.push_back("morph target " + b.target + " was not found on node " + b.node);
+        ok = false;
+        continue;
+      }
+      auto other = bound.find(found);
+      if (other != bound.end() && other->second.count(target)) {
+        result.warnings.push_back("node " + b.node + " is already bound to the other eye");
+        ok = false;
+        continue;
+      }
+      side[found][target] = eye;
+    }
+    if (!any || !ok) continue;
+    caps.eye[eye] = true;
+    for (auto& [node, targets] : side) bound[node].insert(targets.begin(), targets.end());
+  }
+  return bound;
+}
+
+Check buildPrimitive(const cgltf_node* node, const cgltf_primitive& p, const std::map<size_t, int>* targets,
+                     Primitive& out) {
+  const cgltf_mesh* mesh = node->mesh;
+  const cgltf_accessor *pos = nullptr, *nrm = nullptr, *col = nullptr;
+  for (size_t i = 0; i < p.attributes_count; i++) {
+    const cgltf_attribute& a = p.attributes[i];
+    if (a.type == cgltf_attribute_type_position) pos = a.data;
+    if (a.type == cgltf_attribute_type_normal) nrm = a.data;
+    if (a.type == cgltf_attribute_type_color && a.index == 0) col = a.data;
+  }
+  out.position = unpack(pos, 3);
+  out.normal = unpack(nrm, 3);
+  if (nrm->count != pos->count) return invalid("mesh " + nameOf(mesh->name) + " has mismatched attribute counts");
+  if (col) {
+    if (col->count != pos->count) return invalid("mesh " + nameOf(mesh->name) + " has mismatched attribute counts");
+    size_t n = cgltf_num_components(col->type);
+    std::vector<float> raw = unpack(col, n);
+    out.color.resize(pos->count * 4, 1.0f);
+    for (size_t v = 0; v < pos->count; v++) {
+      for (size_t c = 0; c < n; c++) out.color[v * 4 + c] = raw[v * n + c];
+    }
+  }
+  if (p.indices) {
+    out.index.resize(p.indices->count);
+    cgltf_accessor_unpack_indices(p.indices, out.index.data(), sizeof(uint32_t), out.index.size());
+    for (uint32_t i : out.index) {
+      if (i >= pos->count) return invalid("mesh " + nameOf(mesh->name) + " has an index out of range");
+    }
+  } else {
+    out.index.resize(pos->count);
+    for (size_t i = 0; i < pos->count; i++) out.index[i] = uint32_t(i);
+  }
+  if (out.index.size() % 3 != 0) return invalid("mesh " + nameOf(mesh->name) + " has a partial triangle");
+
+  const float* weights = node->weights_count ? node->weights : mesh->weights;
+  size_t weightsCount = node->weights_count ? node->weights_count : mesh->weights_count;
+  for (size_t t = 0; t < p.targets_count; t++) {
+    const cgltf_accessor* dp = targetAttribute(p.targets[t], cgltf_attribute_type_position);
+    const cgltf_accessor* dn = targetAttribute(p.targets[t], cgltf_attribute_type_normal);
+    if ((dp && dp->count != pos->count) || (dn && dn->count != pos->count)) {
+      return invalid("morph target of mesh " + nameOf(mesh->name) + " has a mismatched count");
+    }
+    const int* eye = nullptr;
+    if (targets) {
+      auto slot = targets->find(t);
+      if (slot != targets->end()) eye = &slot->second;
+    }
+    if (eye) {
+      Morph m{*eye, {}, {}};
+      m.position = dp ? unpack(dp, 3) : std::vector<float>(pos->count * 3, 0.0f);
+      m.normal = dn ? unpack(dn, 3) : std::vector<float>(pos->count * 3, 0.0f);
+      out.morphs.push_back(std::move(m));
+      continue;
+    }
+    float w = t < weightsCount ? weights[t] : 0.0f;
+    if (w == 0.0f) continue;
+    if (dp) {
+      std::vector<float> d = unpack(dp, 3);
+      for (size_t i = 0; i < d.size(); i++) out.position[i] += w * d[i];
+    }
+    if (dn) {
+      std::vector<float> d = unpack(dn, 3);
+      for (size_t i = 0; i < d.size(); i++) out.normal[i] += w * d[i];
+    }
+  }
+  if (out.morphs.size() > size_t(kMaxMorphsPerPrimitive)) {
+    return Failure{LoadStatus::InvalidConfig, "more than 4 bound morph targets on node " + nameOf(node->name)};
+  }
+
+  cgltf_node_transform_world(node, glm::value_ptr(out.world));
+  if (p.material) {
+    out.baseColor = glm::make_vec4(p.material->pbr_metallic_roughness.base_color_factor);
+    out.roughness = p.material->pbr_metallic_roughness.roughness_factor;
+  }
+  return std::nullopt;
+}
+
+void collectNodes(const cgltf_node* node, std::vector<const cgltf_node*>& out) {
+  if (std::find(out.begin(), out.end(), node) != out.end()) return;
+  out.push_back(node);
+  for (size_t i = 0; i < node->children_count; i++) collectNodes(node->children[i], out);
+}
+
+Frame computeFrame(const std::vector<Primitive>& prims) {
+  glm::vec3 lo(std::numeric_limits<float>::max()), hi(-std::numeric_limits<float>::max());
+  for (const Primitive& p : prims) {
+    for (uint32_t i : p.index) {
+      glm::vec3 v = glm::vec3(p.world * glm::vec4(p.position[i * 3], p.position[i * 3 + 1], p.position[i * 3 + 2], 1));
+      lo = glm::min(lo, v);
+      hi = glm::max(hi, v);
+    }
+  }
+  Frame f;
+  f.center = (lo + hi) * 0.5f;
+  f.minY = lo.y;
+  f.height = std::max(hi.y - lo.y, 1e-6f);
+  float r2 = 0.0f;
+  for (const Primitive& p : prims) {
+    for (size_t i = 0; i < p.position.size(); i += 3) {
+      glm::vec3 v = glm::vec3(p.world * glm::vec4(p.position[i], p.position[i + 1], p.position[i + 2], 1));
+      glm::vec3 d = v - f.center;
+      r2 = std::max(r2, glm::dot(d, d));
+    }
+  }
+  f.radius = std::sqrt(r2);
+  return f;
+}
+
+}
+
+LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out) {
+  LoadResult result;
+  auto fail = [&result](Failure f) {
+    result.status = f.status;
+    result.message = std::move(f.message);
+    return result;
+  };
+  if (size > kMaxModelBytes) return fail(unsupported("model is larger than 256 MB"));
+  if (size < 12 || std::memcmp(bytes, "glTF", 4) != 0) return fail(invalid("not a GLB file"));
+
+  cgltf_options options{};
+  options.type = cgltf_file_type_glb;
+  cgltf_data* raw = nullptr;
+  if (cgltf_parse(&options, bytes, size, &raw) != cgltf_result_success) return fail(invalid("GLB could not be parsed"));
+  std::unique_ptr<cgltf_data, DataDeleter> data(raw);
+  if (Check c = checkDocument(raw)) return fail(*c);
+  if (cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success) return fail(invalid("GLB buffer is missing"));
+  if (cgltf_validate(raw) != cgltf_result_success) return fail(invalid("GLB failed validation"));
+
+  const cgltf_scene* scene = raw->scene ? raw->scene : &raw->scenes[0];
+  std::vector<const cgltf_node*> nodes;
+  for (size_t i = 0; i < scene->nodes_count; i++) collectNodes(scene->nodes[i], nodes);
+
+  ModelData model;
+  BoundTargets bound = resolveBindings(raw, bindings, result, model.caps);
+  for (const cgltf_node* node : nodes) {
+    if (node->skin) return fail(unsupported("skins are not supported"));
+    if (!node->mesh) continue;
+    auto it = bound.find(node);
+    for (size_t i = 0; i < node->mesh->primitives_count; i++) {
+      const cgltf_primitive& p = node->mesh->primitives[i];
+      if (Check c = checkPrimitive(p, nameOf(node->mesh->name))) return fail(*c);
+      Primitive prim;
+      if (Check c = buildPrimitive(node, p, it == bound.end() ? nullptr : &it->second, prim)) return fail(*c);
+      if (!prim.index.empty()) model.primitives.push_back(std::move(prim));
+    }
+  }
+  if (model.primitives.empty()) return fail(invalid("scene has no triangles"));
+  for (auto& [node, targets] : bound) {
+    bool inScene = std::find(nodes.begin(), nodes.end(), node) != nodes.end();
+    if (inScene) continue;
+    for (auto& [target, eye] : targets) {
+      if (model.caps.eye[eye]) result.warnings.push_back("node " + nameOf(node->name) + " is not in the scene");
+      model.caps.eye[eye] = false;
+    }
+  }
+  model.frame = computeFrame(model.primitives);
+  out = std::move(model);
+  return result;
+}
+
+}

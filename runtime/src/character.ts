@@ -1,0 +1,342 @@
+import { parseConfig, type ParsedConfig } from './config.js'
+import {
+  ACTIVITIES, CharacterError, EXPRESSIONS, MOTIONS,
+  type Activity, type Config, type Expression, type Model, type Motion, type Options, type Result, type RuntimeEvent,
+} from './types.js'
+import { Runtime } from './wasm.js'
+
+const RESULTS: Result[] = ['started', 'unsupported', 'blocked']
+const MAX_PIXEL_RATIO = 2
+const MAX_STEP = 0.1
+
+type StopReason = 'sdk' | 'hidden' | 'lost'
+
+function abortError(message: string): DOMException {
+  return new DOMException(message, 'AbortError')
+}
+
+function indexOf<T extends string>(list: readonly T[], value: unknown, what: string): number {
+  const i = list.indexOf(value as T)
+  if (i < 0) throw new TypeError(`Unknown ${what}: ${String(value)}`)
+  return i
+}
+
+function inRange(value: unknown, min: number, max: number, what: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${what} must be a finite number from ${min} to ${max}`)
+  }
+  return value
+}
+
+async function get(url: string, signal?: AbortSignal): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(url, { signal })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new CharacterError('FETCH_FAILED', `Could not fetch ${url}`, { cause: error })
+  }
+  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
+  return response
+}
+
+async function fetchModel(model: Model, signal?: AbortSignal): Promise<ArrayBuffer> {
+  if (model instanceof ArrayBuffer) return model
+  if (typeof model !== 'string') throw new TypeError('model must be a URL string or an ArrayBuffer')
+  return (await get(model, signal)).arrayBuffer()
+}
+
+async function fetchConfig(config: Config | undefined, signal?: AbortSignal): Promise<ParsedConfig> {
+  if (typeof config !== 'string') return parseConfig(config)
+  const response = await get(config, signal)
+  let json: unknown
+  try {
+    json = await response.json()
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new CharacterError('INVALID_CONFIG', `${config} is not valid JSON`, { cause: error })
+  }
+  return parseConfig(json)
+}
+
+function warningsToEvents(warnings: string[]): RuntimeEvent[] {
+  return warnings.map(message => ({ type: 'warning', code: 'BINDING_MISSING', message }))
+}
+
+export class Character {
+  readonly #runtime: Runtime
+  readonly #canvas: HTMLCanvasElement
+  readonly #minFrameMs: number
+  readonly #listeners = new Set<(event: RuntimeEvent) => void>()
+  readonly #stopped = new Set<StopReason>()
+  readonly #cleanup: (() => void)[] = []
+  #queue: RuntimeEvent[] = []
+  #frame = 0
+  #lastTime: number | null = null
+  #dirty = true
+  #destroyed = false
+  #destroying = false
+  #flushing = false
+  #halted: boolean | undefined
+  #load: AbortController | undefined
+
+  private constructor(runtime: Runtime, canvas: HTMLCanvasElement, fps: 30 | 60) {
+    this.#runtime = runtime
+    this.#canvas = canvas
+    this.#minFrameMs = 1000 / fps - 1
+  }
+
+  static async create(options: Options): Promise<Character> {
+    const { canvas, model, config, autoPlay = true, fps = 60 } = options ?? ({} as Options)
+    if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('canvas must be an HTMLCanvasElement')
+    if (fps !== 30 && fps !== 60) throw new RangeError('fps must be 30 or 60')
+    if (typeof autoPlay !== 'boolean') throw new TypeError('autoPlay must be a boolean')
+
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
+    if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
+
+    const [bytes, parsed] = await Promise.all([fetchModel(model), fetchConfig(config)])
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+    const runtime = await Runtime.create(gl, seed)
+    if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
+    const outcome = runtime.load(bytes, parsed)
+    if (!outcome.ok) {
+      runtime.destroy()
+      throw new CharacterError(outcome.code, outcome.message)
+    }
+
+    const character = new Character(runtime, canvas, fps)
+    character.#queue.push(...warningsToEvents(outcome.warnings))
+    character.#watch()
+    if (!autoPlay) character.#stopped.add('sdk')
+    character.#applyStop()
+    character.#render()
+    setTimeout(() => character.#flush())
+    return character
+  }
+
+  async loadModel(model: Model, config?: Config): Promise<void> {
+    this.#alive()
+    this.#load?.abort(abortError('A newer loadModel call replaced this one.'))
+    const controller = new AbortController()
+    this.#load = controller
+    const { signal } = controller
+    const [bytes, parsed] = await Promise.all([fetchModel(model, signal), fetchConfig(config, signal)])
+    if (signal.aborted) throw signal.reason
+    this.#load = undefined
+    const outcome = this.#runtime.load(bytes, parsed)
+    if (!outcome.ok) throw new CharacterError(outcome.code, outcome.message)
+    this.#queue.push(...warningsToEvents(outcome.warnings))
+    this.#requestDraw()
+    this.#flush()
+  }
+
+  setActivity(activity: Activity): void {
+    this.#alive()
+    this.#runtime.setActivity(indexOf(ACTIVITIES, activity, 'activity'))
+  }
+
+  play(motion: Motion, options: { speed?: number; intensity?: number } = {}): Result {
+    this.#alive()
+    const index = indexOf(MOTIONS, motion, 'motion')
+    const speed = inRange(options.speed ?? 1, 0.25, 3, 'speed')
+    const intensity = inRange(options.intensity ?? 1, 0, 1, 'intensity')
+    return RESULTS[this.#runtime.play(index, speed, intensity)]
+  }
+
+  setExpression(key: Expression, weight: number | null): boolean {
+    this.#alive()
+    const eye = indexOf(EXPRESSIONS, key, 'expression')
+    const value = weight === null ? null : inRange(weight, 0, 1, 'weight')
+    const ok = this.#runtime.setExpression(eye, value)
+    if (ok) this.#requestDraw()
+    return ok
+  }
+
+  getAnimations(): Motion[] {
+    this.#alive()
+    return MOTIONS.filter((_, i) => this.#runtime.supports(i))
+  }
+
+  getExpressions(): Expression[] {
+    this.#alive()
+    return EXPRESSIONS.filter((_, i) => this.#runtime.supportsExpression(i))
+  }
+
+  on(listener: (event: RuntimeEvent) => void): () => void {
+    this.#alive()
+    if (typeof listener !== 'function') throw new TypeError('listener must be a function')
+    this.#listeners.add(listener)
+    return () => { this.#listeners.delete(listener) }
+  }
+
+  pause(): void {
+    this.#alive()
+    this.#stopped.add('sdk')
+    this.#applyStop()
+  }
+
+  resume(): void {
+    this.#alive()
+    this.#stopped.delete('sdk')
+    this.#applyStop()
+  }
+
+  stop(): void {
+    this.#alive()
+    this.#runtime.stop()
+    this.#stopped.add('sdk')
+    this.#applyStop()
+    this.#requestDraw()
+    this.#flush()
+  }
+
+  destroy(): void {
+    if (this.#destroying) return
+    this.#destroying = true
+    this.#load?.abort(abortError('The character was destroyed.'))
+    this.#runtime.stop()
+    this.#queue.push(...this.#runtime.takeEvents())
+    this.#runtime.destroy()
+    this.#destroyed = true
+    cancelAnimationFrame(this.#frame)
+    for (const undo of this.#cleanup) undo()
+    this.#flush()
+  }
+
+  #alive() {
+    if (this.#destroying) throw new DOMException('The character was destroyed.', 'InvalidStateError')
+  }
+
+  #watch() {
+    const canvas = this.#canvas
+    const listen = (target: EventTarget, type: string, fn: (e: Event) => void) => {
+      target.addEventListener(type, fn)
+      this.#cleanup.push(() => target.removeEventListener(type, fn))
+    }
+
+    this.#resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, MAX_PIXEL_RATIO))
+    const observer = new ResizeObserver(([entry]) => {
+      if (this.#destroyed) return
+      const device = entry.devicePixelContentBoxSize?.[0]
+      const box = entry.contentBoxSize[0]
+      const scale = Math.min(devicePixelRatio, MAX_PIXEL_RATIO) / devicePixelRatio
+      if (device) this.#resize(device.inlineSize * scale, device.blockSize * scale, 1)
+      else this.#resize(box.inlineSize, box.blockSize, Math.min(devicePixelRatio, MAX_PIXEL_RATIO))
+    })
+    try {
+      observer.observe(canvas, { box: 'device-pixel-content-box' })
+    } catch {
+      observer.observe(canvas)
+    }
+    this.#cleanup.push(() => observer.disconnect())
+
+    const visibility = () => this.#setStop('hidden', document.hidden)
+    listen(document, 'visibilitychange', visibility)
+    visibility()
+
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const reduce = () => this.#runtime.setReducedMotion(motion.matches)
+    listen(motion, 'change', reduce)
+    reduce()
+
+    listen(canvas, 'webglcontextlost', e => {
+      e.preventDefault()
+      this.#setStop('lost', true)
+    })
+    listen(canvas, 'webglcontextrestored', () => {
+      if (this.#runtime.restore()) {
+        this.#setStop('lost', false)
+        this.#requestDraw()
+        return
+      }
+      this.#queue.push({ type: 'error', code: 'CONTEXT_LOST', message: 'The WebGL context could not be restored' })
+      this.#flush()
+    })
+  }
+
+  #resize(width: number, height: number, ratio: number) {
+    const w = Math.round(width * ratio)
+    const h = Math.round(height * ratio)
+    if (w === this.#canvas.width && h === this.#canvas.height) return
+    this.#canvas.width = w
+    this.#canvas.height = h
+    this.#requestDraw()
+  }
+
+  #setStop(reason: StopReason, on: boolean) {
+    if (on) this.#stopped.add(reason)
+    else this.#stopped.delete(reason)
+    this.#applyStop()
+  }
+
+  #applyStop() {
+    const halted = this.#stopped.size > 0
+    if (halted === this.#halted) return
+    this.#halted = halted
+    this.#runtime.setHalted(halted)
+    if (halted) return
+    this.#lastTime = null
+    this.#schedule()
+  }
+
+  #requestDraw() {
+    this.#dirty = true
+    this.#schedule()
+  }
+
+  #schedule() {
+    if (this.#frame || this.#destroyed) return
+    this.#frame = requestAnimationFrame(now => this.#tick(now))
+  }
+
+  #tick(now: number) {
+    this.#frame = 0
+    if (this.#destroyed) return
+    if (this.#stopped.size > 0) {
+      if (this.#dirty && !this.#stopped.has('lost')) this.#render()
+      this.#flush()
+      return
+    }
+    if (this.#lastTime !== null && now - this.#lastTime < this.#minFrameMs) {
+      this.#schedule()
+      return
+    }
+    const dt = this.#lastTime === null ? 0 : Math.min((now - this.#lastTime) / 1000, MAX_STEP)
+    this.#lastTime = now
+    this.#runtime.update(dt)
+    this.#render()
+    this.#flush()
+    this.#schedule()
+  }
+
+  #render() {
+    this.#dirty = false
+    this.#runtime.render(this.#canvas.width, this.#canvas.height)
+  }
+
+  #flush() {
+    if (this.#flushing) return
+    this.#flushing = true
+    try {
+      for (;;) {
+        const events = this.#queue
+        if (!this.#destroyed) events.push(...this.#runtime.takeEvents())
+        this.#queue = []
+        if (events.length === 0) break
+        for (const event of events) {
+          for (const listener of [...this.#listeners]) {
+            try {
+              listener(event)
+            } catch (error) {
+              reportError(error)
+            }
+          }
+        }
+      }
+    } finally {
+      this.#flushing = false
+      if (this.#destroyed) this.#listeners.clear()
+    }
+  }
+}

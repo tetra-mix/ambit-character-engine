@@ -1,3 +1,4 @@
+import { encodeDynamics } from './dynamics.js'
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { SlotSpec } from './behaviors.js'
 import type { ParsedConfig } from './config.js'
@@ -129,7 +130,8 @@ export class Runtime {
 
   setBehavior(activity: number, encoded: number[], slots: [string, SlotSpec | null][]): boolean {
     for (const [slot, spec] of slots) {
-      const floats = this.floats([...spec?.transform ?? [0, 0, 0, 0, 0, 0, 1, 1, 1, 1], ...spec?.materials ?? [0]])
+      const floats = this.floats([...spec?.transform ?? [0, 0, 0, 0, 0, 0, 1, 1, 1, 1], ...spec?.dynamics ?? encodeDynamics(null),
+        ...spec?.materials ?? [0]])
       this.withStrings([slot, spec?.anchor ?? ''], ([s, a]) =>
         this.m._ace_behavior_slot(this.ptr, s, spec?.handle ?? 0, a, spec?.follow ?? 0, spec?.transition ?? 2, floats))
     }
@@ -177,8 +179,8 @@ export class Runtime {
   assetAlive(handle: number): boolean { return this.m._ace_asset_alive(this.ptr, handle) !== 0 }
 
   attach(id: number, handle: number, anchor: string, slot: string, follow: number, visible: boolean,
-    transition: number, transform: TransformArray, materials: number[]): number {
-    const floats = this.floats([...transform, ...materials])
+    transition: number, transform: TransformArray, dynamics: number[], materials: number[]): number {
+    const floats = this.floats([...transform, ...dynamics, ...materials])
     return this.withStrings([anchor, slot], ([a, s]) =>
       this.m._ace_attach(this.ptr, id, handle, a, s, follow, visible ? 1 : 0, transition, floats))
   }

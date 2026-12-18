@@ -70,6 +70,7 @@ export interface AccessoryEquipOptions {
   transition?: AttachmentTransition
   visible?: boolean
   materials?: MaterialOverrides
+  dynamics?: AttachmentDynamics | null
 }
 export type BehaviorAccessory = string | AccessoryEquipOptions | null
 export interface BehaviorDefinition {
@@ -116,6 +117,14 @@ export interface InteractionController {
 export type FollowMode = 'rigid' | 'deform'
 export type AttachmentTransition = 'instant' | 'pop' | 'scale'
 export interface Transform { position?: Vector3; rotation?: Quaternion; scale?: Vector3 }
+export interface AttachmentDynamics {
+  frequency?: number
+  dampingRatio?: number
+  maxOffset?: number
+  maxAngle?: number
+  translationAxes?: [boolean, boolean, boolean]
+  rotationAxes?: [boolean, boolean, boolean]
+}
 export interface AccessoryFit {
   measurement: string
   reference: number
@@ -131,6 +140,7 @@ export interface AccessoryAssetOptions {
   transform?: Transform
   followMode?: FollowMode
   fit?: AccessoryFit
+  dynamics?: AttachmentDynamics
 }
 export type CompatibilityStatus = 'compatible' | 'requires-adjustment' | 'incompatible'
 export interface AccessoryCompatibility {
@@ -150,6 +160,7 @@ export type AttachmentOptions = AttachmentSource & {
   visible?: boolean
   transition?: AttachmentTransition
   materials?: MaterialOverrides
+  dynamics?: AttachmentDynamics | null
 }
 export interface AttachmentInfo {
   id: string

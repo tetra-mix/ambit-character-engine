@@ -60,6 +60,16 @@ struct MaterialOverride {
   bool operator==(const MaterialOverride&) const = default;
 };
 
+struct Dynamics {
+  float frequency = 5.0f;
+  float dampingRatio = 0.7f;
+  float maxOffset = 0.03f;
+  float maxAngle = 8.0f;
+  glm::bvec3 translationAxes{true};
+  glm::bvec3 rotationAxes{true};
+  bool operator==(const Dynamics&) const = default;
+};
+
 struct SlotAsset {
   std::string slot;
   int asset;
@@ -68,6 +78,7 @@ struct SlotAsset {
   FollowMode follow = FollowMode::Rigid;
   Transition transition = Transition::Scale;
   std::vector<MaterialOverride> materials{};
+  std::optional<Dynamics> dynamics{};
 };
 
 struct BehaviorDefinition {

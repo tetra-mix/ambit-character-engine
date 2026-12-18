@@ -145,6 +145,11 @@ Placement placement(const float* t) {
   return {{t[0], t[1], t[2]}, glm::normalize(glm::quat(t[6], t[3], t[4], t[5])), {t[7], t[8], t[9]}};
 }
 
+std::optional<Dynamics> dynamicsFrom(const float* t) {
+  if (t[0] == 0.0f) return std::nullopt;
+  return Dynamics{t[1], t[2], t[3], t[4], {t[5] != 0.0f, t[6] != 0.0f, t[7] != 0.0f}, {t[8] != 0.0f, t[9] != 0.0f, t[10] != 0.0f}};
+}
+
 std::vector<MaterialOverride> materialsFrom(const float* t) {
   std::vector<MaterialOverride> out;
   for (int i = 0; i < int(t[0]); i++) {
@@ -245,6 +250,7 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   in->renderer.forget();
   in->gpu.clear();
   for (GpuAsset& a : in->assets) a.gpu.clear();
+  in->attachments.resetDynamics();
   if (!in->renderer.init()) return kGpuFailed;
   ModelData data;
   in->warnings.clear();
@@ -323,7 +329,7 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_alive(Instance* in, int handle) { return in->
 EMSCRIPTEN_KEEPALIVE int ace_attach(Instance* in, int id, int asset, const char* anchor, const char* slot, int follow,
                                     int visible, int transition, const float* t) {
   AttachSpec spec{asset, anchor, slot, placement(t), FollowMode(follow), visible != 0, Transition(transition),
-                  materialsFrom(t + 10)};
+                  materialsFrom(t + 21), dynamicsFrom(t + 10)};
   AttachStatus status = in->attachments.attach(id, spec);
   sync(in);
   if (status != AttachStatus::Ok) {
@@ -368,7 +374,8 @@ EMSCRIPTEN_KEEPALIVE const char* ace_anchor_name(Instance* in, int i) { return i
 EMSCRIPTEN_KEEPALIVE void ace_behavior_slot(Instance* in, const char* slot, int asset, const char* anchor, int follow,
                                            int transition, const float* t) {
   in->stagedSlots.push_back(
-      {slot, asset, anchor, placement(t), FollowMode(follow), Transition(transition), materialsFrom(t + 10)});
+      {slot, asset, anchor, placement(t), FollowMode(follow), Transition(transition), materialsFrom(t + 21),
+       dynamicsFrom(t + 10)});
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_behavior_set(Instance* in, int activity, const float* data, int count) {
@@ -452,6 +459,7 @@ EMSCRIPTEN_KEEPALIVE void ace_update(Instance* in, float dt) {
   in->controller.update(dt);
   in->attachments.update(dt);
   sync(in);
+  in->attachments.simulate(in->controller.pose(), in->frame, dt);
   if (in->extentT < kExtentEase) {
     in->extentT = std::min(kExtentEase, in->extentT + dt);
     float a = smoothstep01(in->extentT / kExtentEase);

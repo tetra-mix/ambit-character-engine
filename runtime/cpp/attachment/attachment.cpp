@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/matrix.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "core/motions.hpp"
@@ -15,6 +16,28 @@ constexpr float kPopRise = 0.2f;
 constexpr float kPopDuration = 0.35f;
 constexpr float kScaleDuration = 0.25f;
 constexpr float kLeaveDuration = 0.2f;
+constexpr float kDynamicsStep = 1.0f / 240.0f;
+constexpr float kDynamicsReset = 0.25f;
+
+glm::mat3 orthonormal(const glm::mat3& m) {
+  glm::vec3 x = glm::normalize(m[0]);
+  glm::vec3 z = glm::normalize(glm::cross(x, m[1]));
+  return glm::mat3(x, glm::cross(z, x), z);
+}
+
+glm::vec3 rotationVector(glm::quat q) {
+  if (q.w < 0.0f) q = -q;
+  glm::vec3 xyz(q.x, q.y, q.z);
+  float s = glm::length(xyz);
+  if (s < 1e-7f) return 2.0f * xyz;
+  return xyz * (2.0f * std::atan2(s, q.w) / s);
+}
+
+glm::quat fromRotationVector(const glm::vec3& r) {
+  float angle = glm::length(r);
+  if (angle < 1e-7f) return glm::normalize(glm::quat(1.0f, 0.5f * r.x, 0.5f * r.y, 0.5f * r.z));
+  return glm::angleAxis(angle, r / angle);
+}
 
 float anchorScale(const glm::mat4& anchor) {
   float det = std::abs(glm::determinant(glm::mat3(anchor)));
@@ -172,6 +195,7 @@ SlotAsset AttachmentManager::resolved(const SlotAsset& s) const {
 
 std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> anchors) {
   anchors_ = std::move(anchors);
+  resetDynamics();
   std::vector<std::string> missing;
   for (const Attachment& a : attachments_) {
     if (!anchor(a.spec.anchor)) addUnique(missing, a.spec.anchor);
@@ -298,11 +322,13 @@ void AttachmentManager::sync() {
     } else if (v->leaving) {
       enter(*v, a.pending.value_or(Transition::Scale));
     }
+    if (v->anchor != a.spec.anchor || !a.spec.dynamics) v->spring = {};
     v->asset = a.spec.asset;
     v->anchor = a.spec.anchor;
     v->transform = a.spec.transform;
     v->follow = a.spec.follow;
     v->materials = a.spec.materials;
+    v->dynamics = a.spec.dynamics;
   }
   for (const SlotAsset& slot : behavior_) {
     SlotAsset s = resolved(slot);
@@ -315,10 +341,12 @@ void AttachmentManager::sync() {
     } else if (v->leaving) {
       enter(*v, s.transition);
     }
+    if (v->anchor != s.anchor || !s.dynamics) v->spring = {};
     v->anchor = s.anchor;
     v->transform = s.transform;
     v->follow = s.follow;
     v->materials = s.materials;
+    v->dynamics = s.dynamics;
   }
   for (Visual& v : visuals_) {
     const Asset* asset = this->asset(v.asset);
@@ -351,14 +379,78 @@ void AttachmentManager::update(float dt) {
   });
 }
 
+void AttachmentManager::resetDynamics() {
+  for (Visual& v : visuals_) v.spring = {};
+}
+
+void AttachmentManager::simulate(const Pose& pose, const Frame& frame, float dt) {
+  if (halted_) return;
+  for (Visual& v : visuals_) {
+    const glm::mat4* a = anchor(v.anchor);
+    if (!v.dynamics || !a) continue;
+    step(v, attachmentMatrix(pose, frame, *a, glm::mat4(1.0f), v.follow), dt);
+  }
+}
+
+void AttachmentManager::step(Visual& v, const glm::mat4& anchorFrame, float dt) {
+  Spring& s = v.spring;
+  const Dynamics& d = *v.dynamics;
+  glm::vec3 target(anchorFrame[3]);
+  glm::mat3 axes = orthonormal(glm::mat3(anchorFrame));
+  glm::quat facing = glm::quat_cast(axes);
+  if (!s.ready || dt > kDynamicsReset || reduced_) {
+    s = {};
+    s.ready = true;
+    s.position = s.lastPosition = target;
+    s.rotation = s.lastRotation = facing;
+    return;
+  }
+  s.pending += dt;
+  int steps = int(s.pending / kDynamicsStep);
+  s.pending -= float(steps) * kDynamicsStep;
+  float omega = 2.0f * glm::pi<float>() * d.frequency;
+  float k = omega * omega, c = 2.0f * d.dampingRatio * omega;
+  for (int i = 1; i <= steps; i++) {
+    float f = float(i) / float(steps);
+    glm::vec3 p = glm::mix(s.lastPosition, target, f);
+    glm::quat q = glm::slerp(s.lastRotation, facing, f);
+    s.velocity += (k * (p - s.position) - c * s.velocity) * kDynamicsStep;
+    s.position += s.velocity * kDynamicsStep;
+    s.spin += (k * rotationVector(q * glm::inverse(s.rotation)) - c * s.spin) * kDynamicsStep;
+    s.rotation = glm::normalize(fromRotationVector(s.spin * kDynamicsStep) * s.rotation);
+  }
+  if (steps > 0) {
+    s.lastPosition = target;
+    s.lastRotation = facing;
+  }
+  glm::mat3 toLocal = glm::transpose(axes);
+  glm::vec3 offset = glm::vec3(d.translationAxes) * (toLocal * (s.position - target));
+  if (glm::length(offset) > d.maxOffset) offset *= d.maxOffset / glm::length(offset);
+  glm::vec3 turn = glm::vec3(d.rotationAxes) * (toLocal * rotationVector(s.rotation * glm::inverse(facing)));
+  float angle = glm::radians(d.maxAngle);
+  if (glm::length(turn) > angle) turn *= angle / glm::length(turn);
+  s.position = target + axes * offset;
+  s.rotation = glm::normalize(fromRotationVector(axes * turn) * facing);
+  s.offset = offset;
+  s.turn = turn;
+}
+
 std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const Frame& frame) const {
   std::vector<RenderItem> out;
   for (const Visual& v : visuals_) {
     const glm::mat4* a = anchor(v.anchor);
     float s = scaleOf(v);
     if (!a || s <= 0.0f) continue;
-    glm::mat4 m = attachmentMatrix(pose, frame, *a, v.local, v.follow);
-    out.push_back({v.asset, m * glm::scale(glm::mat4(1.0f), glm::vec3(s)), &v.materials});
+    glm::mat4 m = attachmentMatrix(pose, frame, *a, v.local, v.follow) * glm::scale(glm::mat4(1.0f), glm::vec3(s));
+    if (v.dynamics && v.spring.ready) {
+      glm::mat4 frameOfAnchor = attachmentMatrix(pose, frame, *a, glm::mat4(1.0f), v.follow);
+      glm::vec3 pivot(frameOfAnchor[3]);
+      glm::mat3 axes = orthonormal(glm::mat3(frameOfAnchor));
+      glm::mat4 sway = glm::translate(glm::mat4(1.0f), pivot + axes * v.spring.offset) *
+                       glm::mat4_cast(fromRotationVector(axes * v.spring.turn)) * glm::translate(glm::mat4(1.0f), -pivot);
+      m = sway * m;
+    }
+    out.push_back({v.asset, m, &v.materials});
   }
   return out;
 }
@@ -366,22 +458,24 @@ std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const F
 Extent AttachmentManager::extent(const Frame& frame, const std::vector<SlotAsset>& behaviorSlots) const {
   Extent e = characterExtent(frame);
   const Pose rest;
-  auto include = [&](const Asset* asset, const std::string& anchorName, const Placement& offset) {
+  auto include = [&](const Asset* asset, const std::string& anchorName, const Placement& offset,
+                     const std::optional<Dynamics>& dynamics) {
     const glm::mat4* a = anchor(anchorName);
     if (!asset || !a) return;
+    float sway = dynamics ? dynamics->maxOffset : 0.0f;
     glm::mat4 m = attachmentMatrix(rest, frame, *a, localMatrix(*asset, *a, offset), FollowMode::Deform);
     for (int c = 0; c < 8; c++) {
       glm::vec3 corner((c & 1) ? asset->hi.x : asset->lo.x, (c & 2) ? asset->hi.y : asset->lo.y,
                        (c & 4) ? asset->hi.z : asset->lo.z);
       glm::vec3 p = glm::vec3(m * glm::vec4(corner, 1.0f));
-      e.radius = std::max(e.radius, glm::length(p));
-      e.top = std::max(e.top, p.y);
+      e.radius = std::max(e.radius, glm::length(p) + sway);
+      e.top = std::max(e.top, p.y + sway);
     }
   };
-  for (const Attachment& a : attachments_) include(asset(a.spec.asset), a.spec.anchor, a.spec.transform);
+  for (const Attachment& a : attachments_) include(asset(a.spec.asset), a.spec.anchor, a.spec.transform, a.spec.dynamics);
   for (const SlotAsset& slot : behaviorSlots) {
     SlotAsset s = resolved(slot);
-    include(asset(s.asset), s.anchor, s.transform);
+    include(asset(s.asset), s.anchor, s.transform, s.dynamics);
   }
   return e;
 }

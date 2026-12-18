@@ -89,7 +89,7 @@ export function isPackage(value: unknown): boolean {
 }
 
 const ACCESSORY_V1 = ['anchor', 'slot', 'followMode', 'transform'] as const
-const ACCESSORY_V2 = ['fit'] as const
+const ACCESSORY_V2 = ['fit', 'dynamics'] as const
 
 export function parseAccessoryManifest(value: unknown, manifest: URL): AccessoryAssetOptions {
   const m = common(value, manifest, 'accessory', [...ACCESSORY_V1, ...ACCESSORY_V2], 2)

@@ -73,3 +73,6 @@
 | 同じ GLB の 2 つの装着が別々の上書きを持つ、Behavior のスロットも持つ | native `fitting_test.cpp` |
 | 色の変換（sRGB→線形、`#RGB`）、値の誤り、名前がない・重複 | unit `materials.test.mjs`・`behaviors.test.mjs` |
 | 同じメガネを 2 色で同時に付ける、透明にする、戻す、Behavior の色、エラー | browser `v0.4: the same glasses are worn twice…` |
+| ばねの追従と `maxOffset`・`maxAngle` の上限、軸、30・60・144 fps で同じ揺れ、reduced motion と長い間隔でのやり直し、描画範囲 | native `dynamics_test.cpp` |
+| 値の範囲、`{}` は既定値で有効・`null` は無効、アセットの既定を Behavior のスロットが引き継ぐ、Package v1 の `dynamics` は拒否 | unit `dynamics.test.mjs`・`behaviors.test.mjs`・`package.test.mjs` |
+| 揺れる帽子が動きに遅れ、止まると揺れない帽子と同じ位置に戻る | browser `v0.4: a hat with dynamics trails…` |

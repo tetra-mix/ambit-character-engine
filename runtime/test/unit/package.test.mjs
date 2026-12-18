@@ -54,14 +54,16 @@ test('a redirect out of the package directory is rejected', () => {
   assert.throws(() => checkFinalUrl('https://other.example.com/model.glb', manifest), { code: 'INVALID_PACKAGE' })
 })
 
-test('an accessory manifest at packageVersion 2 carries its fit', () => {
+test('an accessory manifest at packageVersion 2 carries its fit and dynamics', () => {
   const pkg = new URL('https://cdn.example.com/accessories/glasses/accessory.json')
   const fit = { measurement: 'eyeDistance', reference: 342, referenceHeight: 969 }
   const base = { kind: 'accessory', id: 'glasses', model: './model.glb', anchor: 'face' }
-  assert.deepEqual(parseAccessoryManifest({ packageVersion: 2, ...base, fit }, pkg), {
-    id: 'glasses', model: 'https://cdn.example.com/accessories/glasses/model.glb', anchor: 'face', fit,
+  const dynamics = { maxAngle: 12 }
+  assert.deepEqual(parseAccessoryManifest({ packageVersion: 2, ...base, fit, dynamics }, pkg), {
+    id: 'glasses', model: 'https://cdn.example.com/accessories/glasses/model.glb', anchor: 'face', fit, dynamics,
   })
   assert.throws(() => parseAccessoryManifest({ packageVersion: 1, ...base, fit }, pkg), { code: 'INVALID_PACKAGE' })
+  assert.throws(() => parseAccessoryManifest({ packageVersion: 1, ...base, dynamics }, pkg), { code: 'INVALID_PACKAGE' })
   assert.throws(() => parseAccessoryManifest({ packageVersion: 3, ...base }, pkg), { code: 'INVALID_PACKAGE' })
   assert.throws(() => parseCharacterManifest(character({ packageVersion: 2 }), manifest), { code: 'INVALID_PACKAGE' })
 })

@@ -3,10 +3,11 @@ import { Check, NAME, isRecord } from './check.js'
 import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
   CharacterError,
-  type AccessoryAssetOptions, type AccessoryCompatibility, type AccessoryController, type AccessoryFit,
+  type AccessoryAssetOptions, type AccessoryCompatibility, type AccessoryController, type AccessoryFit, type AttachmentDynamics,
   type AttachmentInfo, type AttachmentOptions, type AttachmentTransition, type FollowMode, type MaterialOverride,
   type MaterialOverrides, type Transform, type WarningCode,
 } from './types.js'
+import { encodeDynamics, parseDynamics } from './dynamics.js'
 import { encodeMaterials, materialIndex, mergeMaterial, parseMaterial, parseMaterials } from './materials.js'
 import type { Runtime, TransformArray } from './wasm.js'
 
@@ -24,6 +25,7 @@ interface Defaults {
   transform?: Transform
   followMode?: FollowMode
   fit?: Required<AccessoryFit>
+  dynamics?: AttachmentDynamics
 }
 
 interface Asset {
@@ -49,6 +51,7 @@ interface Attachment {
   followMode: FollowMode
   visible: boolean
   materials: MaterialOverrides
+  dynamics?: AttachmentDynamics | null
 }
 
 interface Request {
@@ -131,8 +134,8 @@ export class Accessories implements AccessoryController {
   behaviorAsset(id: string, where: string): AssetDefaults {
     const asset = this.#ready(id)
     if (!asset) throw new CharacterError('UNKNOWN_ASSET', `${where}: asset ${id} has not been preloaded`)
-    const { anchor, transform, followMode } = asset.defaults
-    return { handle: asset.handle!, anchor, transform, followMode, materials: this.runtime.materials(asset.handle!) }
+    const { anchor, transform, followMode, dynamics } = asset.defaults
+    return { handle: asset.handle!, anchor, transform, followMode, dynamics, materials: this.runtime.materials(asset.handle!) }
   }
 
   async preload(options: AccessoryAssetOptions | string): Promise<void> {
@@ -150,18 +153,20 @@ export class Accessories implements AccessoryController {
         checkFinalUrl(fetched.url, within)
         source = parseAccessoryManifest(source, within)
       } else {
-        const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit'])
+        const o = check.record(source, options,
+          ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
         if (o.version !== 1) check.fail(`${options}: version must be 1`)
         const { version: _, ...rest } = o
         source = rest
       }
     }
-    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit'])
+    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
     const id = check.text(o.id, 'options.id')
     let model = parseModel(o.model, 'options.model')
     if (base && typeof model === 'string') model = new URL(model, base).href
     const defaults = parseDefaults(o, 'options')
     if (o.fit !== undefined) defaults.fit = parseFit(o.fit, 'options.fit')
+    if (o.dynamics !== undefined) defaults.dynamics = parseDynamics(o.dynamics, 'options.dynamics', check)
     const url = typeof model === 'string' ? model : null
     const key = JSON.stringify([url, defaults])
 
@@ -214,12 +219,13 @@ export class Accessories implements AccessoryController {
   async attach(options: AttachmentOptions): Promise<string> {
     this.host.alive()
     const o = check.record(options, 'options',
-      ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials'])
+      ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials', 'dynamics'])
     if ((o.model === undefined) === (o.asset === undefined)) check.fail('options needs exactly one of model and asset')
     const own = parseDefaults(o, 'options')
     const visible = o.visible === undefined ? true : check.boolean(o.visible, 'options.visible')
     const transition = o.transition === undefined ? 'instant' : check.oneOf(o.transition, 'options.transition', TRANSITIONS)
     const materials = o.materials === undefined ? {} : parseMaterials(o.materials, 'options.materials', check)
+    const dynamics = o.dynamics === undefined || o.dynamics === null ? o.dynamics : parseDynamics(o.dynamics, 'options.dynamics', check)
     const model = o.model === undefined ? undefined : parseModel(o.model, 'options.model')
     let asset: Asset | undefined
     if (o.asset !== undefined) {
@@ -257,6 +263,7 @@ export class Accessories implements AccessoryController {
       const num = this.#nextNum++
       const status = this.runtime.attach(num, handle!, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
         TRANSITIONS.indexOf(transition), toArray(transform),
+        encodeDynamics(dynamics === undefined ? defaults.dynamics : dynamics),
         encodeMaterials(materials, this.runtime.materials(handle!), 'options.materials'))
       if (status !== 0) {
         const code = status === 6 ? 'UNKNOWN_ANCHOR' : status === 7 ? 'UNKNOWN_ASSET' : 'LIMIT_EXCEEDED'
@@ -269,7 +276,7 @@ export class Accessories implements AccessoryController {
         }
       }
       this.#attachments.set(id, { id, num, asset: asset?.id ?? null, handle: handle!, anchor, slot, transform, followMode, visible,
-        materials })
+        materials, dynamics })
       const fit = asset?.defaults.fit
       if (fit && !this.runtime.hasMeasurement(fit.measurement)) {
         this.host.warn('MEASUREMENT_MISSING',

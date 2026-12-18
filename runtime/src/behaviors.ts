@@ -2,9 +2,10 @@ import { Check, NAME, isRecord } from './check.js'
 import {
   ACTIVITIES, CharacterError, MOTIONS, POSTURES,
   type AccessoryEquipOptions, type Activity, type AnimationAction, type AnimationGroup, type AnimationName,
-  type AttachmentTransition, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
+  type AttachmentDynamics, type AttachmentTransition, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
   type FollowMode, type IdleBehavior, type Transform, type WeightedAnimationAction,
 } from './types.js'
+import { encodeDynamics, parseDynamics } from './dynamics.js'
 import { encodeMaterials, parseMaterials } from './materials.js'
 import type { Runtime } from './wasm.js'
 
@@ -21,13 +22,14 @@ const check: Check = new Check('INVALID_BEHAVIOR')
 
 const FOLLOW: FollowMode[] = ['rigid', 'deform']
 const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
-const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials'] as const
+const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials', 'dynamics'] as const
 
 export interface AssetDefaults {
   handle: number
   anchor?: string
   transform?: Transform
   followMode?: FollowMode
+  dynamics?: AttachmentDynamics
   materials: string[]
 }
 
@@ -41,6 +43,7 @@ export interface SlotSpec {
   transform: number[]
   follow: number
   transition: number
+  dynamics: number[]
   materials: number[]
 }
 
@@ -70,6 +73,7 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
   if (o.transition !== undefined) kept.transition = check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
   if (o.visible !== undefined) kept.visible = check.boolean(o.visible, `${where}.visible`)
   if (o.materials !== undefined) kept.materials = parseMaterials(o.materials, `${where}.materials`, check)
+  if (o.dynamics !== undefined) kept.dynamics = o.dynamics === null ? null : parseDynamics(o.dynamics, `${where}.dynamics`, check)
   const result: BehaviorAccessory = short ? kept.asset : kept
   const defaults = assets.behaviorAsset(kept.asset, where)
   if (kept.visible === false) return { kept: result, spec: null }
@@ -84,6 +88,7 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
       transform: [...t.position, ...t.rotation, ...t.scale],
       follow: FOLLOW.indexOf(kept.followMode ?? defaults.followMode ?? 'rigid'),
       transition: TRANSITIONS.indexOf(kept.transition ?? 'scale'),
+      dynamics: encodeDynamics(kept.dynamics === undefined ? defaults.dynamics : kept.dynamics),
       materials: encodeMaterials(kept.materials ?? {}, defaults.materials, where),
     },
   }

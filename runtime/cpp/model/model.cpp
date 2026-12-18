@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 #include <glm/geometric.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <limits>
 #include <map>
@@ -119,7 +120,7 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
         }
       }
       if (matches != 1) {
-        result.warnings.push_back("node " + b.node + (matches ? " is not unique" : " was not found"));
+        result.warnings.push_back({WarningCode::BindingMissing, "node " + b.node + (matches ? " is not unique" : " was not found")});
         ok = false;
         continue;
       }
@@ -129,13 +130,13 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
         if (b.target == mesh->target_names[t]) target = t;
       }
       if (target == SIZE_MAX) {
-        result.warnings.push_back("morph target " + b.target + " was not found on node " + b.node);
+        result.warnings.push_back({WarningCode::BindingMissing, "morph target " + b.target + " was not found on node " + b.node});
         ok = false;
         continue;
       }
       auto other = bound.find(found);
       if (other != bound.end() && other->second.count(target)) {
-        result.warnings.push_back("node " + b.node + " is already bound to the other eye");
+        result.warnings.push_back({WarningCode::BindingMissing, "node " + b.node + " is already bound to the other eye"});
         ok = false;
         continue;
       }
@@ -221,6 +222,7 @@ Check buildPrimitive(const cgltf_node* node, const cgltf_primitive& p, const std
   if (p.material) {
     out.baseColor = glm::make_vec4(p.material->pbr_metallic_roughness.base_color_factor);
     out.roughness = p.material->pbr_metallic_roughness.roughness_factor;
+    out.blend = p.material->alpha_mode == cgltf_alpha_mode_blend;
   }
   return std::nullopt;
 }
@@ -241,6 +243,8 @@ Frame computeFrame(const std::vector<Primitive>& prims) {
     }
   }
   Frame f;
+  f.lo = lo;
+  f.hi = hi;
   f.center = (lo + hi) * 0.5f;
   f.minY = lo.y;
   f.height = std::max(hi.y - lo.y, 1e-6f);
@@ -256,9 +260,38 @@ Frame computeFrame(const std::vector<Primitive>& prims) {
   return f;
 }
 
+std::vector<Anchor> resolveAnchors(const cgltf_data* d, const std::vector<const cgltf_node*>& scene,
+                                   const std::vector<AnchorSpec>& specs, LoadResult& result) {
+  std::vector<Anchor> out;
+  for (const AnchorSpec& a : specs) {
+    glm::mat4 base(1.0f);
+    if (!a.node.empty()) {
+      const cgltf_node* found = nullptr;
+      int matches = 0;
+      for (size_t i = 0; i < d->nodes_count; i++) {
+        if (d->nodes[i].name && a.node == d->nodes[i].name) {
+          found = &d->nodes[i];
+          matches++;
+        }
+      }
+      bool inScene = found && std::find(scene.begin(), scene.end(), found) != scene.end();
+      if (matches != 1 || !inScene) {
+        std::string why = matches == 0 ? " was not found" : matches > 1 ? " is not unique" : " is not in the scene";
+        result.warnings.push_back({WarningCode::AnchorMissing, "anchor " + a.name + ": node " + a.node + why});
+        continue;
+      }
+      cgltf_node_transform_world(found, glm::value_ptr(base));
+    }
+    glm::mat4 local = glm::translate(glm::mat4(1.0f), a.position) * glm::mat4_cast(glm::normalize(a.rotation));
+    out.push_back({a.name, base * local});
+  }
+  return out;
 }
 
-LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out) {
+}
+
+LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
+                     const std::vector<AnchorSpec>& anchors) {
   LoadResult result;
   auto fail = [&result](Failure f) {
     result.status = f.status;
@@ -300,11 +333,12 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
     bool inScene = std::find(nodes.begin(), nodes.end(), node) != nodes.end();
     if (inScene) continue;
     for (auto& [target, eye] : targets) {
-      if (model.caps.eye[eye]) result.warnings.push_back("node " + nameOf(node->name) + " is not in the scene");
+      if (model.caps.eye[eye]) result.warnings.push_back({WarningCode::BindingMissing, "node " + nameOf(node->name) + " is not in the scene"});
       model.caps.eye[eye] = false;
     }
   }
   model.frame = computeFrame(model.primitives);
+  model.anchors = resolveAnchors(raw, nodes, anchors, result);
   out = std::move(model);
   return result;
 }

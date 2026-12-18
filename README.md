@@ -6,6 +6,16 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 [runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。
 
+## v0.2 設計資料
+
+Behavior のカスタマイズ（状態ごとの動きの上書き）と、アクセサリーの装着（Anchor・Slot・着せ替え）を追加した版です。
+
+- [設計書](docs/v0.2/Design.md)
+- [セルフレビューの指摘と反映箇所](docs/v0.2/Review.md)
+- [TypeScript 公開 API](docs/v0.2/index.d.ts)
+- [猫モデルの Anchor 設定例](docs/v0.2/cat.json)
+- [オフライン閲覧用 HTML](docs/v0.2/Design.html)
+
 ## v0.1 設計資料
 
 - [設計書](docs/v0.1/Design.md)

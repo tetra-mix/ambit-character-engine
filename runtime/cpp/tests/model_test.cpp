@@ -2,6 +2,8 @@
 #include <iterator>
 
 #include "check.hpp"
+#include <glm/gtc/quaternion.hpp>
+
 #include "model/model.hpp"
 
 using namespace ace;
@@ -77,4 +79,33 @@ TEST("binding one morph to both eyes keeps the first eye and warns") {
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 1);
   CHECK(m.caps.eye[0] && !m.caps.eye[1]);
+}
+
+TEST("anchors resolve from a node, from the scene, and warn when the node is missing") {
+  ModelData m;
+  glm::quat quarter = glm::angleAxis(glm::radians(90.0f), glm::vec3(0, 1, 0));
+  LoadResult r = loadModel(cat().data(), cat().size(), kCatBindings, m,
+                           {{"face", "Head", {0, 12, 420}, {1, 0, 0, 0}},
+                            {"side", "", {5, 6, 7}, quarter},
+                            {"tail", "Tail", {}, {1, 0, 0, 0}}});
+  CHECK(r.status == LoadStatus::Ok);
+  CHECK(r.warnings.size() == 1);
+  CHECK(r.warnings[0].code == WarningCode::AnchorMissing);
+  CHECK(m.anchors.size() == 2);
+  CHECK(m.anchors[0].name == "face");
+  CHECK_NEAR(m.anchors[0].matrix[3].z, 420 * 0.002, 1e-4);
+  CHECK_NEAR(m.anchors[0].matrix[0].x, 0.002, 1e-6);
+  CHECK_NEAR(m.anchors[1].matrix[3].x, 5, 1e-5);
+  CHECK_NEAR(m.anchors[1].matrix[2].x, 1, 1e-5);
+}
+
+TEST("blend materials are marked for the second pass") {
+  std::vector<uint8_t> glasses = readFile(ACE_REPO_ROOT "/runtime/test/fixtures/accessories/glasses.glb");
+  ModelData m;
+  CHECK(loadModel(glasses.data(), glasses.size(), {}, m).status == LoadStatus::Ok);
+  int blended = 0;
+  for (const Primitive& p : m.primitives) blended += p.blend;
+  CHECK(blended == 2);
+  CHECK(m.primitives.size() == 5);
+  CHECK_NEAR(m.frame.hi.x, 285, 1);
 }

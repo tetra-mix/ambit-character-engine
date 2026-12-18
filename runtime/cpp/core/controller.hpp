@@ -4,6 +4,7 @@
 #include <random>
 #include <vector>
 
+#include "behavior.hpp"
 #include "motions.hpp"
 #include "types.hpp"
 
@@ -15,6 +16,11 @@ class Controller {
 
   void setModel(Capabilities caps, MotionConfig config);
   void setActivity(Activity activity);
+  void setBehavior(Activity activity, std::optional<BehaviorDefinition> definition);
+  const BehaviorDefinition& behavior(Activity activity) const;
+  const std::vector<SlotAsset>& behaviorAccessories() const { return behavior(activity_).accessories; }
+  uint32_t accessoriesVersion() const { return accessoriesVersion_; }
+  std::vector<int> behaviorAssets() const;
   PlayResult play(Motion motion, float speed, float intensity);
   bool setExpression(int eye, std::optional<float> weight);
   void stop();
@@ -26,8 +32,12 @@ class Controller {
   bool supports(Motion motion) const;
   bool supportsExpression(int eye) const { return caps_.eye[eye]; }
   Activity activity() const { return activity_; }
+  bool halted() const { return halted_; }
+  bool reducedMotion() const { return reduced_; }
   const MotionConfig& config() const { return config_; }
   std::vector<Event> takeEvents();
+  uint32_t activityStarts() const { return activityStarts_; }
+  Motion lastActivityStart() const { return lastActivityStart_; }
 
  private:
   struct Track {
@@ -39,6 +49,7 @@ class Controller {
     float speed;
     float intensity;
     bool mirror;
+    uint32_t run;
   };
 
   struct Blend {
@@ -47,6 +58,7 @@ class Controller {
   };
 
   enum class Timer : uint8_t { Off, WaitingTrack, Counting };
+  enum class Phase : uint8_t { Exit, Enter, Idle };
 
   void clearMotions();
   bool clockRuns() const { return !halted_; }
@@ -54,9 +66,15 @@ class Controller {
   void cancelTrack(size_t index, bool snap);
   void cancelWhere(bool (*pred)(const Track&));
   void finishTrack(size_t index);
-  void onActivityTrackEnded();
-  void startActivityTimer();
-  void fireActivityGesture();
+  void onActivityTrackEnded(const Track& track);
+  bool allowed(Motion motion) const;
+  void enterActivity(Activity activity, bool playExit);
+  void reloadBehavior();
+  void applyBehaviorState();
+  void beginGroup(Phase phase, const std::optional<Group>& group);
+  void advance();
+  void startIdleTimer();
+  void fireIdle();
   MotionSample channels() const;
   float uniform(float lo, float hi);
 
@@ -77,10 +95,25 @@ class Controller {
   float baseSpeed_[2] = {1.0f, 1.0f};
   float baseIntensity_[2] = {1.0f, 1.0f};
 
+  std::optional<BehaviorDefinition> overrides_[kActivityCount];
+  BehaviorDefinition defaults_[kActivityCount];
+  uint32_t accessoriesVersion_ = 0;
+
+  Phase phase_ = Phase::Idle;
+  std::optional<Group> group_;
+  size_t groupNext_ = 0;
+  int groupLive_ = 0;
+  bool groupStarted_ = false;
+  bool pendingAdvance_ = false;
+  uint32_t run_ = 0;
+  uint32_t activityStarts_ = 0;
+  Motion lastActivityStart_ = Motion::Breathe;
+
   Timer activityTimer_ = Timer::Off;
   float activityDue_ = 0.0f;
   std::optional<Motion> lastGesture_;
-  bool nextMirror_ = false;
+  size_t sequenceIndex_ = 0;
+  int alternateCount_ = 0;
   float blinkDue_ = 0.0f;
 
   struct CurrentMood {

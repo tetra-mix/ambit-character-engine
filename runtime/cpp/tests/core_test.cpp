@@ -306,7 +306,7 @@ TEST("activity gestures vary instead of repeating one motion") {
   Controller c = makeController();
   c.setActivity(Activity::Thinking);
   bool sawYaw = false, sawPitchUp = false, sawSquint = false;
-  for (int i = 0; i < 120 * 60; i++) {
+  for (int i = 0; i < 120 * 180; i++) {
     c.update(kStep);
     Pose p = c.pose();
     sawYaw |= std::fabs(yaw(p.rotate)) > 15;

@@ -1,9 +1,12 @@
+import { Accessories } from './accessories.js'
+import { Behaviors, activityIndex } from './behaviors.js'
 import { parseConfig, type ParsedConfig } from './config.js'
 import {
   ACTIVITIES, CharacterError, EXPRESSIONS, MOTIONS,
-  type Activity, type Config, type Expression, type Model, type Motion, type Options, type Result, type RuntimeEvent,
+  type AccessoryController, type Activity, type BehaviorController, type Config, type Expression, type Model,
+  type Motion, type Options, type Result, type RuntimeEvent,
 } from './types.js'
-import { Runtime } from './wasm.js'
+import { Runtime, type Warning } from './wasm.js'
 
 const RESULTS: Result[] = ['started', 'unsupported', 'blocked']
 const MAX_PIXEL_RATIO = 2
@@ -59,11 +62,14 @@ async function fetchConfig(config: Config | undefined, signal?: AbortSignal): Pr
   return parseConfig(json)
 }
 
-function warningsToEvents(warnings: string[]): RuntimeEvent[] {
-  return warnings.map(message => ({ type: 'warning', code: 'BINDING_MISSING', message }))
+function warningsToEvents(warnings: Warning[]): RuntimeEvent[] {
+  return warnings.map(({ code, message }) => ({ type: 'warning', code, message }))
 }
 
 export class Character {
+  readonly behaviors: BehaviorController
+  readonly accessories: AccessoryController
+  readonly #accessories: Accessories
   readonly #runtime: Runtime
   readonly #canvas: HTMLCanvasElement
   readonly #minFrameMs: number
@@ -84,13 +90,35 @@ export class Character {
     this.#runtime = runtime
     this.#canvas = canvas
     this.#minFrameMs = 1000 / fps - 1
+    const alive = () => this.#alive()
+    const changed = () => this.#requestDraw()
+    this.#accessories = new Accessories(runtime, {
+      alive,
+      changed,
+      destroyed: () => this.#destroying,
+      lost: () => this.#stopped.has('lost'),
+      fetchBytes: async (url, signal) => (await get(url, signal)).arrayBuffer(),
+      fetchJson: async (url, signal) => {
+        const response = await get(url, signal)
+        try {
+          return await response.json()
+        } catch (error) {
+          throw new CharacterError('INVALID_ATTACHMENT', `${url} is not valid JSON`, { cause: error })
+        }
+      },
+    })
+    this.accessories = this.#accessories
+    this.behaviors = new Behaviors(runtime, this.#accessories, alive, changed)
   }
 
   static async create(options: Options): Promise<Character> {
-    const { canvas, model, config, autoPlay = true, fps = 60 } = options ?? ({} as Options)
+    const { canvas, model, config, autoPlay = true, fps = 60, assets = [], behaviors = {} } = options ?? ({} as Options)
     if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('canvas must be an HTMLCanvasElement')
     if (fps !== 30 && fps !== 60) throw new RangeError('fps must be 30 or 60')
     if (typeof autoPlay !== 'boolean') throw new TypeError('autoPlay must be a boolean')
+    if (!Array.isArray(assets)) throw new TypeError('assets must be an array')
+    if (typeof behaviors !== 'object' || behaviors === null) throw new TypeError('behaviors must be an object')
+    for (const activity of Object.keys(behaviors)) activityIndex(activity)
 
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
     if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
@@ -106,6 +134,15 @@ export class Character {
     }
 
     const character = new Character(runtime, canvas, fps)
+    try {
+      await Promise.all(assets.map(a => character.accessories.preload(a)))
+      for (const [activity, definition] of Object.entries(behaviors)) {
+        character.behaviors.override(activity as Activity, definition!)
+      }
+    } catch (error) {
+      character.destroy()
+      throw error
+    }
     character.#queue.push(...warningsToEvents(outcome.warnings))
     character.#watch()
     if (!autoPlay) character.#stopped.add('sdk')
@@ -134,6 +171,7 @@ export class Character {
   setActivity(activity: Activity): void {
     this.#alive()
     this.#runtime.setActivity(indexOf(ACTIVITIES, activity, 'activity'))
+    this.#requestDraw()
   }
 
   play(motion: Motion, options: { speed?: number; intensity?: number } = {}): Result {
@@ -156,6 +194,11 @@ export class Character {
   getAnimations(): Motion[] {
     this.#alive()
     return MOTIONS.filter((_, i) => this.#runtime.supports(i))
+  }
+
+  getAnchors(): string[] {
+    this.#alive()
+    return this.#runtime.anchors()
   }
 
   getExpressions(): Expression[] {
@@ -195,6 +238,7 @@ export class Character {
     if (this.#destroying) return
     this.#destroying = true
     this.#load?.abort(abortError('The character was destroyed.'))
+    this.#accessories.destroy()
     this.#runtime.stop()
     this.#queue.push(...this.#runtime.takeEvents())
     this.#runtime.destroy()

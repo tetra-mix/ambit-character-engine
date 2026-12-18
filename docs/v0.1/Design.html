@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Character Runtime 設計書</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <style>
+  body{max-width:940px;margin:auto;padding:4vw;font:16px/1.85 system-ui,sans-serif;color:#263743;background:#fffefa}h1,h2,h3{line-height:1.4;color:#124e51}h1{border-top:6px solid #19817b;padding-top:24px}h2{margin-top:3em;border-bottom:1px solid #b3ceca;padding-bottom:.4em}nav{padding:1em;background:#edf5f2;border-radius:14px}nav ul{list-style:none;padding:0;margin:0}a{color:#176761}table{border-collapse:collapse;width:100%;font-size:.92em}td,th{text-align:left;padding:.6em;border-bottom:1px solid #dae3e2;vertical-align:top;overflow-wrap:anywhere}th{background:#175458;color:white}tr:nth-child(even){background:#f2f6f4}code{font-size:.9em;overflow-wrap:anywhere}pre{white-space:pre-wrap;padding:1.2em;background:#edf3f4;border-radius:10px}strong{color:#984a25}img{width:100%}@media print{tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}body{font-size:10pt;padding:0}th{color:black}nav{display:none}}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Character Runtime 設計書</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-利用者に提供するもの" id="toc-1-利用者に提供するもの">1.
+利用者に提供するもの</a></li>
+<li><a href="#2-動作の決め方" id="toc-2-動作の決め方">2.
+動作の決め方</a></li>
+<li><a href="#3-typescript-公開契約" id="toc-3-typescript-公開契約">3.
+TypeScript 公開契約</a></li>
+<li><a href="#4-モデル作者との取り決め"
+id="toc-4-モデル作者との取り決め">4. モデル作者との取り決め</a></li>
+<li><a href="#5-実装の境界" id="toc-5-実装の境界">5. 実装の境界</a></li>
+<li><a href="#6-移行と受け入れテスト" id="toc-6-移行と受け入れテスト">6.
+移行と受け入れテスト</a></li>
+<li><a href="#7-判断を保留する項目" id="toc-7-判断を保留する項目">7.
+判断を保留する項目</a></li>
+<li><a href="#付録-a-typescript-型定義案"
+id="toc-付録-a-typescript-型定義案">付録 A　TypeScript 型定義案</a></li>
+<li><a href="#付録-b-csv-全-66-件の対応"
+id="toc-付録-b-csv-全-66-件の対応">付録 B　CSV 全 66 件の対応</a></li>
+</ul>
+</nav>
+<p><strong>v0.1　実装前の設計案　｜　Web・TypeScript 向け</strong></p>
+<p>アプリが「考え中」と伝えると、キャラクターが少し首を傾け、間を置いて周囲を見回す。処理が終わると正面に戻り、軽く跳ねる。アプリ側は動作の順番や各フレームの角度を計算しない。</p>
+<h2 id="1-利用者に提供するもの">1. 利用者に提供するもの</h2>
+<p>Web アプリ開発者が、Canvas と GLB を渡して使う npm ライブラリ。1
+インスタンスが 1 枚の Canvas と 1 体のキャラクターを管理する。React
+への依存は持たない。</p>
+<table>
+<thead>
+<tr class="header">
+<th>利用者の目的</th>
+<th>呼び出し</th>
+<th>画面で起きること</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>表示する</td>
+<td><code>Character.create(...)</code></td>
+<td>全体が収まる位置に表示し、呼吸とまばたきを始める</td>
+</tr>
+<tr class="even">
+<td>処理中であることを示す</td>
+<td><code>setActivity("Thinking")</code></td>
+<td>状態が続く間、間隔を空けて仕草を選ぶ</td>
+</tr>
+<tr class="odd">
+<td>クリックに反応する</td>
+<td><code>play("Wink")</code></td>
+<td>片目を閉じて開く。活動状態は保持する</td>
+</tr>
+<tr class="even">
+<td>表情を固定する</td>
+<td><code>setExpression("blinkLeft", 0.5)</code></td>
+<td>左目と反射を半閉じの位置で保つ</td>
+</tr>
+<tr class="odd">
+<td>キャラクターを替える</td>
+<td><code>loadModel(url, config)</code></td>
+<td>同じ Canvas 上で、新しいモデルに現在の活動状態を引き継ぐ</td>
+</tr>
+</tbody>
+</table>
+<h3 id="組み込み例">組み込み例</h3>
+<p>パッケージ名は仮称。以下は目標 API
+であり、現行プレイヤーではまだ利用できない。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;@character/runtime&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> canvas <span class="op">=</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span><span class="op">&lt;</span><span class="bu">HTMLCanvasElement</span><span class="op">&gt;</span>(<span class="st">&quot;#assistant&quot;</span>)<span class="op">!</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> cat <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/cat.glb&quot;</span><span class="op">,</span> config<span class="op">:</span> <span class="st">&quot;/cat.json&quot;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">async</span> <span class="kw">function</span> <span class="fu">respond</span>(run<span class="op">:</span> () <span class="kw">=&gt;</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span>) {</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Thinking&quot;</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">try</span> {</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> <span class="fu">run</span>()</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Ready&quot;</span>) <span class="co">// 入場時に一度だけ跳ねる</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">catch</span> (error) {</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Error&quot;</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">throw</span> error</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>canvas<span class="op">.</span><span class="at">onclick</span> <span class="op">=</span> () <span class="kw">=&gt;</span> { cat<span class="op">.</span><span class="fu">play</span>(<span class="st">&quot;Wink&quot;</span>) }</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co">// コンポーネントを外すときに canvas.onclick = null と cat.destroy() を実行</span></span></code></pre></div>
+<h3 id="範囲と前提">範囲と前提</h3>
+<ul>
+<li><strong>合意した方針</strong>　活動状態・単発動作・表情・自律動作を提供する。TypeScript
+を窓口とし、C++20 を Emscripten で Wasm 化する。描画は WebGL2
+を直接使う。</li>
+<li><strong>初版の提案</strong>　CSV の全 11 状態を受け付け、12
+動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫とモーフを持たない簡単な別モデルで成立させる。</li>
+<li><strong>後続候補</strong>　複合感情、視線追従、耳用ボーン、モデル内クリップ、外部モーション
+JSON。LLM、エディタ、アクセサリー、Worker、独自モデル形式は初版に含めない。</li>
+<li><strong>根拠</strong>　入力は提供された dots_animations.csv、猫の
+GLB、既存プレイヤー。Orbit
+の内部構造や動作仕様は未検証。この文書は独自実装の仕様とする。</li>
+</ul>
+<h2 id="2-動作の決め方">2. 動作の決め方</h2>
+<p><strong>Activity → Behavior → Animation → Rendering</strong>
+の順に処理する。Behavior は C++
+内の小さな対応表とタイマーで実装する。</p>
+<pre class="text"><code>アプリ      setActivity(&quot;Thinking&quot;)       play(&quot;Wink&quot;)
+                    ↓                         │
+Behavior    首かしげを選択、次回時刻を予約        │
+                    ↓                         ↓
+Animation   基本動作 ＋ 身体の動作 ＋ 左右の目の開閉
+                    ↓
+Pose        移動量・回転・伸縮率・左右の閉眼率
+                    ↓
+Renderer    モデルの各ノードに割り当て、WebGL2 で描画</code></pre>
+<h3 id="状態の対応表">状態の対応表</h3>
+<p>時間は前の仕草が終了してから数える。候補が複数あれば先頭から順に交互に選ぶ。状態を変えるまで継続し、単発の入場動作は繰り返さない。</p>
+<table>
+<thead>
+<tr class="header">
+<th>Activity</th>
+<th>入った直後</th>
+<th>継続中</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>None</td>
+<td>中立姿勢へ</td>
+<td>8〜14 秒ごとに LookAround</td>
+</tr>
+<tr class="even">
+<td>Working</td>
+<td>SlowNod</td>
+<td>5〜9 秒ごとに CuriousTilt</td>
+</tr>
+<tr class="odd">
+<td>Searching</td>
+<td>LookAround</td>
+<td>2〜4 秒ごとに LookAround、左右を反転</td>
+</tr>
+<tr class="even">
+<td>Creating</td>
+<td>CuriousTilt</td>
+<td>4〜8 秒ごとに SlowNod と CuriousTilt</td>
+</tr>
+<tr class="odd">
+<td>Payment</td>
+<td>正面を向く</td>
+<td>基本動作のみ。決済の成否は表現しない</td>
+</tr>
+<tr class="even">
+<td>Thinking</td>
+<td>CuriousTilt</td>
+<td>3〜6 秒ごとに LookAround と CuriousTilt</td>
+</tr>
+<tr class="odd">
+<td>NeedsInput</td>
+<td>正面を向く</td>
+<td>6〜10 秒ごとに DoubleBlink</td>
+</tr>
+<tr class="even">
+<td>Ready</td>
+<td>LittleHop</td>
+<td>基本動作のみ</td>
+</tr>
+<tr class="odd">
+<td>Paused</td>
+<td>現在の姿勢で静止</td>
+<td>状態変更を待つ</td>
+</tr>
+<tr class="even">
+<td>Error</td>
+<td>LittleShiver</td>
+<td>正面で待機。震えは繰り返さない</td>
+</tr>
+<tr class="odd">
+<td>Throttled</td>
+<td>浮遊を抑える</td>
+<td>呼吸の周期を 1.5 倍にする</td>
+</tr>
+</tbody>
+</table>
+<p>同じ状態の再指定は無視する。アプリは処理結果を文字やアクセシブルな UI
+でも通知する。キャラクターの仕草だけで成功、失敗、確認要求を伝えない。</p>
+<h3 id="初版の動作カタログ">初版の動作カタログ</h3>
+<table>
+<thead>
+<tr class="header">
+<th>動作</th>
+<th>制御対象</th>
+<th>初期値と終了条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Breathe</td>
+<td>伸縮</td>
+<td>3.6 秒周期、縦に最大 1.7% 伸びる</td>
+</tr>
+<tr class="even">
+<td>Float</td>
+<td>高さ</td>
+<td>4.8 秒周期、上下にモデル高の 1.5%</td>
+</tr>
+<tr class="odd">
+<td>DoubleBlink</td>
+<td>両目</td>
+<td>0.58 秒で 2 回閉じて開く</td>
+</tr>
+<tr class="even">
+<td>EyesClosed</td>
+<td>両目</td>
+<td>0.15 秒で閉じ、0.7 秒保持、0.25 秒で開く</td>
+</tr>
+<tr class="odd">
+<td>Wink</td>
+<td>左目</td>
+<td>0.55 秒で閉じて開く</td>
+</tr>
+<tr class="even">
+<td>LookAround</td>
+<td>左右回転</td>
+<td>2.4 秒で左右 22° を見て戻る</td>
+</tr>
+<tr class="odd">
+<td>CuriousTilt</td>
+<td>傾き</td>
+<td>1.4 秒で約 16° 傾け一拍置いて戻る</td>
+</tr>
+<tr class="even">
+<td>SlowNod</td>
+<td>上下回転</td>
+<td>1.3 秒で 12° うなずく</td>
+</tr>
+<tr class="odd">
+<td>LittleHop</td>
+<td>高さ・伸縮</td>
+<td>0.86 秒。予備動作、放物線、着地の順</td>
+</tr>
+<tr class="even">
+<td>SquishAndStretch</td>
+<td>伸縮</td>
+<td>0.75 秒。縦倍率 0.85 → 1.1 → 1</td>
+</tr>
+<tr class="odd">
+<td>LittleShiver</td>
+<td>水平移動・傾き</td>
+<td>0.45 秒で小刻みに揺れて減衰</td>
+</tr>
+<tr class="even">
+<td>TurnToProfile</td>
+<td>左右回転</td>
+<td>2 秒。90° 回転し、横顔を見せて戻る</td>
+</tr>
+</tbody>
+</table>
+<p>Breathe と Float
+は初期状態で同時にループし、個別に位相を持つ。それ以外は単発。自動まばたきは
+3〜7 秒間隔で約 0.25
+秒の閉眼曲線を使う内部処理。テストでは乱数と時計を差し替える。</p>
+<h3 id="重なりと割り込み">重なりと割り込み</h3>
+<ol type="1">
+<li>基本動作は継続。身体の単発動作は同時に 1
+本。目の動作は身体と並行できる。</li>
+<li>同じ部位の優先順は、手動で固定した表情、明示した
+play、状態による仕草、自律動作。左右の閉眼率は別に解決する。両目を使う命令は片側でも固定中なら開始しない。</li>
+<li>同順位は後着を優先し、現在の姿勢から 120 ms
+で滑らかに移行する。目の短い動きには 40 ms
+を使う。低順位の要求は蓄積しない。自動まばたきは目の手動操作が終わってから再予約する。</li>
+<li>状態変更時は旧状態の予約と自動演技を取り消す。進行中の明示動作は完走させ、競合した入場動作は省略する。Paused
+では時計を止め、解除後に明示動作を続ける。</li>
+<li>移動は加算、伸縮は乗算、回転は基準姿勢に相対回転を掛ける。補間に
+smoothstep
+と四元数の最短経路補間を使う。毎フレーム基準姿勢から計算し、変形を累積させない。</li>
+</ol>
+<p><strong>例</strong>　Thinking 中に Wink
+を再生すると、首の傾きは続き、左目だけが閉じる。Wink 中に Ready
+になれば首かしげからジャンプへ移り、左目は予定どおり開く。Ready
+が連続通知されても再度跳ねない。</p>
+<h2 id="3-typescript-公開契約">3. TypeScript 公開契約</h2>
+<p>同梱の <code>index.d.ts</code> を型定義の原案とする。内部の Wasm
+ポインタや描画 API は公開しない。</p>
+<table>
+<thead>
+<tr class="header">
+<th>操作</th>
+<th>規約</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>create</td>
+<td>GLB と任意の設定を取得し、GPU
+転送と初回描画の後に解決。既定は自動再生、60 fps
+上限、透明背景、None</td>
+</tr>
+<tr class="even">
+<td>play</td>
+<td>speed は 0.25〜3、intensity は 0〜1、既定は両方 1。開始時は
+started、部位不足なら unsupported、停止中や固定中は
+blocked。基本動作を再指定しても重複せず、速度と強度を更新</td>
+</tr>
+<tr class="odd">
+<td>setExpression</td>
+<td>0 は開眼、1 は閉眼。null で手動固定を解除。対応しないモデルは
+false。競合する目の動作は取り消す</td>
+</tr>
+<tr class="even">
+<td>getAnimations / getExpressions</td>
+<td>現在のモデルで再生可能な動作と表情を返す。リストの順序には依存しない</td>
+</tr>
+<tr class="odd">
+<td>pause / resume</td>
+<td>SDK の時計停止を切り替える。活動状態
+Paused、タブ非表示、描画コンテキスト喪失は独立した停止理由。すべて解除されるまで時間を進めない</td>
+</tr>
+<tr class="even">
+<td>stop</td>
+<td>予約・再生・固定表情を解除し、None の中立姿勢を表示して停止。resume
+で待機を再開。autoPlay が false の場合も初回は中立姿勢で停止</td>
+</tr>
+<tr class="odd">
+<td>loadModel</td>
+<td>新モデルの準備完了まで旧モデルを維持。成功時に動作と固定表情を解除し、状態と停止理由を保持。入場動作は再発火しない。競合時は最後の要求だけを採用し旧要求を
+AbortError で終了</td>
+</tr>
+<tr class="even">
+<td>on</td>
+<td>明示再生の開始・終了と非同期エラーを通知し、購読解除関数を返す。開始ごとに終了は
+1 回。割り込み・交換・停止・破棄は cancelled</td>
+</tr>
+<tr class="odd">
+<td>destroy</td>
+<td>予約・通信を取り消し、終了通知後に監視・イベント・GPU・Wasm
+資源を解放。複数回呼んでも安全。以降の他の操作は InvalidStateError</td>
+</tr>
+</tbody>
+</table>
+<p>停止中の setActivity
+は最新状態だけ記録し、再開時に反映する。setExpression
+は停止中の姿勢確認にも利用できる。有限でない数値・範囲外の指定・未知の名前は例外とし、現在の姿勢を壊さない。</p>
+<h2 id="4-モデル作者との取り決め">4. モデル作者との取り決め</h2>
+<p><strong>必須は全体の移動・回転・伸縮だけ。</strong> GLB 単体でも 9
+動作が使える。目の形状を登録したモデルに表情を追加する。猫固有のノード名は設定ファイルに閉じ込める。</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;expressions&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;blinkLeft&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span><span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Eye.L&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;Blink&quot;</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span><span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Glint.L&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;Blink&quot;</span><span class="fu">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;blinkRight&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span><span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Eye.R&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;Blink&quot;</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span><span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Glint.R&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;Blink&quot;</span><span class="fu">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;motion&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;jumpHeight&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="er">.</span><span class="dv">15</span><span class="fu">,</span> <span class="dt">&quot;tiltDegrees&quot;</span><span class="fu">:</span> <span class="dv">16</span><span class="fu">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<ul>
+<li>左右はキャラクター自身から見た方向。同じ側の目と白い反射に同じ重みを与える。全対応先を解決できた側だけを有効化。対象欠落や同名ノードの重複は
+BINDING_MISSING を通知し、他の部位は動かす。</li>
+<li>左だけ対応なら Wink
+が使える。DoubleBlink、EyesClosed、自動まばたきは両側必須。表情が使えない状態でも呼吸は続ける。</li>
+<li>jumpHeight は静止時の全高比で 0〜0.3、tiltDegrees は 0〜30
+度。既定値は上例。設定ファイルは動作コードを含まない。</li>
+<li>GLB 2.0
+の単一内蔵バッファ、既定シーン、複数の三角形メッシュ、ノード階層、POSITION、NORMAL、任意の
+COLOR_0、材質の基本色、POSITION のモーフ差分を対象とする。モーフ名は
+mesh.extras.targetNames から解決する。</li>
+<li>Y 上、正面 +Z、カメラは +Z
+側。静止時の境界箱の中心を回転基準とし、全高を 1
+に正規化。正投影でジャンプの余白を取る。ノードの元の姿勢は保存する。</li>
+<li>テクスチャ、スキン、外部リソース、圧縮メッシュ、必須の未対応拡張は
+UNSUPPORTED_MODEL とする。任意の KHR_materials_specular
+は無視し標準の光沢を使う。既存猫の Blink
+クリップは読み飛ばし、モーフを直接制御する。</li>
+</ul>
+<h2 id="5-実装の境界">5. 実装の境界</h2>
+<table>
+<thead>
+<tr class="header">
+<th>部分</th>
+<th>責務</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TypeScript SDK</td>
+<td>URL 取得、型と値の検証、Canvas と DPI
+の監視、可視性、requestAnimationFrame、通知</td>
+</tr>
+<tr class="even">
+<td>Emscripten</td>
+<td>インスタンス生成、バイト列の受け渡し、WebGL2 への接続。GLB
+転送用メモリは成功・失敗ともに解放</td>
+</tr>
+<tr class="odd">
+<td>C++ Controller</td>
+<td>状態、乱数、次回の仕草、レイヤー、割り込み、終了通知</td>
+</tr>
+<tr class="even">
+<td>C++ Animator</td>
+<td>経過時間から部位別の値を計算し、共通姿勢を合成。フレーム間でモデルの頂点配列を
+JS に返さない</td>
+</tr>
+<tr class="odd">
+<td>cgltf・GLM</td>
+<td>GLB の検査と解析、ノード行列、補間。GPU
+転送前に参照範囲と個数を検査</td>
+</tr>
+<tr class="even">
+<td>WebGL2・GLSL ES 3.00</td>
+<td>頂点シェーダーで形状差分を加算。頂点色と基本色を掛け、柔らかい主光・環境光・弱い縁取り光を適用</td>
+</tr>
+</tbody>
+</table>
+<h3 id="1-フレームの処理">1 フレームの処理</h3>
+<p>SDK が時刻を渡す → C++ が停止理由と経過時間を確認 → 自動動作を選択 →
+レイヤーを合成 → Transform とモーフを適用 → 描画 → SDK
+がイベントを配信。コールバックからの追加命令は次の更新で処理する。</p>
+<ul>
+<li>経過時間は秒。再開初回は 0、通常は最大 0.1
+秒。停止中はリサイズなど必要時だけ再描画する。prefers-reduced-motion
+では自律移動と状態による移動を止め、明示再生は可能にする。</li>
+<li>1 Canvas ごとに独立した Wasm
+インスタンスを持つ。共有するのはコンパイル済みモジュールまで。初版はメインスレッドで動作し、SharedArrayBuffer
+を要求しない。</li>
+<li>ResizeObserver で表示サイズを追従し、描画倍率は最大 2。サイズが 0
+の間は描画を見送る。コンテキスト喪失時は CPU 側に保持した GLB
+から復旧し、失敗時は CONTEXT_LOST を通知する。</li>
+<li>初期化・交換の失敗は Promise の reject で返す。WebGL2
+非対応、通信失敗、不正 GLB、不正設定はそれぞれ
+WEBGL_UNAVAILABLE、FETCH_FAILED、INVALID_MODEL、INVALID_CONFIG
+で区別する。</li>
+</ul>
+<h2 id="6-移行と受け入れテスト">6. 移行と受け入れテスト</h2>
+<p>現在の player は C++ の sample
+が高さ・伸縮・傾き・閉眼率を計算し、JavaScript と Three.js
+が読み込み・再生・描画を担う。初版では動作曲線と猫の GLB
+を再利用し、左右の閉眼率を分離する。既存の試作品は比較用に残す。</p>
+<table>
+<thead>
+<tr class="header">
+<th>段階</th>
+<th>実装と合格条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1　表示</td>
+<td>npm のパッケージを空の TypeScript アプリに導入。Three.js
+なしで猫の正面・側面に目と反射が表示され、背景が透過する</td>
+</tr>
+<tr class="even">
+<td>2　動作</td>
+<td>固定時計で 12
+動作の開始・極値・終了を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink
+中は左目と左反射だけが変形する</td>
+</tr>
+<tr class="odd">
+<td>3　振る舞い</td>
+<td>全 11 状態を順に切り替える。Thinking → Wink → Ready の重なり、Ready
+の重複、同一部位の割り込み、終了通知の回数を検証</td>
+</tr>
+<tr class="even">
+<td>4　モデル交換</td>
+<td>猫 → モーフのない球体 → 猫で 12 → 9 → 12 動作。球体で Wink は
+unsupported。交換失敗時は直前のモデルを操作可能</td>
+</tr>
+<tr class="odd">
+<td>5　安定性</td>
+<td>pause と非表示を重ねてから復帰。停止時間の早送りなし。2
+体の状態が独立。破棄後に描画やイベントが残らない</td>
+</tr>
+<tr class="even">
+<td>6　配布</td>
+<td>ESM、型定義、Emscripten の
+JS、Wasm、サンプル、依存ライセンスを同梱。Chrome・Safari・Firefox・Edge
+と iOS Safari・Android Chrome の検証結果を記録</td>
+</tr>
+</tbody>
+</table>
+<p><strong>性能の評価案</strong>　高精細な猫は約 29 MB。配布用に 2〜5
+万三角形、1〜3 MB の軽量モデルも作り、見た目と負荷を比較する。基準は 1
+体、描画バッファ 512 × 512、30
+秒。端末名・ブラウザ・初回表示時間・フレーム間隔の中央値と 95
+パーセンタイル・20 回交換後のメモリを記録する。目標は PC 60
+fps、モバイル 30
+fps。数値は未測定で、対応端末の確定後に合格基準を定める。</p>
+<h2 id="7-判断を保留する項目">7. 判断を保留する項目</h2>
+<p>初版の検証後、同じ動作を複数モデルで作り直す頻度を見て外部モーション定義を判断する。耳やしっぽを独立に動かす必要が出たらスキニングを追加する。フレーム処理の実測で
+UI の遅延が確認された場合に Worker を検討する。</p>
+<h2 id="付録-a-typescript-型定義案">付録 A　TypeScript 型定義案</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Activity <span class="op">=</span> <span class="st">&#39;None&#39;</span> <span class="op">|</span> <span class="st">&#39;Working&#39;</span> <span class="op">|</span> <span class="st">&#39;Searching&#39;</span> <span class="op">|</span> <span class="st">&#39;Creating&#39;</span> <span class="op">|</span> <span class="st">&#39;Payment&#39;</span> <span class="op">|</span> <span class="st">&#39;Thinking&#39;</span> <span class="op">|</span> <span class="st">&#39;NeedsInput&#39;</span> <span class="op">|</span> <span class="st">&#39;Ready&#39;</span> <span class="op">|</span> <span class="st">&#39;Paused&#39;</span> <span class="op">|</span> <span class="st">&#39;Error&#39;</span> <span class="op">|</span> <span class="st">&#39;Throttled&#39;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Motion <span class="op">=</span> <span class="st">&#39;Breathe&#39;</span> <span class="op">|</span> <span class="st">&#39;Float&#39;</span> <span class="op">|</span> <span class="st">&#39;DoubleBlink&#39;</span> <span class="op">|</span> <span class="st">&#39;EyesClosed&#39;</span> <span class="op">|</span> <span class="st">&#39;Wink&#39;</span> <span class="op">|</span> <span class="st">&#39;LookAround&#39;</span> <span class="op">|</span> <span class="st">&#39;CuriousTilt&#39;</span> <span class="op">|</span> <span class="st">&#39;SlowNod&#39;</span> <span class="op">|</span> <span class="st">&#39;LittleHop&#39;</span> <span class="op">|</span> <span class="st">&#39;SquishAndStretch&#39;</span> <span class="op">|</span> <span class="st">&#39;LittleShiver&#39;</span> <span class="op">|</span> <span class="st">&#39;TurnToProfile&#39;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Expression <span class="op">=</span> <span class="st">&#39;blinkLeft&#39;</span> <span class="op">|</span> <span class="st">&#39;blinkRight&#39;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Binding <span class="op">=</span> { node<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> target<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> CharacterConfig {</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  version<span class="op">:</span> <span class="dv">1</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  expressions<span class="op">?:</span> <span class="bu">Partial</span><span class="op">&lt;</span><span class="bu">Record</span><span class="op">&lt;</span>Expression<span class="op">,</span> Binding[]<span class="op">&gt;&gt;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  motion<span class="op">?:</span> { jumpHeight<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> tiltDegrees<span class="op">?:</span> <span class="dt">number</span> }</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Model <span class="op">=</span> string <span class="op">|</span> <span class="bu">ArrayBuffer</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Config <span class="op">=</span> string <span class="op">|</span> CharacterConfig</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">interface</span> Options {</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">HTMLCanvasElement</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  model<span class="op">:</span> Model</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  config<span class="op">?:</span> Config</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  autoPlay<span class="op">?:</span> <span class="dt">boolean</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  fps<span class="op">?:</span> <span class="dv">30</span> <span class="op">|</span> <span class="dv">60</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> Result <span class="op">=</span> <span class="st">&#39;started&#39;</span> <span class="op">|</span> <span class="st">&#39;unsupported&#39;</span> <span class="op">|</span> <span class="st">&#39;blocked&#39;</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="im">export type</span> RuntimeEvent <span class="op">=</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;start&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion }</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;end&#39;</span><span class="op">;</span> motion<span class="op">:</span> Motion<span class="op">;</span> reason<span class="op">:</span> <span class="st">&#39;finished&#39;</span> <span class="op">|</span> <span class="st">&#39;cancelled&#39;</span> }</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>  <span class="op">|</span> { type<span class="op">:</span> <span class="st">&#39;error&#39;</span><span class="op">;</span> code<span class="op">:</span> <span class="dt">string</span><span class="op">;</span> message<span class="op">:</span> <span class="dt">string</span> }</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">declare</span> <span class="kw">class</span> Character {</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>  <span class="kw">private</span> <span class="kw">constructor</span>()</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>  <span class="kw">static</span> <span class="fu">create</span>(options<span class="op">:</span> Options)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span>Character<span class="op">&gt;</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">loadModel</span>(model<span class="op">:</span> Model<span class="op">,</span> config<span class="op">?:</span> Config)<span class="op">:</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setActivity</span>(activity<span class="op">:</span> Activity)<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">play</span>(motion<span class="op">:</span> Motion<span class="op">,</span> options<span class="op">?:</span> { speed<span class="op">?:</span> <span class="dt">number</span><span class="op">;</span> intensity<span class="op">?:</span> <span class="dt">number</span> })<span class="op">:</span> Result</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">setExpression</span>(key<span class="op">:</span> Expression<span class="op">,</span> weight<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span>)<span class="op">:</span> <span class="dt">boolean</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getAnimations</span>()<span class="op">:</span> Motion[]</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">getExpressions</span>()<span class="op">:</span> Expression[]</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">on</span>(listener<span class="op">:</span> (event<span class="op">:</span> RuntimeEvent) <span class="kw">=&gt;</span> <span class="dt">void</span>)<span class="op">:</span> () <span class="kw">=&gt;</span> <span class="dt">void</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pause</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">resume</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stop</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">destroy</span>()<span class="op">:</span> <span class="dt">void</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<h2 id="付録-b-csv-全-66-件の対応">付録 B　CSV 全 66 件の対応</h2>
+<p>動作 55 件のうち初版 12 件、次期候補 28 件、仕様未確認 15
+件。活動状態 11 件は初版で全件を扱う。説明列は提供 CSV
+の記述を保持した。</p>
+<table>
+<thead>
+<tr class="header">
+<th>区分</th>
+<th>名称</th>
+<th>説明</th>
+<th>計画</th>
+<th>制御</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>待機</td>
+<td>Breathe</td>
+<td>呼吸する</td>
+<td>実装対象</td>
+<td>基本</td>
+</tr>
+<tr class="even">
+<td>待機</td>
+<td>Float</td>
+<td>浮遊する</td>
+<td>実装対象</td>
+<td>基本</td>
+</tr>
+<tr class="odd">
+<td>待機</td>
+<td>LookAround</td>
+<td>周囲を見回す</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="even">
+<td>待機</td>
+<td>DoubleBlink</td>
+<td>2回瞬きする</td>
+<td>実装対象</td>
+<td>表情</td>
+</tr>
+<tr class="odd">
+<td>待機</td>
+<td>EyesClosed</td>
+<td>目を閉じる</td>
+<td>実装対象</td>
+<td>表情</td>
+</tr>
+<tr class="even">
+<td>待機</td>
+<td>RockToRest</td>
+<td>揺れて落ち着く</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>視線・関心</td>
+<td>Peek</td>
+<td>覗く</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>視線・関心</td>
+<td>CuriousTilt</td>
+<td>興味深そうに首を傾ける</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="odd">
+<td>視線・関心</td>
+<td>LeanCloser</td>
+<td>身を乗り出す</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>視線・関心</td>
+<td>ComeCloser</td>
+<td>近づく</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>視線・関心</td>
+<td>WatchOverhead</td>
+<td>上方を見る</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>視線・関心</td>
+<td>ReadBelow</td>
+<td>下方を読む</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>表情</td>
+<td>Wink</td>
+<td>ウインクする</td>
+<td>実装対象</td>
+<td>表情</td>
+</tr>
+<tr class="even">
+<td>表情</td>
+<td>EyeSmile</td>
+<td>目で笑う</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>表情</td>
+<td>Squint</td>
+<td>目を細める</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>表情</td>
+<td>RaiseABrow</td>
+<td>眉を上げる</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>表情</td>
+<td>SlowToOpen</td>
+<td>ゆっくり目を開くと推測</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>表情</td>
+<td>OneEyeAtATime</td>
+<td>片目ずつ動かすと推測</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>反応</td>
+<td>DoubleTake</td>
+<td>二度見する</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>反応</td>
+<td>SlowNod</td>
+<td>ゆっくり頷く</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="odd">
+<td>反応</td>
+<td>LookUpAndNod</td>
+<td>見上げて頷く</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>反応</td>
+<td>ChinDip</td>
+<td>顎を引く</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>反応</td>
+<td>LittleShiver</td>
+<td>小さく震える</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="even">
+<td>挨拶</td>
+<td>Wave</td>
+<td>手を振るような挨拶</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>挨拶</td>
+<td>TakeABow</td>
+<td>お辞儀する</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>身体</td>
+<td>LittleHop</td>
+<td>小さく跳ねる</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="odd">
+<td>身体</td>
+<td>PerkLittleHop</td>
+<td>活気よく小さく跳ねる</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>身体</td>
+<td>SquishAndStretch</td>
+<td>潰れて伸びる</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="odd">
+<td>身体</td>
+<td>Shimmy</td>
+<td>身体を小刻みに揺らす</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>身体</td>
+<td>TurnToProfile</td>
+<td>横を向く</td>
+<td>実装対象</td>
+<td>身体</td>
+</tr>
+<tr class="odd">
+<td>身体</td>
+<td>Backflip</td>
+<td>後方宙返りする</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>身体</td>
+<td>Pirouette</td>
+<td>くるりと回転する</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>身体</td>
+<td>BarrelRoll</td>
+<td>横方向にロールする</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>身体</td>
+<td>DriftUp</td>
+<td>上方へ漂う</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>作業</td>
+<td>KeyPress</td>
+<td>キーを押すしぐさ</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>作業</td>
+<td>LeanInToRead</td>
+<td>身を乗り出して読む</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>作業</td>
+<td>MeetingListen</td>
+<td>会議を聞く</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>思考</td>
+<td>ThinkingInspecting</td>
+<td>精査する</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>思考</td>
+<td>ThinkingConsideringTwoOptions</td>
+<td>2つの選択肢を検討する</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>思考</td>
+<td>ThinkingDisagreeing</td>
+<td>異論・疑念を示す</td>
+<td>次期候補</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>TraceATriangle</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>LowSweep</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>BankAtTheEdge</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>Unfold</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>BlossieLookAround</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>StudyFindTheMiddle</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>StudyFactorDown</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>StudyOddOneLeft</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>WorkCountThrough</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>WorkProofTwoColumns</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>WorkWorkTheEraser</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>WorkUnderline</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>PulseTwoTicksAndAHold</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>詳細不明</td>
+<td>BusyTwoLaneDash</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>詳細不明</td>
+<td>BusyAugerWalk</td>
+<td>具体的な動作は未確認</td>
+<td>仕様未確認</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>None</td>
+<td>活動指定なし</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="odd">
+<td>活動状態</td>
+<td>Working</td>
+<td>作業中</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>Searching</td>
+<td>検索中</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="odd">
+<td>活動状態</td>
+<td>Creating</td>
+<td>作成中</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>Payment</td>
+<td>支払い関連</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="odd">
+<td>活動状態</td>
+<td>Thinking</td>
+<td>思考中</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>NeedsInput</td>
+<td>入力待ち</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="odd">
+<td>活動状態</td>
+<td>Ready</td>
+<td>準備完了</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>Paused</td>
+<td>一時停止</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="odd">
+<td>活動状態</td>
+<td>Error</td>
+<td>エラー</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+<tr class="even">
+<td>活動状態</td>
+<td>Throttled</td>
+<td>処理制限中と推測</td>
+<td>状態</td>
+<td>setActivity</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

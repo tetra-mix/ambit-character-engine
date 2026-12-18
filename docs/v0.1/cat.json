@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Eye.L",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Eye.R",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      }
+    ]
+  },
+  "motion": {
+    "jumpHeight": 0.15,
+    "tiltDegrees": 16
+  }
+}

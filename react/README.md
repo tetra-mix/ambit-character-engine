@@ -1,9 +1,9 @@
-# @character/react
+# @tetra-mix/character-react
 
-[`@character/runtime`](../runtime/) を React から使うコンポーネントです。設計は [v0.3 設計書 §11](../docs/v0.3/Design.md) にあります。
+[`@tetra-mix/character-runtime`](../runtime/) を React から使うコンポーネントです。設計は [v0.3 設計書 §11](../docs/v0.3/Design.md) にあります。
 
 ```tsx
-import { AmbitCharacter } from "@character/react"
+import { AmbitCharacter } from "@tetra-mix/character-react"
 
 <AmbitCharacter package="/characters/cat/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
 ```
@@ -16,3 +16,14 @@ import { AmbitCharacter } from "@character/react"
     npm run build          # dist/ に ESM と型定義を出力
     npm test               # SSR → ブラウザ（StrictMode・props の差分・アンマウント）
     npm run test:pack      # 2 つのパッケージを npm pack して新しいアプリに入れ、型検査と表示を確かめる
+
+## 公開
+
+2 つのパッケージは npm の `@tetra-mix` スコープに非公開（`publishConfig.access: restricted`）で公開します。runtime を先に出します。`prepublishOnly` がビルドを走らせるので、runtime 側は emsdk が入った環境で実行します。
+
+    (cd runtime && npm publish)
+    (cd react && npm publish)
+
+使う側は `@tetra-mix` スコープを読める npm アカウントでログインしてから入れます。`runtime.wasm` は `dist/` に入っていて、`import.meta.url` からの相対 URL で読み込まれます。配信サーバーは `.wasm` を `application/wasm` で返す必要があります。
+
+    npm install @tetra-mix/character-runtime @tetra-mix/character-react

@@ -1,9 +1,16 @@
 {
-  "name": "@character/runtime",
-  "version": "0.1.0",
+  "name": "@tetra-mix/character-runtime",
+  "version": "0.3.0",
   "description": "Drive a 3D character's motions and expressions from a web app's activity state.",
   "license": "UNLICENSED",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
+    "directory": "runtime"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -23,7 +30,8 @@
     "test:native": "cmake -S cpp -B build/native && cmake --build build/native && build/native/ace_tests",
     "test:unit": "node --test test/unit/*.test.mjs",
     "test:browser": "node test/browser/run.mjs",
-    "example": "node test/browser/serve.mjs"
+    "example": "node test/browser/serve.mjs",
+    "prepublishOnly": "npm run build && npm run test:unit"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0",

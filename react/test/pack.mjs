@@ -21,9 +21,9 @@ const runtimeTar = pack(runtimeDir)
 const reactTar = pack(here)
 const files = t => t.files.map(f => f.path).sort()
 for (const f of ['THIRD_PARTY_LICENSES.md', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs', 'dist/runtime.wasm']) {
-  assert.ok(files(runtimeTar).includes(f), `@character/runtime contains ${f}`)
+  assert.ok(files(runtimeTar).includes(f), `@tetra-mix/character-runtime contains ${f}`)
 }
-assert.deepEqual(files(reactTar), ['dist/index.d.ts', 'dist/index.js', 'package.json'])
+assert.deepEqual(files(reactTar), ['README.md', 'dist/index.d.ts', 'dist/index.js', 'package.json'])
 
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'pack-check', private: true, type: 'module' }))
 npm(['install', '--no-audit', '--no-fund', join(work, runtimeTar.filename), join(work, reactTar.filename),
@@ -32,8 +32,8 @@ npm(['install', '--no-audit', '--no-fund', join(work, runtimeTar.filename), join
 writeFileSync(join(app, 'main.tsx'), `
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AmbitCharacter } from '@character/react'
-import type { Character } from '@character/runtime'
+import { AmbitCharacter } from '@tetra-mix/character-react'
+import type { Character } from '@tetra-mix/character-runtime'
 
 let character: Character | null = null
 createRoot(document.getElementById('root')!).render(createElement(AmbitCharacter, {
@@ -55,7 +55,7 @@ await build({
   absWorkingDir: app, entryPoints: ['main.tsx'], outfile: join(pub, 'app.js'), bundle: true, format: 'esm',
   logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' },
 })
-cpSync(join(app, 'node_modules/@character/runtime/dist/runtime.wasm'), join(pub, 'runtime.wasm'))
+cpSync(join(app, 'node_modules/@tetra-mix/character-runtime/dist/runtime.wasm'), join(pub, 'runtime.wasm'))
 cpSync(new URL('../../runtime/test/fixtures/packages/sphere/', import.meta.url).pathname, join(pub, 'sphere'), { recursive: true })
 writeFileSync(join(pub, 'index.html'),
   '<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><div id="root"></div><script type="module" src="/app.js"></script>')

@@ -11,7 +11,7 @@ const GLASSES = { model: '/runtime/test/fixtures/accessories/glasses.glb', ancho
 await build({
   entryPoints: [new URL('./app.mjs', import.meta.url).pathname],
   outfile: new URL('./output/app.js', import.meta.url).pathname,
-  bundle: true, format: 'esm', external: ['@character/runtime'], logLevel: 'error',
+  bundle: true, format: 'esm', external: ['@tetra-mix/character-runtime'], logLevel: 'error',
   define: { 'process.env.NODE_ENV': '"development"' },
 })
 

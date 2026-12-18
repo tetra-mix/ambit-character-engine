@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { parseBehavior } from '../../dist/behaviors.js'
+
+const BODY = 1
+const EYES = 6
+const eyeMotions = new Set([2, 3, 4, 19, 20, 21])
+const runtime = { motionChannels: index => (eyeMotions.has(index) ? EYES : BODY) }
+const assets = {
+  behaviorAsset(id, where) {
+    if (id !== 'glasses') throw Object.assign(new Error(`${where}: ${id}`), { code: 'UNKNOWN_ASSET' })
+    return 7
+  },
+}
+const parse = value => parseBehavior(value, 'definition', runtime, assets)
+
+test('a definition is encoded in the order the runtime reads it and copied as given', () => {
+  const input = {
+    posture: 'drowsy',
+    onEnter: { mode: 'parallel', animations: [{ animation: 'SlowNod' }, { animation: 'Wink', speed: 2 }] },
+    idle: { selection: 'random', interval: [100, 200], animations: [{ animation: 'LookAround', weight: 3 }], avoidRepeat: true },
+    accessories: { eyewear: 'glasses', headwear: null },
+  }
+  const { definition, encoded, slots } = parse(input)
+  assert.deepEqual(definition, input)
+  assert.notEqual(definition.onEnter, input.onEnter)
+  assert.deepEqual(encoded, [3, 1, 1, 0, 2, 7, 1, 1, 4, 2, 1, 1, 0, 1, 1, 100, 200, 1, 5, 1, 1, 3, 0])
+  assert.deepEqual(slots, [['eyewear', 7], ['headwear', 0]])
+})
+
+test('an empty definition only holds the neutral posture', () => {
+  assert.deepEqual(parse({}), { definition: {}, encoded: [0, 0, 0, 0], slots: [] })
+})
+
+const rejected = {
+  'an unknown key': { pose: 'drowsy' },
+  'an unknown posture': { posture: 'sleepy' },
+  'a base motion': { onEnter: { mode: 'sequence', animations: [{ animation: 'Float' }] } },
+  'an unknown animation': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wave' }] } },
+  'a speed above 3': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wink', speed: 4 }] } },
+  'a zero weight': { idle: { selection: 'random', interval: [0, 1], animations: [{ animation: 'Wink', weight: 0 }] } },
+  'a weight in a group': { onEnter: { mode: 'sequence', animations: [{ animation: 'Wink', weight: 1 }] } },
+  'an empty group': { onEnter: { mode: 'sequence', animations: [] } },
+  'nine animations in a group': { onEnter: { mode: 'sequence', animations: Array(9).fill({ animation: 'Wink' }) } },
+  'a reversed interval': { idle: { selection: 'random', interval: [2, 1], animations: [{ animation: 'Wink' }] } },
+  'an interval above ten minutes': { idle: { selection: 'random', interval: [0, 600001], animations: [{ animation: 'Wink' }] } },
+  'two body animations in parallel': { onEnter: { mode: 'parallel', animations: [{ animation: 'SlowNod' }, { animation: 'ChinDip' }] } },
+  'a slot name with a space': { accessories: { 'eye wear': 'glasses' } },
+  'an accessory that is not a string': { accessories: { eyewear: 3 } },
+}
+
+for (const [name, value] of Object.entries(rejected)) {
+  test(`rejects ${name} as INVALID_BEHAVIOR`, () => {
+    assert.throws(() => parse(value), { name: 'CharacterError', code: 'INVALID_BEHAVIOR' })
+  })
+}
+
+test('an accessory that was not preloaded is UNKNOWN_ASSET', () => {
+  assert.throws(() => parse({ accessories: { eyewear: 'monocle' } }), { code: 'UNKNOWN_ASSET' })
+})

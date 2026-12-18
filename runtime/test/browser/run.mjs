@@ -6,6 +6,8 @@ import { serve } from './serve.mjs'
 const CAT = '/3Dmodels/cat/SoftCat.glb'
 const CAT_CONFIG = '/docs/v0.1/cat.json'
 const SPHERE = '/runtime/test/fixtures/sphere.glb'
+const CAT_V2 = '/docs/v0.2/cat.json'
+const ACC = '/runtime/test/fixtures/accessories/'
 const output = new URL('./output/', import.meta.url)
 mkdirSync(output, { recursive: true })
 
@@ -149,7 +151,7 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 2 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 3 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
@@ -303,6 +305,191 @@ test('contract: binding warnings reach listeners registered after create', async
     return { warnings: events.a.map(e => e.code), expressions: a.getExpressions() }
   }, CAT)
   assert.deepEqual(result, { warnings: ['BINDING_MISSING'], expressions: ['blinkRight'] })
+})
+
+async function topCoverage(page, b64) {
+  return page.evaluate(async b64 => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = c.getContext('2d')
+    ctx.drawImage(bitmap, 0, 0)
+    const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height >> 2).data
+    let n = 0
+    for (let i = 3; i < d.length; i += 4) n += d[i] > 0
+    return n
+  }, b64)
+}
+
+const withAssets = (extra = {}) => ({
+  model: CAT, config: CAT_V2, autoPlay: false,
+  assets: [
+    { id: 'hat', model: `${ACC}hat.glb`, anchor: 'head', slot: 'headwear' },
+    { id: 'glasses', model: `${ACC}glasses.glb`, anchor: 'face', slot: 'eyewear' },
+    { id: 'sunglasses', model: `${ACC}sunglasses.glb`, anchor: 'face', slot: 'eyewear' },
+  ],
+  ...extra,
+})
+
+test('v0.2: a hat and glasses are drawn together and follow the anchors', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const bare = await topCoverage(page, await shot(page))
+  const ids = await page.evaluate(async () => [
+    await a.accessories.equip('headwear', { asset: 'hat' }),
+    await a.accessories.equip('eyewear', { asset: 'glasses' }),
+  ])
+  await sleep(300)
+  const dressed = await topCoverage(page, await shot(page, 'cat-hat-glasses'))
+  assert.ok(dressed > bare * 1.3, `top coverage ${bare} → ${dressed}`)
+  assert.deepEqual(await page.evaluate(() => a.accessories.list().map(i => [i.id, i.asset, i.slot, i.shown])),
+    [[ids[0], 'hat', 'headwear', true], [ids[1], 'glasses', 'eyewear', true]])
+  assert.deepEqual(await page.evaluate(() => a.getAnchors().sort()),
+    ['back', 'face', 'front', 'head', 'leftEar', 'neck', 'rightEar'])
+})
+
+test('v0.2: a preloaded asset is equipped without fetching again', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const fetched = []
+  page.on('request', r => { if (r.url().endsWith('.glb')) fetched.push(r.url()) })
+  await page.evaluate(async () => {
+    await a.accessories.equip('headwear', { asset: 'hat' })
+    await a.accessories.attach({ asset: 'hat', id: 'second', slot: 'spare' })
+  })
+  assert.deepEqual(fetched, [])
+  assert.equal(await page.evaluate(async () => {
+    await a.accessories.preload({ id: 'hat', model: '/runtime/test/fixtures/accessories/hat.glb', anchor: 'head', slot: 'headwear' })
+    return a.accessories.list().length
+  }), 2)
+  assert.deepEqual(fetched, [])
+  const fromJson = await page.evaluate(async () => {
+    await a.accessories.preload('/runtime/test/fixtures/accessories/round-glasses.json')
+    return a.accessories.get(await a.accessories.attach({ asset: 'round-glasses' }))
+  })
+  assert.deepEqual(fromJson.slot, 'eyewear')
+  assert.deepEqual(fromJson.transform.position, [0, 0, 10])
+  assert.ok(fetched.length === 1 && fetched[0].endsWith('/accessories/glasses.glb'), fetched.join())
+})
+
+test('v0.2: a failed swap keeps the previous accessory', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const codes = await page.evaluate(async () => {
+    await a.accessories.equip('eyewear', { asset: 'glasses' })
+    const out = []
+    for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
+      try { await a.accessories.equip('eyewear', { model, anchor: 'face' }) } catch (e) { out.push(e.code) }
+    }
+    return out
+  })
+  assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL'])
+  assert.deepEqual(await page.evaluate(() => a.accessories.list().map(i => [i.asset, i.shown])), [['glasses', true]])
+})
+
+test('v0.2: the last equip on a slot wins and the earlier one is aborted', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const result = await page.evaluate(async () => {
+    const first = a.accessories.equip('eyewear', { model: '/runtime/test/fixtures/accessories/sunglasses.glb', anchor: 'face' })
+    const second = a.accessories.equip('eyewear', { asset: 'glasses' })
+    const outcome = await first.then(() => 'resolved', e => e.name)
+    await second
+    await new Promise(r => setTimeout(r, 300))
+    return { outcome, list: a.accessories.list().map(i => i.asset) }
+  })
+  assert.deepEqual(result, { outcome: 'AbortError', list: ['glasses'] })
+})
+
+test('v0.2: a model without the anchor hides the accessory and the cat brings it back', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const result = await page.evaluate(async m => {
+    await a.accessories.equip('eyewear', { asset: 'glasses' })
+    await a.loadModel(m.sphere)
+    await new Promise(r => setTimeout(r, 50))
+    const hidden = a.accessories.list()[0].shown
+    const warnings = events.a.filter(e => e.type === 'warning').map(e => e.code)
+    await a.loadModel(m.cat, m.config)
+    return { hidden, warnings, shown: a.accessories.list()[0].shown }
+  }, { sphere: SPHERE, cat: CAT, config: CAT_V2 })
+  assert.deepEqual(result, { hidden: false, warnings: ['ANCHOR_MISSING'], shown: true })
+})
+
+test('v0.2: accessories come back after the WebGL context is restored', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  await page.evaluate(() => a.accessories.equip('headwear', { asset: 'hat' }))
+  await sleep(200)
+  const before = await shot(page)
+  await page.evaluate(async () => {
+    const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
+    ext.loseContext()
+    await new Promise(r => setTimeout(r, 200))
+    ext.restoreContext()
+  })
+  await sleep(1000)
+  const diff = await analyze(page, before, await shot(page))
+  assert.ok(diff.changedLeft + diff.changedRight < 200, `changed ${diff.changedLeft + diff.changedRight} pixels`)
+  assert.equal(await page.evaluate(() => a.accessories.list()[0].shown), true)
+})
+
+test('v0.2: an activity swaps the eyewear and restores the base, keeping a change made meanwhile', async page => {
+  await page.evaluate(o => make('a', o), withAssets({
+    behaviors: { Searching: { accessories: { eyewear: 'glasses' }, idle: { selection: 'random', interval: [2000, 4000], animations: [{ animation: 'LookAround' }] } } },
+  }))
+  const result = await page.evaluate(async () => {
+    await a.accessories.equip('eyewear', { asset: 'sunglasses', id: 'base' })
+    a.setActivity('Searching')
+    const during = a.accessories.get('base').shown
+    await a.accessories.equip('eyewear', { asset: 'hat', anchor: 'face', id: 'changed' })
+    const changedDuring = a.accessories.get('changed').shown
+    a.setActivity('None')
+    return { during, changedDuring, after: a.accessories.list().map(i => [i.id, i.shown]) }
+  })
+  assert.deepEqual(result, { during: false, changedDuring: false, after: [['changed', true]] })
+})
+
+test('v0.2: behaviors are validated, copied and reset', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const result = await page.evaluate(async () => {
+    const codes = []
+    const attempt = fn => { try { fn() } catch (e) { codes.push(e.code ?? e.name) } }
+    const good = { onEnter: { mode: 'sequence', animations: [{ animation: 'CuriousTilt' }, { animation: 'DoubleBlink' }] } }
+    a.behaviors.override('Searching', good)
+    good.onEnter.animations.pop()
+    attempt(() => a.behaviors.override('Searching', { onEnter: { mode: 'parallel', animations: [{ animation: 'SlowNod' }, { animation: 'CuriousTilt' }] } }))
+    attempt(() => a.behaviors.override('Searching', { idle: { selection: 'random', interval: [5, 1], animations: [{ animation: 'Wink' }] } }))
+    attempt(() => a.behaviors.override('Searching', { accessories: { eyewear: 'monocle' } }))
+    attempt(() => a.behaviors.override('Searching', { onEnter: { mode: 'sequence', animations: [{ animation: 'Breathe' }] } }))
+    attempt(() => a.behaviors.override('Sleeping', {}))
+    const kept = a.behaviors.get('Searching').onEnter.animations.length
+    a.behaviors.reset('Searching')
+    return { codes, kept, reset: a.behaviors.get('Searching').onEnter.animations[0].animation, def: a.behaviors.getDefault('Payment').posture }
+  })
+  assert.deepEqual(result, {
+    codes: ['INVALID_BEHAVIOR', 'INVALID_BEHAVIOR', 'UNKNOWN_ASSET', 'INVALID_BEHAVIOR', 'TypeError'],
+    kept: 2, reset: 'LookAround', def: 'bowed',
+  })
+})
+
+test('v0.2: attachment errors name the problem', async page => {
+  await page.evaluate(o => make('a', o), withAssets())
+  const codes = await page.evaluate(async () => {
+    const out = []
+    const attempt = async fn => { try { await fn() } catch (e) { out.push(e.code ?? e.name) } }
+    await attempt(() => a.accessories.attach({ asset: 'hat', anchor: 'tail' }))
+    await attempt(() => a.accessories.attach({ asset: 'monocle' }))
+    await a.accessories.attach({ asset: 'hat', id: 'x' })
+    await attempt(() => a.accessories.attach({ asset: 'hat', id: 'x' }))
+    await attempt(() => a.accessories.attach({ asset: 'hat', transform: { scale: [0, 1, 1] } }))
+    await attempt(() => a.accessories.equip('eyewear', { asset: 'glasses', slot: 'headwear' }))
+    await attempt(() => a.accessories.preload({ id: 'hat', model: new ArrayBuffer(8) }))
+    out.push(a.accessories.setVisible('nope', false), a.accessories.setTransform('x', { position: [0, 10, 0] }))
+    return out
+  })
+  assert.deepEqual(codes, ['UNKNOWN_ANCHOR', 'UNKNOWN_ASSET', 'DUPLICATE_ID', 'INVALID_ATTACHMENT', 'INVALID_ATTACHMENT',
+    'DUPLICATE_ID', false, true])
+})
+
+test('v0.2: create rejects when an asset cannot be loaded', async page => {
+  const code = await page.evaluate(async o => {
+    try { await make('a', o) } catch (e) { return e.code }
+  }, withAssets({ assets: [{ id: 'gone', model: '/missing.glb', anchor: 'head' }] }))
+  assert.equal(code, 'FETCH_FAILED')
 })
 
 let failed = 0

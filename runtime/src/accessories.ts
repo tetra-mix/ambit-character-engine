@@ -1,0 +1,375 @@
+import { Check, NAME, isRecord } from './check.js'
+import {
+  CharacterError,
+  type AccessoryAssetOptions, type AccessoryController, type AttachmentInfo, type AttachmentOptions,
+  type AttachmentTransition, type FollowMode, type Transform,
+} from './types.js'
+import type { Runtime, TransformArray } from './wasm.js'
+
+const FOLLOW: FollowMode[] = ['rigid', 'deform']
+const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
+const MAX_ASSET_BYTES = 64 * 1024 * 1024
+
+const check: Check = new Check('INVALID_ATTACHMENT')
+
+type Full = Required<Transform>
+
+interface Defaults {
+  anchor?: string
+  slot?: string
+  transform?: Transform
+  followMode?: FollowMode
+}
+
+interface Asset {
+  id: string
+  url: string | null
+  key: string
+  defaults: Defaults
+  held: boolean
+  handle?: number
+  loading?: Promise<void>
+  abort?: AbortController
+}
+
+interface Attachment {
+  id: string
+  num: number
+  asset: string | null
+  handle: number
+  anchor: string
+  slot: string | null
+  transform: Full
+  followMode: FollowMode
+  visible: boolean
+}
+
+interface Request {
+  slot: string | null
+  abort: AbortController
+}
+
+export interface Host {
+  alive(): void
+  destroyed(): boolean
+  lost(): boolean
+  changed(): void
+  fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer>
+  fetchJson(url: string, signal: AbortSignal): Promise<unknown>
+}
+
+function abortError(message: string): DOMException {
+  return new DOMException(message, 'AbortError')
+}
+
+function identity(): Full {
+  return { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] }
+}
+
+function toArray(t: Full): TransformArray {
+  return [...t.position, ...t.rotation, ...t.scale]
+}
+
+function parseTransform(value: unknown, where: string): Transform {
+  const t = check.record(value, where, ['position', 'rotation', 'scale'])
+  const out: Transform = {}
+  if (t.position !== undefined) out.position = check.vector(t.position, `${where}.position`)
+  if (t.rotation !== undefined) out.rotation = check.quaternion(t.rotation, `${where}.rotation`)
+  if (t.scale !== undefined) out.scale = check.vector(t.scale, `${where}.scale`, 0, 100, true)
+  return out
+}
+
+function parseDefaults(o: Record<string, unknown>, where: string): Defaults {
+  const out: Defaults = {}
+  if (o.anchor !== undefined) out.anchor = check.text(o.anchor, `${where}.anchor`)
+  if (o.slot !== undefined) out.slot = check.text(o.slot, `${where}.slot`, NAME)
+  if (o.transform !== undefined) out.transform = parseTransform(o.transform, `${where}.transform`)
+  if (o.followMode !== undefined) out.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
+  return out
+}
+
+function parseModel(value: unknown, where: string): string | ArrayBuffer {
+  if (value instanceof ArrayBuffer) return value
+  if (typeof value !== 'string' || value === '') check.fail(`${where} must be a URL string or an ArrayBuffer`)
+  return value
+}
+
+function copy<T>(value: T): T {
+  return structuredClone(value)
+}
+
+export class Accessories implements AccessoryController {
+  readonly #assets = new Map<string, Asset>()
+  readonly #attachments = new Map<string, Attachment>()
+  readonly #pending = new Map<string, Request>()
+  #nextId = 1
+  #nextNum = 1
+
+  constructor(private readonly runtime: Runtime, private readonly host: Host) {}
+
+  behaviorAsset(id: string, where: string): number {
+    const asset = this.#ready(id)
+    if (!asset) throw new CharacterError('UNKNOWN_ASSET', `${where}: asset ${id} has not been preloaded`)
+    if (!asset.defaults.anchor) throw new CharacterError('INVALID_BEHAVIOR', `${where}: asset ${id} has no anchor`)
+    return asset.handle!
+  }
+
+  async preload(options: AccessoryAssetOptions | string): Promise<void> {
+    this.host.alive()
+    let source = options as unknown
+    let base: string | undefined
+    if (typeof options === 'string') {
+      base = new URL(options, document.baseURI).href
+      const controller = new AbortController()
+      source = await this.host.fetchJson(base, controller.signal)
+      const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
+      if (o.version !== 1) check.fail(`${options}: version must be 1`)
+      const { version: _, ...rest } = o
+      source = rest
+    }
+    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
+    const id = check.text(o.id, 'options.id')
+    let model = parseModel(o.model, 'options.model')
+    if (base && typeof model === 'string') model = new URL(model, base).href
+    const defaults = parseDefaults(o, 'options')
+    const url = typeof model === 'string' ? model : null
+    const key = JSON.stringify([url, defaults])
+
+    const existing = this.#assets.get(id)
+    if (existing && !existing.loading && existing.handle !== undefined && !this.runtime.assetAlive(existing.handle)) {
+      this.#assets.delete(id)
+    } else if (existing) {
+      if (url === null || existing.key !== key) {
+        throw new CharacterError('DUPLICATE_ID', `asset ${id} is already loaded with different options`)
+      }
+      if (!existing.held && existing.handle !== undefined) this.runtime.holdAsset(existing.handle, true)
+      existing.held = true
+      return existing.loading
+    }
+
+    const abort = new AbortController()
+    const asset: Asset = { id, url, key, defaults, held: true, abort }
+    this.#assets.set(id, asset)
+    asset.loading = (async () => {
+      try {
+        const bytes = await this.#bytes(model, abort.signal)
+        if (abort.signal.aborted) throw abort.signal.reason
+        this.host.alive()
+        asset.handle = this.#load(bytes, defaults, true)
+      } catch (error) {
+        if (this.#assets.get(id) === asset) this.#assets.delete(id)
+        throw error
+      } finally {
+        asset.loading = undefined
+        asset.abort = undefined
+      }
+    })()
+    return asset.loading
+  }
+
+  unload(assetId: string): void {
+    this.host.alive()
+    const asset = this.#assets.get(assetId)
+    if (!asset) return
+    if (asset.loading) {
+      asset.abort?.abort(abortError(`unload(${assetId}) cancelled the preload.`))
+      this.#assets.delete(assetId)
+      return
+    }
+    asset.held = false
+    this.runtime.holdAsset(asset.handle!, false)
+    if (!this.runtime.assetAlive(asset.handle!)) this.#assets.delete(assetId)
+  }
+
+  async attach(options: AttachmentOptions): Promise<string> {
+    this.host.alive()
+    const o = check.record(options, 'options',
+      ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition'])
+    if ((o.model === undefined) === (o.asset === undefined)) check.fail('options needs exactly one of model and asset')
+    const own = parseDefaults(o, 'options')
+    const visible = o.visible === undefined ? true : check.boolean(o.visible, 'options.visible')
+    const transition = o.transition === undefined ? 'instant' : check.oneOf(o.transition, 'options.transition', TRANSITIONS)
+    const model = o.model === undefined ? undefined : parseModel(o.model, 'options.model')
+    let asset: Asset | undefined
+    if (o.asset !== undefined) {
+      asset = this.#ready(check.text(o.asset, 'options.asset'))
+      if (!asset) throw new CharacterError('UNKNOWN_ASSET', `asset ${String(o.asset)} has not been preloaded`)
+    }
+    const defaults = asset?.defaults ?? {}
+    const anchor = own.anchor ?? defaults.anchor
+    if (!anchor) check.fail('options.anchor is required when the asset has no anchor')
+    const slot = own.slot ?? defaults.slot ?? null
+    const transform: Full = { ...identity(), ...defaults.transform, ...own.transform }
+    const followMode = own.followMode ?? defaults.followMode ?? 'rigid'
+    const id = o.id === undefined ? this.#freshId() : check.text(o.id, 'options.id')
+    if (this.#attachments.has(id) || this.#pending.has(id)) {
+      throw new CharacterError('DUPLICATE_ID', `attachment ${id} already exists`)
+    }
+
+    const abort = new AbortController()
+    if (slot !== null) {
+      for (const [other, request] of this.#pending) {
+        if (request.slot === slot) this.#cancel(other, `A newer request for slot ${slot} replaced this one.`)
+      }
+    }
+    this.#pending.set(id, { slot, abort })
+    let handle = asset?.handle
+    try {
+      if (model !== undefined) {
+        const bytes = await this.#bytes(model, abort.signal)
+        if (abort.signal.aborted) throw abort.signal.reason
+        this.host.alive()
+        handle = this.#load(bytes, {}, false)
+      }
+      if (abort.signal.aborted) throw abort.signal.reason
+      this.host.alive()
+      const num = this.#nextNum++
+      const status = this.runtime.attach(num, handle!, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
+        TRANSITIONS.indexOf(transition), toArray(transform))
+      if (status !== 0) {
+        const code = status === 6 ? 'UNKNOWN_ANCHOR' : status === 7 ? 'UNKNOWN_ASSET' : 'LIMIT_EXCEEDED'
+        throw new CharacterError(code, code === 'UNKNOWN_ANCHOR' ? `this model has no anchor ${anchor}` :
+          code === 'UNKNOWN_ASSET' ? 'the asset is no longer loaded' : 'more than 16 attachments')
+      }
+      if (slot !== null) {
+        for (const [other, a] of this.#attachments) {
+          if (a.slot === slot) this.#attachments.delete(other)
+        }
+      }
+      this.#attachments.set(id, { id, num, asset: asset?.id ?? null, handle: handle!, anchor, slot, transform, followMode, visible })
+      this.host.changed()
+      return id
+    } catch (error) {
+      if (model !== undefined && handle !== undefined && !this.host.destroyed()) this.runtime.holdAsset(handle, false)
+      throw error
+    } finally {
+      if (this.#pending.get(id)?.abort === abort) this.#pending.delete(id)
+    }
+  }
+
+  equip(slot: string, options: AttachmentOptions): Promise<string> {
+    try {
+      this.host.alive()
+      check.text(slot, 'slot', NAME)
+      if (isRecord(options) && options.slot !== undefined && options.slot !== slot) {
+        check.fail(`options.slot ${String(options.slot)} does not match slot ${slot}`)
+      }
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    return this.attach({ ...options, slot })
+  }
+
+  detach(id: string): boolean {
+    this.host.alive()
+    if (this.#pending.has(id)) {
+      this.#cancel(id, `detach(${id}) cancelled the request.`)
+      return true
+    }
+    const a = this.#attachments.get(id)
+    if (!a) return false
+    this.runtime.detach(a.num)
+    this.#attachments.delete(id)
+    this.host.changed()
+    return true
+  }
+
+  unequip(slot: string): boolean {
+    this.host.alive()
+    let found = false
+    for (const [id, request] of this.#pending) {
+      if (request.slot === slot) found = this.detach(id) || found
+    }
+    for (const [id, a] of this.#attachments) {
+      if (a.slot === slot) found = this.detach(id) || found
+    }
+    return found
+  }
+
+  setVisible(id: string, visible: boolean): boolean {
+    this.host.alive()
+    check.boolean(visible, 'visible')
+    const a = this.#attachments.get(id)
+    if (!a) return false
+    a.visible = visible
+    this.runtime.setVisible(a.num, visible)
+    this.host.changed()
+    return true
+  }
+
+  setTransform(id: string, transform: Transform): boolean {
+    this.host.alive()
+    const t = parseTransform(transform, 'transform')
+    const a = this.#attachments.get(id)
+    if (!a) return false
+    a.transform = { ...a.transform, ...t }
+    const mask = (t.position ? 1 : 0) | (t.rotation ? 2 : 0) | (t.scale ? 4 : 0)
+    this.runtime.setTransform(a.num, mask, toArray(a.transform))
+    this.host.changed()
+    return true
+  }
+
+  get(id: string): AttachmentInfo | undefined {
+    this.host.alive()
+    const a = this.#attachments.get(id)
+    return a && this.#info(a)
+  }
+
+  list(): AttachmentInfo[] {
+    this.host.alive()
+    return [...this.#attachments.values()].map(a => this.#info(a))
+  }
+
+  clear(): void {
+    this.host.alive()
+    for (const id of [...this.#pending.keys()]) this.#cancel(id, 'clear() cancelled the request.')
+    for (const id of [...this.#attachments.keys()]) this.detach(id)
+  }
+
+  destroy() {
+    for (const id of [...this.#pending.keys()]) this.#cancel(id, 'The character was destroyed.')
+    for (const asset of this.#assets.values()) asset.abort?.abort(abortError('The character was destroyed.'))
+  }
+
+  #info(a: Attachment): AttachmentInfo {
+    return {
+      id: a.id, asset: a.asset, anchor: a.anchor, slot: a.slot, transform: copy(a.transform),
+      followMode: a.followMode, visible: a.visible, shown: this.runtime.shown(a.num),
+    }
+  }
+
+  #ready(id: string): Asset | undefined {
+    const asset = this.#assets.get(id)
+    return asset && asset.held && !asset.loading && asset.handle !== undefined ? asset : undefined
+  }
+
+  #freshId(): string {
+    let id: string
+    do id = `attachment-${this.#nextId++}`
+    while (this.#attachments.has(id) || this.#pending.has(id))
+    return id
+  }
+
+  #cancel(id: string, message: string) {
+    this.#pending.get(id)?.abort.abort(abortError(message))
+    this.#pending.delete(id)
+  }
+
+  async #bytes(model: string | ArrayBuffer, signal: AbortSignal): Promise<ArrayBuffer> {
+    const bytes = typeof model === 'string' ? await this.host.fetchBytes(model, signal) : model
+    if (bytes.byteLength > MAX_ASSET_BYTES) throw new CharacterError('UNSUPPORTED_MODEL', 'accessory is larger than 64 MB')
+    return bytes
+  }
+
+  #load(bytes: ArrayBuffer, defaults: Defaults, held: boolean): number {
+    const t: Full = { ...identity(), ...defaults.transform }
+    const out = this.runtime.loadAsset(bytes, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
+      toArray(t), held)
+    if (!out.ok) throw new CharacterError(out.code, out.message)
+    if (!out.uploaded && !this.host.lost()) {
+      this.runtime.holdAsset(out.handle, false)
+      throw new CharacterError('WEBGL_UNAVAILABLE', 'the accessory could not be uploaded to the GPU')
+    }
+    return out.handle
+  }
+}

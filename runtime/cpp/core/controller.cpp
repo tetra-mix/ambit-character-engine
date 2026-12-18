@@ -8,52 +8,6 @@
 namespace ace {
 namespace {
 
-struct ActivityPlan {
-  std::optional<Motion> entry;
-  float minInterval;
-  float maxInterval;
-  std::vector<Motion> gestures;
-  bool alternateMirror = false;
-};
-
-ActivityPlan planFor(Activity activity) {
-  using M = Motion;
-  switch (activity) {
-    case Activity::None: return {std::nullopt, 8, 14, {M::LookAround, M::RockToRest, M::DoubleBlink, M::EyeSmile}};
-    case Activity::Working: return {M::KeyPress, 4, 8, {M::KeyPress, M::LeanInToRead, M::SlowNod, M::ChinDip}};
-    case Activity::Searching: return {M::LookAround, 2, 4, {M::LookAround, M::Peek, M::ReadBelow}, true};
-    case Activity::Creating: return {M::SquishAndStretch, 3, 6, {M::Shimmy, M::PerkLittleHop, M::CuriousTilt, M::DriftUp}};
-    case Activity::Payment: return {M::TakeABow, 6, 10, {M::MeetingListen, M::DoubleBlink}};
-    case Activity::Thinking:
-      return {M::CuriousTilt, 3, 6,
-              {M::ThinkingConsideringTwoOptions, M::WatchOverhead, M::ThinkingInspecting, M::LookUpAndNod}};
-    case Activity::NeedsInput: return {M::ComeCloser, 4, 7, {M::LeanCloser, M::DoubleTake, M::CuriousTilt, M::DoubleBlink}};
-    case Activity::Ready: return {M::LittleHop, 6, 10, {M::EyeSmile, M::SquishAndStretch}};
-    case Activity::Paused: return {M::SlowToOpen, 6, 10, {M::ChinDip, M::SlowToOpen}};
-    case Activity::Error: return {M::LittleShiver, 5, 8, {M::ThinkingDisagreeing, M::ChinDip}};
-    case Activity::Throttled: return {M::ChinDip, 6, 10, {M::RockToRest, M::Squint}};
-  }
-  return {};
-}
-
-struct Mood {
-  float eye = 0.0f;
-  float pitch = 0.0f;
-  float sink = 1.0f;
-  float breathePeriod = 1.0f;
-  bool floating = true;
-};
-
-Mood moodFor(Activity activity) {
-  switch (activity) {
-    case Activity::Payment: return {0.1f, 3.0f, 1.0f, 1.0f, false};
-    case Activity::NeedsInput: return {0.0f, -5.0f, 1.0f, 1.0f, true};
-    case Activity::Paused: return {0.85f, 10.0f, 0.97f, 1.8f, false};
-    case Activity::Throttled: return {0.35f, 5.0f, 0.985f, 1.5f, false};
-    default: return {};
-  }
-}
-
 constexpr float kBodyBlend = 0.12f;
 constexpr float kEyeBlend = 0.04f;
 constexpr float kAmplitudeRamp = 0.5f;
@@ -64,8 +18,9 @@ float blendDuration(int channel) { return channel == Body ? kBodyBlend : kEyeBle
 }
 
 Controller::Controller(uint64_t seed) : rng_(seed) {
+  for (int a = 0; a < kActivityCount; a++) defaults_[a] = defaultBehavior(Activity(a));
   blinkDue_ = uniform(3, 7);
-  startActivityTimer();
+  enterActivity(Activity::None, false);
 }
 
 float Controller::uniform(float lo, float hi) {
@@ -86,6 +41,11 @@ void Controller::setModel(Capabilities caps, MotionConfig config) {
   caps_ = caps;
   config_ = config;
   clearMotions();
+  run_++;
+  phase_ = Phase::Idle;
+  group_.reset();
+  pendingAdvance_ = false;
+  startIdleTimer();
 }
 
 void Controller::clearMotions() {
@@ -98,57 +58,173 @@ void Controller::clearMotions() {
   }
 }
 
-void Controller::setActivity(Activity activity) {
-  if (activity == activity_) return;
-  activityTimer_ = Timer::Off;
-  cancelWhere([](const Track& t) { return t.source == Source::Activity; });
-  activity_ = activity;
-  lastGesture_ = std::nullopt;
-  nextMirror_ = false;
-  const ActivityPlan plan = planFor(activity);
-  bool bodyAllowed = !reduced_ || !plan.entry || !(motionDef(*plan.entry).channels & bit(Body));
-  if (plan.entry && bodyAllowed && tryStart(*plan.entry, false, Source::Activity, 1, 1, nextMirror_)) {
-    if (plan.alternateMirror) nextMirror_ = !nextMirror_;
-    activityTimer_ = Timer::WaitingTrack;
-    return;
-  }
-  startActivityTimer();
+const BehaviorDefinition& Controller::behavior(Activity activity) const {
+  const auto& o = overrides_[int(activity)];
+  return o ? *o : defaults_[int(activity)];
 }
 
-void Controller::startActivityTimer() {
-  const ActivityPlan plan = planFor(activity_);
-  if (plan.gestures.empty()) {
+std::vector<int> Controller::behaviorAssets() const {
+  std::vector<int> out;
+  for (const auto& o : overrides_) {
+    if (!o) continue;
+    for (const SlotAsset& s : o->accessories) {
+      if (s.asset > 0) out.push_back(s.asset);
+    }
+  }
+  return out;
+}
+
+void Controller::setActivity(Activity activity) {
+  if (activity == activity_) return;
+  enterActivity(activity, true);
+}
+
+void Controller::setBehavior(Activity activity, std::optional<BehaviorDefinition> definition) {
+  overrides_[int(activity)] = std::move(definition);
+  if (activity == activity_) reloadBehavior();
+}
+
+void Controller::applyBehaviorState() {
+  accessoriesVersion_++;
+  lastGesture_ = std::nullopt;
+  sequenceIndex_ = 0;
+  alternateCount_ = 0;
+}
+
+void Controller::enterActivity(Activity activity, bool playExit) {
+  bool entered = phase_ != Phase::Exit;
+  std::optional<Group> exit = playExit && entered ? behavior(activity_).onExit : std::nullopt;
+  activityTimer_ = Timer::Off;
+  run_++;
+  cancelWhere([](const Track& t) { return t.source == Source::Activity; });
+  activity_ = activity;
+  applyBehaviorState();
+  beginGroup(Phase::Exit, exit);
+  advance();
+}
+
+void Controller::reloadBehavior() {
+  activityTimer_ = Timer::Off;
+  run_++;
+  cancelWhere([](const Track& t) { return t.source == Source::Activity; });
+  applyBehaviorState();
+  phase_ = Phase::Idle;
+  group_.reset();
+  pendingAdvance_ = false;
+  startIdleTimer();
+}
+
+bool Controller::allowed(Motion motion) const {
+  return supports(motion) && !(reduced_ && (motionDef(motion).channels & bit(Body)));
+}
+
+void Controller::beginGroup(Phase phase, const std::optional<Group>& group) {
+  run_++;
+  phase_ = phase;
+  group_ = group;
+  groupNext_ = 0;
+  groupLive_ = 0;
+  groupStarted_ = false;
+  pendingAdvance_ = false;
+}
+
+void Controller::advance() {
+  pendingAdvance_ = false;
+  for (;;) {
+    if (phase_ == Phase::Idle) return;
+    if (group_ && group_->mode == GroupMode::Sequence) {
+      while (groupNext_ < group_->actions.size()) {
+        const Action& a = group_->actions[groupNext_++];
+        if (allowed(a.motion) && tryStart(a.motion, false, Source::Activity, a.speed, a.intensity, group_->mirror)) {
+          groupLive_ = 1;
+          return;
+        }
+      }
+    } else if (group_ && !groupStarted_) {
+      groupStarted_ = true;
+      for (const Action& a : group_->actions) {
+        if (allowed(a.motion) && tryStart(a.motion, false, Source::Activity, a.speed, a.intensity, group_->mirror)) {
+          groupLive_++;
+        }
+      }
+      if (groupLive_ > 0) return;
+    }
+    if (phase_ == Phase::Exit) {
+      beginGroup(Phase::Enter, behavior(activity_).onEnter);
+      continue;
+    }
+    phase_ = Phase::Idle;
+    group_.reset();
+    startIdleTimer();
+    return;
+  }
+}
+
+void Controller::startIdleTimer() {
+  const auto& idle = behavior(activity_).idle;
+  if (!idle) {
     activityTimer_ = Timer::Off;
     return;
   }
   activityTimer_ = Timer::Counting;
-  activityDue_ = uniform(plan.minInterval, plan.maxInterval);
+  activityDue_ = uniform(idle->minInterval, idle->maxInterval);
 }
 
-void Controller::fireActivityGesture() {
-  const ActivityPlan plan = planFor(activity_);
-  std::vector<Motion> choices;
-  for (Motion m : plan.gestures) {
-    bool allowed = supports(m) && !(reduced_ && (motionDef(m).channels & bit(Body)));
-    if (allowed && (m != lastGesture_ || plan.gestures.size() == 1)) choices.push_back(m);
+void Controller::fireIdle() {
+  const Idle& idle = *behavior(activity_).idle;
+  const size_t n = idle.actions.size();
+  std::optional<size_t> pick;
+  if (idle.selection == Selection::Sequence) {
+    for (size_t k = 0; k < n && !pick; k++) {
+      size_t i = (sequenceIndex_ + k) % n;
+      if (allowed(idle.actions[i].motion)) pick = i;
+    }
+    sequenceIndex_ = pick ? (*pick + 1) % n : (sequenceIndex_ + 1) % n;
+  } else {
+    std::vector<size_t> choices;
+    for (size_t i = 0; i < n; i++) {
+      if (allowed(idle.actions[i].motion)) choices.push_back(i);
+    }
+    if (idle.avoidRepeat && choices.size() > 1) {
+      std::vector<size_t> fresh;
+      for (size_t i : choices) {
+        if (idle.actions[i].motion != lastGesture_) fresh.push_back(i);
+      }
+      if (!fresh.empty()) choices = std::move(fresh);
+    }
+    float total = 0.0f;
+    for (size_t i : choices) total += idle.actions[i].weight;
+    float u = uniform(0, total);
+    for (size_t i : choices) {
+      pick = i;
+      u -= idle.actions[i].weight;
+      if (u < 0.0f) break;
+    }
   }
-  if (choices.empty()) {
-    startActivityTimer();
+  if (!pick) {
+    startIdleTimer();
     return;
   }
-  Motion motion = choices[std::min(size_t(uniform(0, float(choices.size()))), choices.size() - 1)];
-  bool mirror = plan.alternateMirror ? nextMirror_ : uniform(0, 1) < 0.5f;
-  if (tryStart(motion, false, Source::Activity, 1, 1, mirror)) {
-    lastGesture_ = motion;
-    if (plan.alternateMirror) nextMirror_ = !nextMirror_;
+  const Action& a = idle.actions[*pick];
+  bool mirror = idle.mirror == MirrorMode::Random      ? uniform(0, 1) < 0.5f
+                : idle.mirror == MirrorMode::Alternate ? alternateCount_ % 2 == 0
+                                                       : false;
+  if (tryStart(a.motion, false, Source::Activity, a.speed, a.intensity, mirror)) {
+    lastGesture_ = a.motion;
+    alternateCount_++;
     activityTimer_ = Timer::WaitingTrack;
     return;
   }
-  startActivityTimer();
+  startIdleTimer();
 }
 
-void Controller::onActivityTrackEnded() {
-  if (activityTimer_ == Timer::WaitingTrack) startActivityTimer();
+void Controller::onActivityTrackEnded(const Track& track) {
+  if (track.run != run_) return;
+  if (phase_ == Phase::Idle) {
+    if (activityTimer_ == Timer::WaitingTrack) startIdleTimer();
+    return;
+  }
+  if (--groupLive_ <= 0) pendingAdvance_ = true;
 }
 
 PlayResult Controller::play(Motion motion, float speed, float intensity) {
@@ -180,8 +256,12 @@ bool Controller::tryStart(Motion motion, bool autoBlink, Source source, float sp
   for (size_t i = tracks_.size(); i-- > 0;) {
     if (tracks_[i].channels & channels) cancelTrack(i, false);
   }
-  tracks_.push_back({motion, autoBlink, source, channels, 0.0f, speed, intensity, mirror});
+  tracks_.push_back({motion, autoBlink, source, channels, 0.0f, speed, intensity, mirror, run_});
   if (source == Source::Play) events_.push_back({EventType::Start, motion, EndReason::Finished});
+  if (source == Source::Activity) {
+    activityStarts_++;
+    lastActivityStart_ = motion;
+  }
   return true;
 }
 
@@ -203,7 +283,7 @@ void Controller::cancelTrack(size_t index, bool snap) {
   }
   tracks_.erase(tracks_.begin() + index);
   if (track.source == Source::Play) events_.push_back({EventType::End, track.motion, EndReason::Cancelled});
-  if (track.source == Source::Activity) onActivityTrackEnded();
+  if (track.source == Source::Activity) onActivityTrackEnded(track);
 }
 
 void Controller::cancelWhere(bool (*pred)(const Track&)) {
@@ -216,7 +296,7 @@ void Controller::finishTrack(size_t index) {
   Track track = tracks_[index];
   tracks_.erase(tracks_.begin() + index);
   if (track.source == Source::Play) events_.push_back({EventType::End, track.motion, EndReason::Finished});
-  if (track.source == Source::Activity) onActivityTrackEnded();
+  if (track.source == Source::Activity) onActivityTrackEnded(track);
 }
 
 bool Controller::setExpression(int eye, std::optional<float> weight) {
@@ -238,15 +318,14 @@ bool Controller::setExpression(int eye, std::optional<float> weight) {
 }
 
 void Controller::stop() {
+  run_++;
   clearMotions();
   amplitude_[0] = amplitude_[1] = 1.0f;
-  activity_ = Activity::None;
-  lastGesture_ = std::nullopt;
-  nextMirror_ = false;
   mood_ = CurrentMood{};
   breathePhase_ = floatPhase_ = 0.0f;
-  startActivityTimer();
   blinkDue_ = uniform(3, 7);
+  phase_ = Phase::Idle;
+  enterActivity(Activity::None, false);
 }
 
 void Controller::setHalted(bool halted) { halted_ = halted; }
@@ -261,7 +340,7 @@ void Controller::setReducedMotion(bool reduced) {
 void Controller::update(float dt) {
   if (!clockRuns() || dt <= 0.0f) return;
 
-  const Mood mood = moodFor(activity_);
+  const PostureValues mood = postureValues(behavior(activity_).posture);
   float follow = std::min(1.0f, dt * kMoodRate);
   mood_.eye += (mood.eye - mood_.eye) * follow;
   mood_.pitch += (mood.pitch - mood_.pitch) * follow;
@@ -284,9 +363,11 @@ void Controller::update(float dt) {
     if (t.t >= duration) finishTrack(i);
   }
 
+  if (pendingAdvance_) advance();
+
   if (activityTimer_ == Timer::Counting) {
     activityDue_ -= dt;
-    if (activityDue_ <= 0.0f) fireActivityGesture();
+    if (activityDue_ <= 0.0f) fireIdle();
   }
 
   if (caps_.eye[0] && caps_.eye[1]) {

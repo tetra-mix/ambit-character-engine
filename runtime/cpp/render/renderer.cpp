@@ -136,6 +136,7 @@ bool Renderer::upload(const ModelData& model, GpuModel& out) {
     g.world = p.world;
     g.baseColor = p.baseColor;
     g.roughness = p.roughness;
+    g.blend = p.blend;
     out.push_back(std::move(g));
   }
   if (glGetError() != GL_NO_ERROR) {
@@ -155,7 +156,29 @@ void Renderer::release(GpuModel& model) {
 
 void Renderer::forget() { program_ = 0; }
 
-void Renderer::draw(const GpuModel& model, const glm::mat4& root, const glm::mat4& projection, const float eye[2]) {
+void Renderer::drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* eye) {
+  glm::mat4 m = matrix * g.world;
+  glm::mat3 n = glm::inverseTranspose(glm::mat3(m));
+  glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
+  glUniformMatrix3fv(uNormal_, 1, GL_FALSE, glm::value_ptr(n));
+  float w[kMaxMorphsPerPrimitive] = {0, 0, 0, 0};
+  for (int i = 0; i < kMaxMorphsPerPrimitive; i++) {
+    if (g.morphEye[i] >= 0) {
+      w[i] = eye ? eye[g.morphEye[i]] : 0.0f;
+    } else {
+      glVertexAttrib3f(kMorphPosition + i, 0, 0, 0);
+      glVertexAttrib3f(kMorphNormal + i, 0, 0, 0);
+    }
+  }
+  glUniform4fv(uWeights_, 1, w);
+  glUniform4fv(uBase_, 1, glm::value_ptr(g.baseColor));
+  glUniform1f(uRoughness_, g.roughness);
+  if (!g.hasColor) glVertexAttrib4f(kColor, 1, 1, 1, 1);
+  glBindVertexArray(g.vao);
+  glDrawElements(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr);
+}
+
+void Renderer::draw(const std::vector<Item>& items, const glm::mat4& projection) {
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   if (!program_) return;
@@ -163,27 +186,20 @@ void Renderer::draw(const GpuModel& model, const glm::mat4& root, const glm::mat
   glDisable(GL_CULL_FACE);
   glUseProgram(program_);
   glUniformMatrix4fv(uProjection_, 1, GL_FALSE, glm::value_ptr(projection));
-  for (const GpuPrimitive& g : model) {
-    glm::mat4 m = root * g.world;
-    glm::mat3 n = glm::inverseTranspose(glm::mat3(m));
-    glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
-    glUniformMatrix3fv(uNormal_, 1, GL_FALSE, glm::value_ptr(n));
-    float w[kMaxMorphsPerPrimitive] = {0, 0, 0, 0};
-    for (int i = 0; i < kMaxMorphsPerPrimitive; i++) {
-      if (g.morphEye[i] >= 0) {
-        w[i] = eye[g.morphEye[i]];
-      } else {
-        glVertexAttrib3f(kMorphPosition + i, 0, 0, 0);
-        glVertexAttrib3f(kMorphNormal + i, 0, 0, 0);
+  for (bool blend : {false, true}) {
+    if (blend) {
+      glEnable(GL_BLEND);
+      glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+      glDepthMask(GL_FALSE);
+    }
+    for (const Item& item : items) {
+      for (const GpuPrimitive& g : *item.model) {
+        if (g.blend == blend) drawPrimitive(g, item.matrix, item.eye);
       }
     }
-    glUniform4fv(uWeights_, 1, w);
-    glUniform4fv(uBase_, 1, glm::value_ptr(g.baseColor));
-    glUniform1f(uRoughness_, g.roughness);
-    if (!g.hasColor) glVertexAttrib4f(kColor, 1, 1, 1, 1);
-    glBindVertexArray(g.vao);
-    glDrawElements(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr);
   }
+  glDisable(GL_BLEND);
+  glDepthMask(GL_TRUE);
   glBindVertexArray(0);
 }
 

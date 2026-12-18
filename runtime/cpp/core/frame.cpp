@@ -24,9 +24,13 @@ glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
   return glm::translate(m, -frame.center);
 }
 
-Ortho framing(const Frame& frame, float jumpHeight, float aspect) {
-  const float half = kStretchMargin * frame.radius / frame.height;
-  const float stretchedTop = kTallestStretch - 0.5f;
+Extent characterExtent(const Frame& frame) {
+  return {frame.radius / frame.height, 0.5f};
+}
+
+Ortho framing(const Extent& extent, float jumpHeight, float aspect) {
+  const float half = kStretchMargin * extent.radius;
+  const float stretchedTop = kTallestStretch * (extent.top + 0.5f) - 0.5f;
   float left = -half, right = half, bottom = -half, top = std::max(half, stretchedTop) + jumpHeight;
   const float width = right - left, height = top - bottom;
   if (width / height < aspect) {

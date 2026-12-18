@@ -1,0 +1,313 @@
+#include "attachment.hpp"
+
+#include <algorithm>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "core/motions.hpp"
+
+namespace ace {
+namespace {
+
+constexpr float kPopPeak = 1.15f;
+constexpr float kPopRise = 0.2f;
+constexpr float kPopDuration = 0.35f;
+constexpr float kScaleDuration = 0.25f;
+constexpr float kLeaveDuration = 0.2f;
+
+glm::mat4 offsetMatrix(const Placement& p) {
+  return glm::translate(glm::mat4(1.0f), p.position) * glm::mat4_cast(p.rotation) * glm::scale(glm::mat4(1.0f), p.scale);
+}
+
+void addUnique(std::vector<std::string>& list, const std::string& name) {
+  if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(name);
+}
+
+}
+
+glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const Placement& offset,
+                           FollowMode follow) {
+  const glm::mat4 root = rootMatrix(pose, frame);
+  if (follow == FollowMode::Deform) return root * anchor * offsetMatrix(offset);
+  const glm::vec3 point = glm::vec3(root * anchor[3]);
+  glm::mat4 orientation = anchor;
+  orientation[3] = glm::vec4(0, 0, 0, 1);
+  return glm::translate(glm::mat4(1.0f), point) * glm::mat4_cast(pose.rotate) *
+         glm::scale(glm::mat4(1.0f), glm::vec3(pose.grow / frame.height)) * orientation * offsetMatrix(offset);
+}
+
+int AttachmentManager::addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held) {
+  if (assets_.size() >= kMaxAssets) return 0;
+  int handle = nextAsset_++;
+  assets_.push_back({handle, std::move(defaults), lo, hi, held});
+  return handle;
+}
+
+void AttachmentManager::setHeld(int handle, bool held) {
+  for (Asset& a : assets_) {
+    if (a.handle == handle) a.held = held;
+  }
+}
+
+bool AttachmentManager::alive(int handle) const { return asset(handle) != nullptr; }
+
+const AttachmentManager::Asset* AttachmentManager::asset(int handle) const {
+  for (const Asset& a : assets_) {
+    if (a.handle == handle) return &a;
+  }
+  return nullptr;
+}
+
+const glm::mat4* AttachmentManager::anchor(const std::string& name) const {
+  for (const Anchor& a : anchors_) {
+    if (a.name == name) return &a.matrix;
+  }
+  return nullptr;
+}
+
+AttachmentManager::Attachment* AttachmentManager::find(int id) {
+  for (Attachment& a : attachments_) {
+    if (a.id == id) return &a;
+  }
+  return nullptr;
+}
+
+const AttachmentManager::Attachment* AttachmentManager::find(int id) const {
+  return const_cast<AttachmentManager*>(this)->find(id);
+}
+
+AttachStatus AttachmentManager::attach(int id, const AttachSpec& spec) {
+  if (!alive(spec.asset)) return AttachStatus::UnknownAsset;
+  if (!anchor(spec.anchor)) return AttachStatus::UnknownAnchor;
+  auto replaced = spec.slot.empty() ? attachments_.end()
+                                    : std::find_if(attachments_.begin(), attachments_.end(),
+                                                   [&](const Attachment& a) { return a.spec.slot == spec.slot; });
+  if (replaced == attachments_.end() && attachments_.size() >= kMaxBaseAttachments) return AttachStatus::LimitExceeded;
+  if (replaced != attachments_.end()) {
+    for (Visual& v : visuals_) {
+      if (!v.behavior && v.id == replaced->id && !v.leaving) leave(v, spec.transition);
+    }
+    attachments_.erase(replaced);
+  }
+  attachments_.push_back({id, spec, spec.transition});
+  sync();
+  return AttachStatus::Ok;
+}
+
+bool AttachmentManager::detach(int id) {
+  auto it = std::find_if(attachments_.begin(), attachments_.end(), [&](const Attachment& a) { return a.id == id; });
+  if (it == attachments_.end()) return false;
+  for (Visual& v : visuals_) {
+    if (!v.behavior && v.id == id && !v.leaving) leave(v, it->spec.transition);
+  }
+  attachments_.erase(it);
+  sync();
+  return true;
+}
+
+void AttachmentManager::clear() {
+  while (!attachments_.empty()) detach(attachments_.front().id);
+}
+
+bool AttachmentManager::setVisible(int id, bool visible) {
+  Attachment* a = find(id);
+  if (!a) return false;
+  if (a->spec.visible != visible) a->pending = a->spec.transition;
+  a->spec.visible = visible;
+  sync();
+  return true;
+}
+
+bool AttachmentManager::setTransform(int id, const std::optional<glm::vec3>& position,
+                                     const std::optional<glm::quat>& rotation, const std::optional<glm::vec3>& scale) {
+  Attachment* a = find(id);
+  if (!a) return false;
+  if (position) a->spec.transform.position = *position;
+  if (rotation) a->spec.transform.rotation = glm::normalize(*rotation);
+  if (scale) a->spec.transform.scale = *scale;
+  sync();
+  return true;
+}
+
+bool AttachmentManager::shown(int id) const {
+  return std::any_of(visuals_.begin(), visuals_.end(),
+                     [&](const Visual& v) { return !v.behavior && v.id == id && !v.leaving; });
+}
+
+void AttachmentManager::setBehaviorAttachments(const std::vector<SlotAsset>& slots) {
+  behavior_ = slots;
+  sync();
+}
+
+std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> anchors) {
+  anchors_ = std::move(anchors);
+  std::vector<std::string> missing;
+  for (const Attachment& a : attachments_) {
+    if (!anchor(a.spec.anchor)) addUnique(missing, a.spec.anchor);
+  }
+  for (const SlotAsset& s : behavior_) {
+    const Asset* a = asset(s.asset);
+    if (a && !anchor(a->defaults.anchor)) addUnique(missing, a->defaults.anchor);
+  }
+  bool halted = halted_;
+  halted_ = true;
+  sync();
+  halted_ = halted;
+  return missing;
+}
+
+std::vector<std::string> AttachmentManager::anchorNames() const {
+  std::vector<std::string> out;
+  for (const Anchor& a : anchors_) out.push_back(a.name);
+  return out;
+}
+
+void AttachmentManager::setClock(bool halted, bool reduced) {
+  halted_ = halted;
+  reduced_ = reduced;
+}
+
+bool AttachmentManager::hiddenByBehavior(const std::string& slot) const {
+  if (slot.empty()) return false;
+  return std::any_of(behavior_.begin(), behavior_.end(), [&](const SlotAsset& s) { return s.slot == slot; });
+}
+
+bool AttachmentManager::wanted(const Attachment& a) const {
+  return a.spec.visible && anchor(a.spec.anchor) && alive(a.spec.asset) && !hiddenByBehavior(a.spec.slot);
+}
+
+void AttachmentManager::enter(Visual& v, Transition kind) {
+  v.kind = halted_ || reduced_ ? Transition::Instant : kind;
+  v.t = 0.0f;
+  v.leaving = false;
+}
+
+void AttachmentManager::leave(Visual& v, Transition kind) {
+  v.from = scaleOf(v);
+  v.kind = halted_ || reduced_ ? Transition::Instant : kind;
+  v.t = 0.0f;
+  v.leaving = true;
+}
+
+void AttachmentManager::sync() {
+  for (Visual& v : visuals_) {
+    if (v.leaving) continue;
+    const Attachment* a = v.behavior ? nullptr : find(v.id);
+    bool keep = v.behavior ? std::any_of(behavior_.begin(), behavior_.end(),
+                                         [&](const SlotAsset& s) { return s.slot == v.slot && s.asset == v.asset; })
+                           : a && wanted(*a);
+    if (keep) continue;
+    Transition kind = a && a->pending ? *a->pending : Transition::Scale;
+    leave(v, anchor(v.anchor) ? kind : Transition::Instant);
+  }
+
+  auto visualFor = [&](bool behavior, int id, const std::string& slot, int asset) -> Visual* {
+    for (Visual& v : visuals_) {
+      bool match = behavior ? v.behavior && v.slot == slot && v.asset == asset : !v.behavior && v.id == id;
+      if (match) return &v;
+    }
+    return nullptr;
+  };
+
+  for (Attachment& a : attachments_) {
+    if (!wanted(a)) continue;
+    Visual* v = visualFor(false, a.id, "", 0);
+    if (!v) {
+      visuals_.push_back({false, a.id, a.spec.slot, a.spec.asset, "", {}, a.spec.follow, Transition::Instant});
+      v = &visuals_.back();
+      enter(*v, a.pending.value_or(Transition::Scale));
+    } else if (v->leaving) {
+      enter(*v, a.pending.value_or(Transition::Scale));
+    }
+    v->asset = a.spec.asset;
+    v->anchor = a.spec.anchor;
+    v->transform = a.spec.transform;
+    v->follow = a.spec.follow;
+  }
+  for (const SlotAsset& s : behavior_) {
+    const Asset* asset = this->asset(s.asset);
+    if (!asset || !anchor(asset->defaults.anchor)) continue;
+    Visual* v = visualFor(true, 0, s.slot, s.asset);
+    if (!v) {
+      visuals_.push_back({true, 0, s.slot, s.asset, asset->defaults.anchor, asset->defaults.transform,
+                          asset->defaults.follow, Transition::Instant});
+      enter(visuals_.back(), Transition::Scale);
+    } else if (v->leaving) {
+      enter(*v, Transition::Scale);
+    }
+  }
+  for (Attachment& a : attachments_) a.pending.reset();
+  update(0.0f);
+}
+
+float AttachmentManager::scaleOf(const Visual& v) const {
+  if (v.leaving) {
+    if (v.kind == Transition::Instant) return 0.0f;
+    return v.from * (1.0f - smoothstep01(v.t / kLeaveDuration));
+  }
+  switch (v.kind) {
+    case Transition::Instant: return 1.0f;
+    case Transition::Scale: return smoothstep01(v.t / kScaleDuration);
+    case Transition::Pop:
+      if (v.t < kPopRise) return kPopPeak * smoothstep01(v.t / kPopRise);
+      return kPopPeak + (1.0f - kPopPeak) * smoothstep01((v.t - kPopRise) / (kPopDuration - kPopRise));
+  }
+  return 1.0f;
+}
+
+void AttachmentManager::update(float dt) {
+  for (Visual& v : visuals_) v.t += dt;
+  std::erase_if(visuals_, [&](const Visual& v) {
+    return v.leaving && (v.kind == Transition::Instant || v.t >= kLeaveDuration || !anchor(v.anchor));
+  });
+}
+
+std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const Frame& frame) const {
+  std::vector<RenderItem> out;
+  for (const Visual& v : visuals_) {
+    const glm::mat4* a = anchor(v.anchor);
+    float s = scaleOf(v);
+    if (!a || s <= 0.0f) continue;
+    glm::mat4 m = attachmentMatrix(pose, frame, *a, v.transform, v.follow);
+    out.push_back({v.asset, m * glm::scale(glm::mat4(1.0f), glm::vec3(s))});
+  }
+  return out;
+}
+
+Extent AttachmentManager::extent(const Frame& frame, const std::vector<int>& behaviorAssets) const {
+  Extent e = characterExtent(frame);
+  const Pose rest;
+  auto include = [&](const Asset* asset, const std::string& anchorName, const Placement& offset) {
+    const glm::mat4* a = anchor(anchorName);
+    if (!asset || !a) return;
+    glm::mat4 m = attachmentMatrix(rest, frame, *a, offset, FollowMode::Deform);
+    for (int c = 0; c < 8; c++) {
+      glm::vec3 corner((c & 1) ? asset->hi.x : asset->lo.x, (c & 2) ? asset->hi.y : asset->lo.y,
+                       (c & 4) ? asset->hi.z : asset->lo.z);
+      glm::vec3 p = glm::vec3(m * glm::vec4(corner, 1.0f));
+      e.radius = std::max(e.radius, glm::length(p));
+      e.top = std::max(e.top, p.y);
+    }
+  };
+  for (const Attachment& a : attachments_) include(asset(a.spec.asset), a.spec.anchor, a.spec.transform);
+  for (int handle : behaviorAssets) {
+    const Asset* a = asset(handle);
+    if (a) include(a, a->defaults.anchor, a->defaults.transform);
+  }
+  return e;
+}
+
+std::vector<int> AttachmentManager::collect(const std::vector<int>& behaviorAssets) {
+  std::vector<int> freed;
+  std::erase_if(assets_, [&](const Asset& a) {
+    bool used = a.held || std::find(behaviorAssets.begin(), behaviorAssets.end(), a.handle) != behaviorAssets.end() ||
+                std::any_of(attachments_.begin(), attachments_.end(),
+                            [&](const Attachment& x) { return x.spec.asset == a.handle; }) ||
+                std::any_of(visuals_.begin(), visuals_.end(), [&](const Visual& v) { return v.asset == a.handle; }) ||
+                std::any_of(behavior_.begin(), behavior_.end(), [&](const SlotAsset& s) { return s.asset == a.handle; });
+    if (!used) freed.push_back(a.handle);
+    return !used;
+  });
+  return freed;
+}
+
+}

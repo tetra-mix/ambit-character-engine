@@ -189,6 +189,14 @@ export interface AccessoryController {
   clear(): void
   checkCompatibility(assetId: string): AccessoryCompatibility
 }
+export interface AppearancePreset {
+  version: 1
+  accessories: Record<string, AccessoryEquipOptions>
+}
+export interface AppearanceController {
+  export(): AppearancePreset
+  apply(preset: AppearancePreset): Promise<void>
+}
 export type Model = string | ArrayBuffer
 export type Config = string | CharacterConfig
 interface CommonOptions {
@@ -207,7 +215,7 @@ export type Result = 'started' | 'unsupported' | 'blocked'
 export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
-  | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL'
+  | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL' | 'INVALID_APPEARANCE'
 export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }

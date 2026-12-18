@@ -6,7 +6,7 @@ import { checkFinalUrl, manifestUrl, parseCharacterManifest, readManifest } from
 import { ProfileLayers, parseProfile } from './profile.js'
 import {
   ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
-  type AccessoryController, type Activity, type BehaviorController, type CharacterProfile, type Config, type Expression,
+  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type Config, type Expression,
   type InteractionController, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
 import { Runtime, type Warning } from './wasm.js'
@@ -96,6 +96,7 @@ function warningsToEvents(warnings: Warning[]): RuntimeEvent[] {
 export class Character {
   readonly behaviors: BehaviorController
   readonly accessories: AccessoryController
+  readonly appearance: AppearanceController
   readonly interactions: InteractionController
   readonly #accessories: Accessories
   readonly #interactions: Interactions
@@ -144,6 +145,10 @@ export class Character {
       },
     })
     this.accessories = this.#accessories
+    this.appearance = {
+      export: () => this.#accessories.exportAppearance(),
+      apply: preset => this.#accessories.applyAppearance(preset),
+    }
     this.behaviors = new Behaviors(runtime, this.#accessories, alive, changed)
     this.#interactions = new Interactions(runtime, canvas, {
       alive,

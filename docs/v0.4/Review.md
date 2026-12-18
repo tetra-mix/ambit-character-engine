@@ -57,6 +57,7 @@
 |---|---|---|---|
 | 40 | 中 | 猫のアクセサリーは Head ノード（拡大 0.002）の空間の単位で作られていた。#36 の打ち消しがないと Fitting で 500 倍になる。打ち消しても、`referenceHeight` を丸めた値（969）にすると倍率が 1 からわずかにずれ、描画範囲が動いて輪郭の画素が変わる | 実測の 968.946 を使い、v0.3 の描画と画素で比べるテストを足した（[accessories](../../3Dmodels/accessories/README.md)） |
 | 41 | 中 | 半透明を「描画のたびに選ぶ」だけだと、`opacity: 0` にした不透明の部品が深度を書き、後ろのものを隠す | 実効の `opacity < 1` のものは半透明の描画（深度を書かない）に回す。`opacity: 0` で何も隠さないことをテストで確かめる |
+| 42 | 中 | `apply` が置き換えるスロットを先に外すと、外れる装備の縮む切り替えと新しい装備が重なって見える | プリセットにあるスロットは付け替え（新しい項目の `transition` で入れ替わる）、ないスロットだけ外す |
 
 ## テストとの対応
 
@@ -76,3 +77,4 @@
 | ばねの追従と `maxOffset`・`maxAngle` の上限、軸、30・60・144 fps で同じ揺れ、reduced motion と長い間隔でのやり直し、描画範囲 | native `dynamics_test.cpp` |
 | 値の範囲、`{}` は既定値で有効・`null` は無効、アセットの既定を Behavior のスロットが引き継ぐ、Package v1 の `dynamics` は拒否 | unit `dynamics.test.mjs`・`behaviors.test.mjs`・`package.test.mjs` |
 | 揺れる帽子が動きに遅れ、止まると揺れない帽子と同じ位置に戻る | browser `v0.4: a hat with dynamics trails…` |
+| 書き出す範囲と値、誤りのあるプリセットは `INVALID_APPEARANCE`（原因付き）で何も変えない、適用で元の見た目に戻る | browser `v0.4: appearance exports…` |

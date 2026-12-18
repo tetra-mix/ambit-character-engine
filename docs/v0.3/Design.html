@@ -362,7 +362,7 @@ RFC へのレビューと直した箇所は <a href="Review.md">Review.md</a>
 </tbody>
 </table>
 <h3 id="組み込み例">組み込み例</h3>
-<div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;@character/runtime&quot;</span></span>
+<div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;ambit-character&quot;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> character <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span>(<span class="st">&quot;canvas&quot;</span>)<span class="op">!,</span></span>
@@ -436,7 +436,7 @@ Behavior を含めること（§9）。</li>
 </tr>
 <tr class="odd">
 <td><code>react/</code></td>
-<td><code>@character/react</code>（React の包み）</td>
+<td><code>ambit-character-react</code>（React の包み）</td>
 </tr>
 <tr class="even">
 <td><code>runtime/test</code>・<code>react/test</code></td>
@@ -449,7 +449,7 @@ Behavior を含めること（§9）。</li>
 は意味を変えない。version 1・2 の設定はそのまま読める（Profile
 は既定値）。Interaction は既定で無効で、v0.2
 のアプリがクリックで急に跳ねることはない。パッケージ名
-<code>@character/runtime</code> は変えない。</p>
+<code>ambit-character</code> は変えない。</p>
 <h2 id="動作カタログ">4. 動作カタログ</h2>
 <p>動作 ID は文字列のまま公開し、C++ では列挙値に解決する。既存 36
 種の曲線と時間は v0.1・v0.2 のまま変えない。追加 19 種のうち
@@ -1019,9 +1019,9 @@ GLB しか読まない）。</li>
 は同じ世代番号を使い、最後に呼ばれたものだけが反映される。失敗しても、モデル・Profile・Behavior・装着は変わらない。成功したときの装着の引き継ぎは
 v0.2 の <code>loadModel</code> と同じ（同じ名前の Anchor に移す）。</p>
 <h2 id="react-sdk">11. React SDK</h2>
-<p><code>react/</code> に <code>@character/react</code> を置く。React
-18・19 を peer dependency にし、<code>@character/runtime</code> は React
-に依存しない。</p>
+<p><code>react/</code> に <code>ambit-character-react</code>
+を置く。React 18・19 を peer dependency
+にし、<code>ambit-character</code> は React に依存しない。</p>
 <pre class="tsx"><code>interface AmbitCharacterProps {
   model?: Model; config?: Config; package?: string
   activity?: Activity
@@ -1043,7 +1043,7 @@ const AmbitCharacter: React.ForwardRefExoticComponent&lt;AmbitCharacterProps &am
 <ul>
 <li>描画時は <code>&lt;canvas&gt;</code>
 を返すだけで、<code>window</code>・<code>document</code>
-に触れない。<code>@character/runtime</code> も effect の中で動的 import
+に触れない。<code>ambit-character</code> も effect の中で動的 import
 するので、SSR でそのまま読み込める。</li>
 <li>作成は Canvas のマウント時に 1 回。StrictMode の mount → cleanup →
 mount では、1 回目の effect は runtime の動的 import
@@ -1079,11 +1079,11 @@ mount では、1 回目の effect は runtime の動的 import
 </ul>
 <h2 id="配布と導入">12. 配布と導入</h2>
 <ul>
-<li><code>@character/runtime</code> は
+<li><code>ambit-character</code> は
 ESM・型定義・Wasm・依存ライセンス表（<code>THIRD_PARTY_LICENSES.md</code>）を含める。</li>
-<li><code>@character/react</code> は
-ESM・型定義を含め、<code>@character/runtime</code>・<code>react</code>
-を peer dependency にする。</li>
+<li><code>ambit-character-react</code> は
+ESM・型定義を含め、<code>ambit-character</code>・<code>react</code> を
+peer dependency にする。</li>
 <li><code>npm pack</code> で作った 2 つの tarball
 を、別ディレクトリの新しいアプリに入れ、型検査し、バンドラー（esbuild）で組み、ブラウザで表示できることをテストする（§14）。</li>
 <li><code>runtime.mjs</code> は

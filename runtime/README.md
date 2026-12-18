@@ -1,9 +1,9 @@
-# @character/runtime
+# ambit-character
 
 [設計書 v0.1](../docs/v0.1/Design.md)・[v0.2](../docs/v0.2/Design.md)・[v0.3](../docs/v0.3/Design.md) の実装です。Canvas と GLB を渡すと、活動状態に合わせてキャラクターが動きます。パッケージ名は仮称です。
 
 ```ts
-import { Character } from "@character/runtime"
+import { Character } from "ambit-character"
 
 const cat = await Character.create({ canvas, model: "/cat.glb", config: "/cat.json" })
 cat.setActivity("Thinking")
@@ -18,7 +18,7 @@ cat.interactions.configure({ enabled: true, followPointer: true })
 await cat.loadPackage("/characters/dog/character.json")
 ```
 
-React からは [`@character/react`](../react/) の `AmbitCharacter` を使います。
+React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使います。
 
 ## 構成
 

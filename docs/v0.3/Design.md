@@ -21,7 +21,7 @@ v0.1（[../v0.1/Design.md](../v0.1/Design.md)）と v0.2（[../v0.2/Design.md](.
 ### 組み込み例
 
 ```ts
-import { Character } from "@character/runtime"
+import { Character } from "ambit-character"
 
 const character = await Character.create({
   canvas: document.querySelector("canvas")!,
@@ -68,10 +68,10 @@ React（react/）→ TypeScript SDK（runtime/src）→ Wasm 境界
 | `runtime/cpp/model` | 眉のモーフ割り当て（式の番号を 2 から 4 に） |
 | `runtime/cpp/wasm` | Profile・Interaction・カタログの受け渡し |
 | `runtime/src` | Profile の層、ポインター入力の判定、package の検査と読み込み |
-| `react/` | `@character/react`（React の包み） |
+| `react/` | `ambit-character-react`（React の包み） |
 | `runtime/test`・`react/test` | 固定時計（native）・ブラウザ・SSR・npm 導入テスト |
 
-**互換性**　`Character.create`・`loadModel`・`setActivity`・`play`・`setExpression`・`pause`・`resume`・`stop`・`destroy` と v0.2 の `behaviors`・`accessories` は意味を変えない。version 1・2 の設定はそのまま読める（Profile は既定値）。Interaction は既定で無効で、v0.2 のアプリがクリックで急に跳ねることはない。パッケージ名 `@character/runtime` は変えない。
+**互換性**　`Character.create`・`loadModel`・`setActivity`・`play`・`setExpression`・`pause`・`resume`・`stop`・`destroy` と v0.2 の `behaviors`・`accessories` は意味を変えない。version 1・2 の設定はそのまま読める（Profile は既定値）。Interaction は既定で無効で、v0.2 のアプリがクリックで急に跳ねることはない。パッケージ名 `ambit-character` は変えない。
 
 ## 4. 動作カタログ
 
@@ -333,7 +333,7 @@ await character.accessories.preload("/glasses/accessory.json")   // v0.2 の pre
 
 ## 11. React SDK
 
-`react/` に `@character/react` を置く。React 18・19 を peer dependency にし、`@character/runtime` は React に依存しない。
+`react/` に `ambit-character-react` を置く。React 18・19 を peer dependency にし、`ambit-character` は React に依存しない。
 
 ```tsx
 interface AmbitCharacterProps {
@@ -356,7 +356,7 @@ const AmbitCharacter: React.ForwardRefExoticComponent<AmbitCharacterProps & Reac
 <AmbitCharacter package="/cat/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
 ```
 
-- 描画時は `<canvas>` を返すだけで、`window`・`document` に触れない。`@character/runtime` も effect の中で動的 import するので、SSR でそのまま読み込める。
+- 描画時は `<canvas>` を返すだけで、`window`・`document` に触れない。`ambit-character` も effect の中で動的 import するので、SSR でそのまま読み込める。
 - 作成は Canvas のマウント時に 1 回。StrictMode の mount → cleanup → mount では、1 回目の effect は runtime の動的 import を待つ間に取り消されるので作成まで進まない。古い作成が後から終わった場合も直ちに `destroy` し、生きているインスタンスは常に 1 つ。
 - 作成中に変わった props は最新の値を覚えておき、作成後にまとめて反映する。
 - `model`・`config`・`package` の変更は `loadModel`・`loadPackage` を呼ぶ。`activity`・`profile`・`behaviors`・`accessories`・`interactions`・`paused` の変更では Wasm を作り直さない。`fps` はマウント時の値で決まる。
@@ -370,8 +370,8 @@ const AmbitCharacter: React.ForwardRefExoticComponent<AmbitCharacterProps & Reac
 
 ## 12. 配布と導入
 
-- `@character/runtime` は ESM・型定義・Wasm・依存ライセンス表（`THIRD_PARTY_LICENSES.md`）を含める。
-- `@character/react` は ESM・型定義を含め、`@character/runtime`・`react` を peer dependency にする。
+- `ambit-character` は ESM・型定義・Wasm・依存ライセンス表（`THIRD_PARTY_LICENSES.md`）を含める。
+- `ambit-character-react` は ESM・型定義を含め、`ambit-character`・`react` を peer dependency にする。
 - `npm pack` で作った 2 つの tarball を、別ディレクトリの新しいアプリに入れ、型検査し、バンドラー（esbuild）で組み、ブラウザで表示できることをテストする（§14）。
 - `runtime.mjs` は `new URL("./runtime.wasm", import.meta.url)` で Wasm を読む。Vite などはこの形を見て `runtime.wasm` を出力に含めるが、esbuild は含めないので、バンドルの隣に `runtime.wasm` を置く。
 

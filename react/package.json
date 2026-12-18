@@ -1,9 +1,13 @@
 {
-  "name": "@character/react",
-  "version": "0.1.0",
-  "description": "React component for @character/runtime.",
-  "license": "UNLICENSED",
-  "private": true,
+  "name": "ambit-character-react",
+  "version": "0.3.0",
+  "description": "React component for ambit-character.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
+    "directory": "react"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -19,19 +23,22 @@
     "test": "npm run test:ssr && npm run test:browser",
     "test:ssr": "node --test test/ssr.test.mjs",
     "test:browser": "node test/browser.mjs",
-    "test:pack": "node test/pack.mjs"
+    "test:pack": "node test/pack.mjs",
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@character/runtime": "0.1.0",
+    "ambit-character": "^0.3.0",
     "react": "^18.2.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@character/runtime": "file:../runtime",
+    "ambit-character": "file:../runtime",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2"
-  }
+  },
+  "sideEffects": false,
+  "author": "Ryouma Yoshitaka"
 }

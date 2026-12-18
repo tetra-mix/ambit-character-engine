@@ -20,10 +20,10 @@ const pack = dir => JSON.parse(npm(['pack', '--json', '--pack-destination', work
 const runtimeTar = pack(runtimeDir)
 const reactTar = pack(here)
 const files = t => t.files.map(f => f.path).sort()
-for (const f of ['THIRD_PARTY_LICENSES.md', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs', 'dist/runtime.wasm']) {
+for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs', 'dist/runtime.wasm']) {
   assert.ok(files(runtimeTar).includes(f), `ambit-character contains ${f}`)
 }
-assert.deepEqual(files(reactTar), ['README.md', 'dist/index.d.ts', 'dist/index.js', 'package.json'])
+assert.deepEqual(files(reactTar), ['LICENSE', 'README.md', 'dist/index.d.ts', 'dist/index.js', 'package.json'])
 
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'pack-check', private: true, type: 'module' }))
 npm(['install', '--no-audit', '--no-fund', join(work, runtimeTar.filename), join(work, reactTar.filename),

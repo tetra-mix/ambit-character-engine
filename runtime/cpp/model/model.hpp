@@ -16,7 +16,7 @@ inline constexpr size_t kMaxModelBytes = 256u << 20;
 inline constexpr int kMaxMorphsPerPrimitive = 4;
 
 struct Binding {
-  int eye;
+  int face;
   std::string node;
   std::string target;
 };
@@ -34,7 +34,7 @@ struct Anchor {
 };
 
 struct Morph {
-  int eye;
+  int face;
   std::vector<float> position;
   std::vector<float> normal;
 };

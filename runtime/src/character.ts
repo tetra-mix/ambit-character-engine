@@ -1,10 +1,13 @@
 import { Accessories } from './accessories.js'
 import { Behaviors, activityIndex } from './behaviors.js'
 import { parseConfig, type ParsedConfig } from './config.js'
+import { Interactions } from './interactions.js'
+import { checkFinalUrl, manifestUrl, parseCharacterManifest, readManifest } from './package.js'
+import { ProfileLayers, parseProfile } from './profile.js'
 import {
-  ACTIVITIES, CharacterError, EXPRESSIONS, MOTIONS,
-  type AccessoryController, type Activity, type BehaviorController, type Config, type Expression, type Model,
-  type Motion, type Options, type Result, type RuntimeEvent,
+  ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
+  type AccessoryController, type Activity, type BehaviorController, type CharacterProfile, type Config, type Expression,
+  type InteractionController, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
 import { Runtime, type Warning } from './wasm.js'
 
@@ -31,7 +34,7 @@ function inRange(value: unknown, min: number, max: number, what: string): number
   return value
 }
 
-async function get(url: string, signal?: AbortSignal): Promise<Response> {
+async function get(url: string, signal?: AbortSignal, within?: URL): Promise<Response> {
   let response: Response
   try {
     response = await fetch(url, { signal })
@@ -40,7 +43,31 @@ async function get(url: string, signal?: AbortSignal): Promise<Response> {
     throw new CharacterError('FETCH_FAILED', `Could not fetch ${url}`, { cause: error })
   }
   if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
+  if (within) checkFinalUrl(response.url, within)
   return response
+}
+
+interface Source {
+  bytes: ArrayBuffer
+  config: ParsedConfig
+}
+
+async function fetchSource(model: Model, config: Config | undefined, signal?: AbortSignal): Promise<Source> {
+  const [bytes, parsed] = await Promise.all([fetchModel(model, signal), fetchConfig(config, signal)])
+  return { bytes, config: parsed }
+}
+
+async function fetchPackage(input: unknown, signal?: AbortSignal): Promise<Source> {
+  const url = manifestUrl(input)
+  const manifest = parseCharacterManifest(await readManifest(await get(url.href, signal, url), url.href), url)
+  let config: ParsedConfig
+  if (typeof manifest.config === 'string') {
+    config = parseConfig(await readManifest(await get(manifest.config, signal, url), manifest.config))
+  } else {
+    config = parseConfig(manifest.config)
+  }
+  const bytes = await (await get(manifest.model, signal, url)).arrayBuffer()
+  return { bytes, config }
 }
 
 async function fetchModel(model: Model, signal?: AbortSignal): Promise<ArrayBuffer> {
@@ -69,7 +96,10 @@ function warningsToEvents(warnings: Warning[]): RuntimeEvent[] {
 export class Character {
   readonly behaviors: BehaviorController
   readonly accessories: AccessoryController
+  readonly interactions: InteractionController
   readonly #accessories: Accessories
+  readonly #interactions: Interactions
+  readonly #profile = new ProfileLayers()
   readonly #runtime: Runtime
   readonly #canvas: HTMLCanvasElement
   readonly #minFrameMs: number
@@ -97,11 +127,13 @@ export class Character {
       changed,
       destroyed: () => this.#destroying,
       lost: () => this.#stopped.has('lost'),
-      fetchBytes: async (url, signal) => (await get(url, signal)).arrayBuffer(),
+      fetchBytes: async (url, signal, within) => (await get(url, signal, within)).arrayBuffer(),
       fetchJson: async (url, signal) => {
         const response = await get(url, signal)
+        const bytes = await response.arrayBuffer()
+        if (bytes.byteLength > 1024 * 1024) throw new CharacterError('INVALID_PACKAGE', `${url} is larger than 1 MiB`)
         try {
-          return await response.json()
+          return { value: JSON.parse(new TextDecoder().decode(bytes)), url: response.url }
         } catch (error) {
           throw new CharacterError('INVALID_ATTACHMENT', `${url} is not valid JSON`, { cause: error })
         }
@@ -109,11 +141,28 @@ export class Character {
     })
     this.accessories = this.#accessories
     this.behaviors = new Behaviors(runtime, this.#accessories, alive, changed)
+    this.#interactions = new Interactions(runtime, canvas, {
+      alive,
+      changed,
+      halted: () => this.#stopped.size > 0,
+      emit: event => {
+        this.#queue.push(event)
+        this.#flush()
+      },
+    })
+    this.interactions = this.#interactions
   }
 
   static async create(options: Options): Promise<Character> {
-    const { canvas, model, config, autoPlay = true, fps = 60, assets = [], behaviors = {} } = options ?? ({} as Options)
+    const {
+      canvas, model, config, package: pkg, autoPlay = true, fps = 60, assets = [], behaviors = {}, profile = {},
+    } = options ?? ({} as Options)
     if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('canvas must be an HTMLCanvasElement')
+    if (pkg !== undefined && (model !== undefined || config !== undefined)) {
+      throw new TypeError('package cannot be combined with model or config')
+    }
+    if (pkg === undefined && model === undefined) throw new TypeError('model or package is required')
+    const created = parseProfile(profile, 'profile')
     if (fps !== 30 && fps !== 60) throw new RangeError('fps must be 30 or 60')
     if (typeof autoPlay !== 'boolean') throw new TypeError('autoPlay must be a boolean')
     if (!Array.isArray(assets)) throw new TypeError('assets must be an array')
@@ -123,17 +172,20 @@ export class Character {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
     if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
 
-    const [bytes, parsed] = await Promise.all([fetchModel(model), fetchConfig(config)])
+    const source = pkg === undefined ? await fetchSource(model!, config) : await fetchPackage(pkg)
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const runtime = await Runtime.create(gl, seed)
     if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
-    const outcome = runtime.load(bytes, parsed)
+    const outcome = runtime.load(source.bytes, source.config)
     if (!outcome.ok) {
       runtime.destroy()
       throw new CharacterError(outcome.code, outcome.message)
     }
 
     const character = new Character(runtime, canvas, fps)
+    character.#profile.created = created
+    character.#profile.model = source.config.profile
+    character.#applyProfile()
     try {
       await Promise.all(assets.map(a => character.accessories.preload(a)))
       for (const [activity, definition] of Object.entries(behaviors)) {
@@ -152,20 +204,64 @@ export class Character {
     return character
   }
 
-  async loadModel(model: Model, config?: Config): Promise<void> {
+  loadModel(model: Model, config?: Config): Promise<void> {
+    return this.#swap(signal => fetchSource(model, config, signal))
+  }
+
+  loadPackage(url: string): Promise<void> {
+    return this.#swap(signal => fetchPackage(url, signal))
+  }
+
+  async #swap(fetchIt: (signal: AbortSignal) => Promise<Source>): Promise<void> {
     this.#alive()
-    this.#load?.abort(abortError('A newer loadModel call replaced this one.'))
+    this.#load?.abort(abortError('A newer loadModel or loadPackage call replaced this one.'))
     const controller = new AbortController()
     this.#load = controller
     const { signal } = controller
-    const [bytes, parsed] = await Promise.all([fetchModel(model, signal), fetchConfig(config, signal)])
+    let source: Source
+    try {
+      source = await fetchIt(signal)
+    } finally {
+      if (this.#load === controller && !signal.aborted) this.#load = undefined
+    }
     if (signal.aborted) throw signal.reason
-    this.#load = undefined
-    const outcome = this.#runtime.load(bytes, parsed)
+    const outcome = this.#runtime.load(source.bytes, source.config)
     if (!outcome.ok) throw new CharacterError(outcome.code, outcome.message)
+    this.#profile.model = source.config.profile
+    this.#applyProfile()
     this.#queue.push(...warningsToEvents(outcome.warnings))
     this.#requestDraw()
     this.#flush()
+  }
+
+  setProfile(profile: CharacterProfile): void {
+    this.#alive()
+    const parsed = parseProfile(profile, 'profile')
+    this.#profile.runtime = { ...this.#profile.runtime, ...parsed }
+    this.#applyProfile()
+  }
+
+  getProfile(): Required<CharacterProfile> {
+    this.#alive()
+    return this.#profile.resolve()
+  }
+
+  resetProfile(): void {
+    this.#alive()
+    this.#profile.runtime = {}
+    this.#applyProfile()
+  }
+
+  getMotionCatalog(): MotionInfo[] {
+    this.#alive()
+    const names = (mask: number) => CHANNELS.filter((_, i) => mask & (1 << i))
+    return MOTIONS.map((motion, i) => ({
+      motion,
+      duration: Math.round(this.#runtime.motionDuration(i) * 1000) / 1000,
+      channels: names(this.#runtime.motionChannels(i)),
+      requires: names(this.#runtime.motionRequired(i)),
+      supported: this.#runtime.supports(i),
+    }))
   }
 
   setActivity(activity: Activity): void {
@@ -238,6 +334,7 @@ export class Character {
     if (this.#destroying) return
     this.#destroying = true
     this.#load?.abort(abortError('The character was destroyed.'))
+    this.#interactions.destroy()
     this.#accessories.destroy()
     this.#runtime.stop()
     this.#queue.push(...this.#runtime.takeEvents())
@@ -314,12 +411,19 @@ export class Character {
     this.#applyStop()
   }
 
+  #applyProfile() {
+    this.#runtime.setProfile(this.#profile.resolve())
+  }
+
   #applyStop() {
     const halted = this.#stopped.size > 0
     if (halted === this.#halted) return
     this.#halted = halted
     this.#runtime.setHalted(halted)
-    if (halted) return
+    if (halted) {
+      this.#interactions.cancel()
+      return
+    }
     this.#lastTime = null
     this.#schedule()
   }

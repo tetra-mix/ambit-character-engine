@@ -7,22 +7,43 @@ export const MOTIONS = [
   'RockToRest', 'Peek', 'LeanCloser', 'ComeCloser', 'WatchOverhead', 'ReadBelow', 'EyeSmile', 'Squint', 'SlowToOpen',
   'OneEyeAtATime', 'DoubleTake', 'LookUpAndNod', 'ChinDip', 'TakeABow', 'PerkLittleHop', 'Shimmy', 'Pirouette', 'DriftUp',
   'KeyPress', 'LeanInToRead', 'MeetingListen', 'ThinkingInspecting', 'ThinkingConsideringTwoOptions', 'ThinkingDisagreeing',
+  'RaiseABrow', 'Wave', 'Backflip', 'BarrelRoll', 'TraceATriangle', 'LowSweep', 'BankAtTheEdge', 'Unfold',
+  'BlossieLookAround', 'StudyFindTheMiddle', 'StudyFactorDown', 'StudyOddOneLeft', 'WorkCountThrough',
+  'WorkProofTwoColumns', 'WorkWorkTheEraser', 'WorkUnderline', 'PulseTwoTicksAndAHold', 'BusyTwoLaneDash', 'BusyAugerWalk',
 ] as const
-export const EXPRESSIONS = ['blinkLeft', 'blinkRight'] as const
+export const EXPRESSIONS = ['blinkLeft', 'blinkRight', 'browLeft', 'browRight'] as const
+export const CHANNELS = ['body', 'eyeLeft', 'eyeRight', 'browLeft', 'browRight'] as const
+export const INTERACTIONS = ['click', 'doubleClick', 'pointerEnter', 'pointerLeave', 'longPress', 'dragStart', 'dragEnd'] as const
 export const POSTURES = ['neutral', 'bowed', 'attentive', 'drowsy', 'tired'] as const
 
 export type Activity = (typeof ACTIVITIES)[number]
 export type Motion = (typeof MOTIONS)[number]
 export type Expression = (typeof EXPRESSIONS)[number]
+export type Channel = (typeof CHANNELS)[number]
+export type Interaction = (typeof INTERACTIONS)[number]
 export type Binding = { node: string; target: string }
 export type Vector3 = [number, number, number]
 export type Quaternion = [number, number, number, number]
 export interface AnchorDefinition { node?: string; position?: Vector3; rotation?: Quaternion }
+export interface CharacterProfile {
+  animationSpeed?: number
+  animationIntensity?: number
+  idleFrequency?: number
+  blinkFrequency?: number
+}
 export interface CharacterConfig {
-  version: 1 | 2
+  version: 1 | 2 | 3
   expressions?: Partial<Record<Expression, Binding[]>>
   motion?: { jumpHeight?: number; tiltDegrees?: number }
   anchors?: Record<string, AnchorDefinition>
+  profile?: CharacterProfile
+}
+export interface MotionInfo {
+  motion: Motion
+  duration: number
+  channels: Channel[]
+  requires: Channel[]
+  supported: boolean
 }
 
 export type AnimationName = Exclude<Motion, 'Breathe' | 'Float'>
@@ -50,6 +71,24 @@ export interface BehaviorController {
   getDefault(activity: Activity): BehaviorDefinition
   reset(activity: Activity): void
   resetAll(): void
+}
+
+export interface InteractionConfig {
+  enabled?: boolean
+  actions?: Partial<Record<Interaction, AnimationGroup | null>>
+  followPointer?: boolean
+  drag?: boolean
+}
+export interface InteractionSettings {
+  enabled: boolean
+  actions: Record<Interaction, AnimationGroup | null>
+  followPointer: boolean
+  drag: boolean
+}
+export interface InteractionController {
+  configure(config: InteractionConfig): void
+  get(): InteractionSettings
+  reset(): void
 }
 
 export type FollowMode = 'rigid' | 'deform'
@@ -98,25 +137,30 @@ export interface AccessoryController {
 }
 export type Model = string | ArrayBuffer
 export type Config = string | CharacterConfig
-export interface Options {
+interface CommonOptions {
   canvas: HTMLCanvasElement
-  model: Model
-  config?: Config
   autoPlay?: boolean
   fps?: 30 | 60
-  assets?: AccessoryAssetOptions[]
+  assets?: (AccessoryAssetOptions | string)[]
   behaviors?: Partial<Record<Activity, BehaviorDefinition>>
+  profile?: CharacterProfile
 }
+export type Options = CommonOptions & (
+  | { model: Model; config?: Config; package?: never }
+  | { package: string; model?: never; config?: never }
+)
 export type Result = 'started' | 'unsupported' | 'blocked'
 export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
+  | 'INVALID_PACKAGE'
 export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }
   | { type: 'end'; motion: Motion; reason: 'finished' | 'cancelled' }
   | { type: 'warning'; code: WarningCode; message: string }
   | { type: 'error'; code: ErrorCode; message: string }
+  | { type: 'interaction'; interaction: Interaction }
 
 export class CharacterError extends Error {
   readonly code: ErrorCode

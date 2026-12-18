@@ -10,6 +10,8 @@ namespace ace {
 namespace {
 constexpr float kStretchMargin = 1.1f;
 constexpr float kTallestStretch = 1.14f;
+constexpr float kMaxLift = 0.10f;
+constexpr float kMaxShift = 0.09f;
 }
 
 glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
@@ -31,7 +33,8 @@ Extent characterExtent(const Frame& frame) {
 Ortho framing(const Extent& extent, float jumpHeight, float aspect) {
   const float half = kStretchMargin * extent.radius;
   const float stretchedTop = kTallestStretch * (extent.top + 0.5f) - 0.5f;
-  float left = -half, right = half, bottom = -half, top = std::max(half, stretchedTop) + jumpHeight;
+  const float lift = std::max(jumpHeight, kMaxLift);
+  float left = -half - kMaxShift, right = half + kMaxShift, bottom = -half, top = std::max(half, stretchedTop) + lift;
   const float width = right - left, height = top - bottom;
   if (width / height < aspect) {
     const float grow = (height * aspect - width) / 2;
@@ -42,7 +45,7 @@ Ortho framing(const Extent& extent, float jumpHeight, float aspect) {
     bottom -= grow;
     top += grow;
   }
-  const float depth = 2.0f * half + jumpHeight + 1.0f;
+  const float depth = 2.0f * half + lift + 1.0f;
   return {left, right, bottom, top, -depth, depth};
 }
 

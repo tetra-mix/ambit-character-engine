@@ -176,8 +176,8 @@ EMSCRIPTEN_KEEPALIVE void ace_config(Instance* in, float jumpHeight, float tiltD
   in->pendingConfig = {jumpHeight, tiltDegrees};
 }
 
-EMSCRIPTEN_KEEPALIVE void ace_bind(Instance* in, int eye, const char* node, const char* target) {
-  in->pendingBindings.push_back({eye, node, target});
+EMSCRIPTEN_KEEPALIVE void ace_bind(Instance* in, int face, const char* node, const char* target) {
+  in->pendingBindings.push_back({face, node, target});
 }
 
 EMSCRIPTEN_KEEPALIVE void ace_anchor(Instance* in, const char* name, const char* node, const float* t) {
@@ -354,14 +354,28 @@ EMSCRIPTEN_KEEPALIVE int ace_play(Instance* in, int motion, float speed, float i
   return int(in->controller.play(Motion(motion), speed, intensity));
 }
 
-EMSCRIPTEN_KEEPALIVE int ace_set_expression(Instance* in, int eye, float weight) {
+EMSCRIPTEN_KEEPALIVE int ace_set_expression(Instance* in, int face, float weight) {
   std::optional<float> w = std::isnan(weight) ? std::nullopt : std::optional<float>(weight);
-  return in->controller.setExpression(eye, w);
+  return in->controller.setExpression(face, w);
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_motion_channels(int motion) { return motionDef(Motion(motion)).channels; }
+EMSCRIPTEN_KEEPALIVE int ace_motion_required(int motion) { return motionDef(Motion(motion)).required; }
+EMSCRIPTEN_KEEPALIVE float ace_motion_duration(int motion) { return motionDef(Motion(motion)).duration; }
+
+EMSCRIPTEN_KEEPALIVE void ace_set_profile(Instance* in, float speed, float intensity, float idle, float blink) {
+  in->controller.setProfile({speed, intensity, idle, blink});
+}
+
+EMSCRIPTEN_KEEPALIVE int ace_interact(Instance* in, const float* data, int count) {
+  std::optional<Group> group;
+  if (!decodeGroup(data, size_t(count), group)) return -1;
+  return in->controller.interact(group) ? 1 : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE void ace_pointer(Instance* in, float yaw, float pitch) { in->controller.setPointer(yaw, pitch); }
 EMSCRIPTEN_KEEPALIVE int ace_supports(Instance* in, int motion) { return in->controller.supports(Motion(motion)); }
-EMSCRIPTEN_KEEPALIVE int ace_supports_expression(Instance* in, int eye) { return in->controller.supportsExpression(eye); }
+EMSCRIPTEN_KEEPALIVE int ace_supports_expression(Instance* in, int face) { return in->controller.supportsExpression(face); }
 EMSCRIPTEN_KEEPALIVE void ace_stop(Instance* in) {
   in->controller.stop();
   sync(in);
@@ -394,7 +408,7 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   Pose pose = in->controller.pose();
   Ortho o = framing(in->extent, in->controller.config().jumpHeight, float(width) / float(height));
   glViewport(0, 0, width, height);
-  std::vector<Renderer::Item> items{{&in->gpu, rootMatrix(pose, in->frame), pose.eye}};
+  std::vector<Renderer::Item> items{{&in->gpu, rootMatrix(pose, in->frame), pose.face}};
   for (const RenderItem& r : in->attachments.renderItems(pose, in->frame)) {
     GpuAsset* a = gpuAsset(in, r.asset);
     if (a && a->uploaded) items.push_back({&a->gpu, r.matrix, nullptr});

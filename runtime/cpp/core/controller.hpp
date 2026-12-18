@@ -22,7 +22,10 @@ class Controller {
   uint32_t accessoriesVersion() const { return accessoriesVersion_; }
   std::vector<int> behaviorAssets() const;
   PlayResult play(Motion motion, float speed, float intensity);
-  bool setExpression(int eye, std::optional<float> weight);
+  bool interact(const std::optional<Group>& group);
+  void setPointer(float yaw, float pitch);
+  bool setExpression(int face, std::optional<float> weight);
+  void setProfile(const Profile& profile);
   void stop();
   void setHalted(bool halted);
   void setReducedMotion(bool reduced);
@@ -30,11 +33,12 @@ class Controller {
 
   Pose pose() const;
   bool supports(Motion motion) const;
-  bool supportsExpression(int eye) const { return caps_.eye[eye]; }
+  bool supportsExpression(int face) const { return caps_.face[face]; }
   Activity activity() const { return activity_; }
   bool halted() const { return halted_; }
   bool reducedMotion() const { return reduced_; }
   const MotionConfig& config() const { return config_; }
+  const Profile& profile() const { return profile_; }
   std::vector<Event> takeEvents();
   uint32_t activityStarts() const { return activityStarts_; }
   Motion lastActivityStart() const { return lastActivityStart_; }
@@ -54,7 +58,16 @@ class Controller {
 
   struct Blend {
     MotionSample from;
-    float remaining[kChannelCount] = {0, 0, 0};
+    float remaining[kChannelCount] = {0, 0, 0, 0, 0};
+  };
+
+  struct GroupRun {
+    std::optional<Group> group;
+    size_t next = 0;
+    int live = 0;
+    bool started = false;
+    bool pending = false;
+    uint32_t run = 0;
   };
 
   enum class Timer : uint8_t { Off, WaitingTrack, Counting };
@@ -62,24 +75,28 @@ class Controller {
 
   void clearMotions();
   bool clockRuns() const { return !halted_; }
-  bool tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror);
+  bool tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror, uint32_t run);
   void cancelTrack(size_t index, bool snap);
   void cancelWhere(bool (*pred)(const Track&));
   void finishTrack(size_t index);
-  void onActivityTrackEnded(const Track& track);
+  void trackEnded(const Track& track);
   bool allowed(Motion motion) const;
   void enterActivity(Activity activity, bool playExit);
   void reloadBehavior();
   void applyBehaviorState();
   void beginGroup(Phase phase, const std::optional<Group>& group);
+  bool stepGroup(GroupRun& g, Source source);
   void advance();
   void startIdleTimer();
   void fireIdle();
+  float nextBlink();
+  bool bodyClaimed() const;
   MotionSample channels() const;
   float uniform(float lo, float hi);
 
   Capabilities caps_;
   MotionConfig config_;
+  Profile profile_;
   std::mt19937_64 rng_;
   Activity activity_ = Activity::None;
   bool halted_ = false;
@@ -87,11 +104,12 @@ class Controller {
 
   std::vector<Track> tracks_;
   Blend blend_;
-  std::optional<float> lock_[2];
+  std::optional<float> lock_[kFaceCount];
 
   float breathePhase_ = 0.0f;
   float floatPhase_ = 0.0f;
   float amplitude_[2] = {1.0f, 1.0f};
+  float tempo_[2] = {1.0f, 1.0f};
   float baseSpeed_[2] = {1.0f, 1.0f};
   float baseIntensity_[2] = {1.0f, 1.0f};
 
@@ -100,12 +118,9 @@ class Controller {
   uint32_t accessoriesVersion_ = 0;
 
   Phase phase_ = Phase::Idle;
-  std::optional<Group> group_;
-  size_t groupNext_ = 0;
-  int groupLive_ = 0;
-  bool groupStarted_ = false;
-  bool pendingAdvance_ = false;
-  uint32_t run_ = 0;
+  GroupRun activityGroup_;
+  GroupRun interaction_;
+  uint32_t runs_ = 0;
   uint32_t activityStarts_ = 0;
   Motion lastActivityStart_ = Motion::Breathe;
 
@@ -122,6 +137,10 @@ class Controller {
     float sink = 1.0f;
   };
   CurrentMood mood_;
+
+  float pointerTarget_[2] = {0.0f, 0.0f};
+  float pointer_[2] = {0.0f, 0.0f};
+  float pointerWeight_ = 1.0f;
 
   std::vector<Event> events_;
 };

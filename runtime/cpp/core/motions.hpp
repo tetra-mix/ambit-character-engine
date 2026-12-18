@@ -12,7 +12,7 @@ struct MotionDef {
 
 struct MotionSample {
   BodyOffset body;
-  float eye[2] = {0.0f, 0.0f};
+  float face[kFaceCount] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 inline constexpr float kBreathePeriod = 3.6f;

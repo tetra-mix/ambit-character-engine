@@ -13,7 +13,7 @@ export interface RuntimeModule {
   _ace_create(seed: number): number
   _ace_destroy(instance: number): void
   _ace_config(instance: number, jumpHeight: number, tiltDegrees: number): void
-  _ace_bind(instance: number, eye: number, node: number, target: number): void
+  _ace_bind(instance: number, face: number, node: number, target: number): void
   _ace_load(instance: number, bytes: number, size: number): number
   _ace_restore(instance: number): number
   _ace_message(instance: number): number
@@ -22,9 +22,9 @@ export interface RuntimeModule {
   _ace_clear_warnings(instance: number): void
   _ace_set_activity(instance: number, activity: number): void
   _ace_play(instance: number, motion: number, speed: number, intensity: number): number
-  _ace_set_expression(instance: number, eye: number, weight: number): number
+  _ace_set_expression(instance: number, face: number, weight: number): number
   _ace_supports(instance: number, motion: number): number
-  _ace_supports_expression(instance: number, eye: number): number
+  _ace_supports_expression(instance: number, face: number): number
   _ace_stop(instance: number): void
   _ace_set_halted(instance: number, halted: number): void
   _ace_set_reduced_motion(instance: number, reduced: number): void
@@ -35,6 +35,11 @@ export interface RuntimeModule {
   _ace_anchor(instance: number, name: number, node: number, transform: number): void
   _ace_warning_code(instance: number, index: number): number
   _ace_motion_channels(motion: number): number
+  _ace_motion_required(motion: number): number
+  _ace_motion_duration(motion: number): number
+  _ace_set_profile(instance: number, speed: number, intensity: number, idle: number, blink: number): void
+  _ace_interact(instance: number, data: number, count: number): number
+  _ace_pointer(instance: number, yaw: number, pitch: number): void
   _ace_behavior_slot(instance: number, slot: number, asset: number): void
   _ace_behavior_set(instance: number, activity: number, data: number, count: number): number
   _ace_behavior_reset(instance: number, activity: number): void

@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Ambit Character Engine v0.3 ���������</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+    <style>
+    body{max-width:940px;margin:auto;padding:4vw;font:16px/1.85 system-ui,sans-serif;color:#263743;background:#fffefa}h1,h2,h3{line-height:1.4;color:#124e51}h1{border-top:6px solid #19817b;padding-top:24px}h2{margin-top:3em;border-bottom:1px solid #b3ceca;padding-bottom:.4em}nav{padding:1em;background:#edf5f2;border-radius:14px}nav ul{list-style:none;padding:0;margin:0}a{color:#176761}table{border-collapse:collapse;width:100%;font-size:.92em}td,th{text-align:left;padding:.6em;border-bottom:1px solid #dae3e2;vertical-align:top;overflow-wrap:anywhere}th{background:#175458;color:white}tr:nth-child(even){background:#f2f6f4}code{font-size:.9em;overflow-wrap:anywhere}pre{white-space:pre-wrap;padding:1.2em;background:#edf3f4;border-radius:10px}strong{color:#984a25}img{width:100%}@media print{tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}body{font-size:10pt;padding:0}th{color:black}nav{display:none}}
+    </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Ambit Character Engine v0.3 ���������</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ambit-character-engine-v0.3-設計書"
+id="toc-ambit-character-engine-v0.3-設計書">Ambit Character Engine v0.3
+設計書</a>
+<ul>
+<li><a href="#利用者に提供するもの" id="toc-利用者に提供するもの">1.
+利用者に提供するもの</a>
+<ul>
+<li><a href="#組み込み例" id="toc-組み込み例">組み込み例</a></li>
+</ul></li>
+<li><a href="#範囲" id="toc-範囲">2. 範囲</a></li>
+<li><a href="#構成と互換性" id="toc-構成と互換性">3.
+構成と互換性</a></li>
+<li><a href="#動作カタログ" id="toc-動作カタログ">4. 動作カタログ</a>
+<ul>
+<li><a href="#共通の約束" id="toc-共通の約束">共通の約束</a></li>
+<li><a href="#追加-19-動作" id="toc-追加-19-動作">追加 19 動作</a></li>
+<li><a href="#眉" id="toc-眉">眉</a></li>
+<li><a href="#カタログ" id="toc-カタログ">カタログ</a></li>
+<li><a href="#描画範囲" id="toc-描画範囲">描画範囲</a></li>
+</ul></li>
+<li><a href="#割り込みと遷移" id="toc-割り込みと遷移">5.
+割り込みと遷移</a></li>
+<li><a href="#優先度" id="toc-優先度">6. 優先度</a></li>
+<li><a href="#character-profile" id="toc-character-profile">7. Character
+Profile</a>
+<ul>
+<li><a href="#モデル設定-version-3"
+id="toc-モデル設定-version-3">モデル設定 version 3</a></li>
+</ul></li>
+<li><a href="#interaction" id="toc-interaction">8. Interaction</a>
+<ul>
+<li><a href="#追従とドラッグ"
+id="toc-追従とドラッグ">追従とドラッグ</a></li>
+<li><a href="#止まっているとき"
+id="toc-止まっているとき">止まっているとき</a></li>
+<li><a href="#アクセシビリティ"
+id="toc-アクセシビリティ">アクセシビリティ</a></li>
+</ul></li>
+<li><a href="#asset-package" id="toc-asset-package">9. Asset
+Package</a></li>
+<li><a href="#package-の読み込み" id="toc-package-の読み込み">10.
+Package の読み込み</a></li>
+<li><a href="#react-sdk" id="toc-react-sdk">11. React SDK</a></li>
+<li><a href="#配布と導入" id="toc-配布と導入">12. 配布と導入</a></li>
+<li><a href="#エラーと警告" id="toc-エラーと警告">13.
+エラーと警告</a></li>
+<li><a href="#受け入れテスト" id="toc-受け入れテスト">14.
+受け入れテスト</a>
+<ul>
+<li><a href="#性能の記録" id="toc-性能の記録">性能の記録</a></li>
+</ul></li>
+<li><a href="#実装の配置" id="toc-実装の配置">15. 実装の配置</a></li>
+<li><a href="#付録-a-typescript-型定義"
+id="toc-付録-a-typescript-型定義">付録 A　TypeScript 型定義</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ambit-character-engine-v0.3-設計書">Ambit Character Engine v0.3
+設計書</h1>
+<p><strong>動作の追加・個性・ポインター反応・配布形式・React　｜　v0.2
+の上に足す差分設計</strong></p>
+<p>アプリは、55
+種類の動作、キャラクターごとの速さと大きさの個性、クリックやホバーへの反応を、設定と宣言だけで使える。キャラクターとアクセサリーは「manifest
+と GLB を置いたディレクトリ」で配れ、React からは 1
+つのコンポーネントで組み込める。動作の計算はこれまでどおり Wasm
+側で完結し、TypeScript はブラウザ入力と検査、React
+は薄い包みにとどめる。</p>
+<p>v0.1（<a href="../v0.1/Design.md">../v0.1/Design.md</a>）と v0.2（<a
+href="../v0.2/Design.md">../v0.2/Design.md</a>）のうち、ここで変えないものはそのまま有効とする。提供された実装
+RFC へのレビューと直した箇所は <a href="Review.md">Review.md</a>
+にまとめた。</p>
+<h2 id="利用者に提供するもの">1. 利用者に提供するもの</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>利用者の目的</th>
+<th>呼び出し</th>
+<th>画面で起きること</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>新しい動作を使う</td>
+<td><code>play("Backflip")</code>、Behavior の候補に
+<code>Wave</code></td>
+<td>宙返りや身体での挨拶など 19 種が増える</td>
+</tr>
+<tr class="even">
+<td>使える動作を調べる</td>
+<td><code>getMotionCatalog()</code></td>
+<td>55 種すべての時間・チャンネル・今のモデルで動くかが返る</td>
+</tr>
+<tr class="odd">
+<td>キャラクターの個性を変える</td>
+<td><code>setProfile({ animationSpeed: 0.8 })</code></td>
+<td>以後の動作がゆっくりになる。呼吸は 0.5 秒かけて追従する</td>
+</tr>
+<tr class="even">
+<td>クリックに反応させる</td>
+<td><code>interactions.configure({ enabled: true })</code></td>
+<td>クリックで小さく跳ね、ダブルクリックでまばたきする</td>
+</tr>
+<tr class="odd">
+<td>マウスを目で追わせる</td>
+<td><code>interactions.configure({ enabled: true, followPointer: true })</code></td>
+<td>ポインターの方へ少し向く</td>
+</tr>
+<tr class="even">
+<td>キャラクターを配布形式で読む</td>
+<td><code>Character.create({ canvas, package: "/cat/character.json" })</code></td>
+<td>manifest に書いたモデル・設定・個性で表示する</td>
+</tr>
+<tr class="odd">
+<td>React で使う</td>
+<td><code>&lt;AmbitCharacter package="/cat/character.json" activity={status} /&gt;</code></td>
+<td>状態の変更で Wasm を作り直さずに動きが変わる</td>
+</tr>
+</tbody>
+</table>
+<h3 id="組み込み例">組み込み例</h3>
+<div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;@character/runtime&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> character <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span>(<span class="st">&quot;canvas&quot;</span>)<span class="op">!,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  package<span class="op">:</span> <span class="st">&quot;/characters/cat/character.json&quot;</span><span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  profile<span class="op">:</span> { idleFrequency<span class="op">:</span> <span class="fl">1.5</span> }<span class="op">,</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">preload</span>(<span class="st">&quot;/accessories/glasses/accessory.json&quot;</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">interactions</span><span class="op">.</span><span class="fu">configure</span>({</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  enabled<span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  followPointer<span class="op">:</span> <span class="kw">true</span><span class="op">,</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  actions<span class="op">:</span> { click<span class="op">:</span> { mode<span class="op">:</span> <span class="st">&quot;sequence&quot;</span><span class="op">,</span> animations<span class="op">:</span> [{ animation<span class="op">:</span> <span class="st">&quot;Wave&quot;</span> }] } }<span class="op">,</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">on</span>(<span class="bu">event</span> <span class="kw">=&gt;</span> {</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="bu">event</span><span class="op">.</span><span class="at">type</span> <span class="op">===</span> <span class="st">&quot;interaction&quot;</span> <span class="op">&amp;&amp;</span> <span class="bu">event</span><span class="op">.</span><span class="at">interaction</span> <span class="op">===</span> <span class="st">&quot;doubleClick&quot;</span>) <span class="fu">openMenu</span>()</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Working&quot;</span>)</span></code></pre></div>
+<h2 id="範囲">2. 範囲</h2>
+<ul>
+<li><strong>必須</strong>　追加 19 動作と全 55
+動作のカタログ、割り込み時の連続性、Profile、Interaction（クリック・ダブルクリック・ホバー・長押し・ドラッグ・追従）、Asset
+Package の形式と読み込み、React コンポーネント、npm
+パッケージとしての導入。</li>
+<li><strong>対象外</strong>　外部モーション、汎用キーフレームエンジン、物理、モデル生成、Playground、CLI、レンダラーの刷新、メッシュ単位の当たり判定、パッケージのアーカイブやレジストリ、パッケージに
+Behavior を含めること（§9）。</li>
+</ul>
+<h2 id="構成と互換性">3. 構成と互換性</h2>
+<p>C++20・Emscripten・WebGL2
+の構成を続ける。新しい実行ループやシーングラフは作らない。</p>
+<pre><code>React（react/）→ TypeScript SDK（runtime/src）→ Wasm 境界
+                                   ↓
+  Activity・Interaction → Scheduler（cpp/core/controller）
+  Profile → 動作ライブラリ（cpp/core/motions）→ Mixer
+                                   ↓ Pose
+  Model・Anchor → Attachment Manager → Renderer</code></pre>
+<ul>
+<li>Profile は動作要求を始める時点（明示再生・Behavior・Interaction
+のすべて）で掛ける。</li>
+<li>Interaction の単発反応は Mixer に要求を出すだけで、Activity
+は変えない。</li>
+<li>装着物は最終 Pose
+を見るので、追加動作・遷移・ドラッグの傾きにもそのまま付いていく。</li>
+</ul>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>場所</th>
+<th>変更</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>runtime/cpp/core</code></td>
+<td>追加動作、眉チャンネル、Profile、Interaction
+の再生と追従、終了時の遷移</td>
+</tr>
+<tr class="even">
+<td><code>runtime/cpp/model</code></td>
+<td>眉のモーフ割り当て（式の番号を 2 から 4 に）</td>
+</tr>
+<tr class="odd">
+<td><code>runtime/cpp/wasm</code></td>
+<td>Profile・Interaction・カタログの受け渡し</td>
+</tr>
+<tr class="even">
+<td><code>runtime/src</code></td>
+<td>Profile の層、ポインター入力の判定、package の検査と読み込み</td>
+</tr>
+<tr class="odd">
+<td><code>react/</code></td>
+<td><code>@character/react</code>（React の包み）</td>
+</tr>
+<tr class="even">
+<td><code>runtime/test</code>・<code>react/test</code></td>
+<td>固定時計（native）・ブラウザ・SSR・npm 導入テスト</td>
+</tr>
+</tbody>
+</table>
+<p><strong>互換性</strong>　<code>Character.create</code>・<code>loadModel</code>・<code>setActivity</code>・<code>play</code>・<code>setExpression</code>・<code>pause</code>・<code>resume</code>・<code>stop</code>・<code>destroy</code>
+と v0.2 の <code>behaviors</code>・<code>accessories</code>
+は意味を変えない。version 1・2 の設定はそのまま読める（Profile
+は既定値）。Interaction は既定で無効で、v0.2
+のアプリがクリックで急に跳ねることはない。パッケージ名
+<code>@character/runtime</code> は変えない。</p>
+<h2 id="動作カタログ">4. 動作カタログ</h2>
+<p>動作 ID は文字列のまま公開し、C++ では列挙値に解決する。既存 36
+種の曲線と時間は v0.1・v0.2 のまま変えない。追加 19 種のうち
+RaiseABrow・Wave・Backflip・BarrelRoll は v0.1 で見送った候補、残り 15
+種は名前から設計したもので、他の製品の動きを再現するものではない。</p>
+<h3 id="共通の約束">共通の約束</h3>
+<ul>
+<li>時間は秒、移動はキャラクターの高さを 1 とした比、角度は度。yaw
+の正はキャラクターの左向き、pitch の正はうつむき、roll の正は v0.1 の
+CuriousTilt と同じ向き。</li>
+<li><code>S(u) = u²(3−2u)</code>（u は 0〜1
+に収める）、<code>H(u) = S(1−|2u−1|)</code>（0→1→0
+の山）、<code>E(t; a, b, d)</code> は a 秒で 0→1、終わりの b 秒で 1→0
+の台形。キーの間は S で補う。</li>
+<li>振幅は強さ（intensity）に比例し、時間は速さ（speed）で縮む。ミラーでは
+yaw・roll・横移動の符号と左右の目・眉が入れ替わる。</li>
+<li>評価は時刻・強さ・ミラー・モデル設定だけで決まる純粋関数で、毎フレーム乱数を引かない。</li>
+<li>全 55 動作は時刻 d で中立（移動 0、回転なし、倍率 1、目と眉
+0）に戻る。テストで全動作を確かめる。</li>
+<li>一周する回転は角度を連続に評価する（始点と終点の quaternion
+補間にはしない）。一周の角度は強さで縮めない（Pirouette・Backflip・BarrelRoll・BusyAugerWalk）。縮めると強さ
+0.5
+で半回転のまま終わり、終了時に跳ぶため。強さは高さと横移動だけに掛ける。v0.2
+の Pirouette はこの点を直した（強さ 1 の出力は同じ）。</li>
+</ul>
+<h3 id="追加-19-動作">追加 19 動作</h3>
+<p>B は身体、E は目、Br は眉。値は intensity 1・speed 1 のとき。</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>時間</th>
+<th>ch</th>
+<th>動き</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RaiseABrow</td>
+<td>1.2</td>
+<td>Br</td>
+<td>片眉 0→0.8（0.25 秒）→保持（0.85
+秒まで）→0。左眉を使い、左がなければ右。両方なければ unsupported</td>
+</tr>
+<tr class="even">
+<td>Wave</td>
+<td>1.8</td>
+<td>B</td>
+<td>roll 9°·sin(2π·2t)·H(t/d)。手がなくても身体を揺らして挨拶する</td>
+</tr>
+<tr class="odd">
+<td>Backflip</td>
+<td>1.5</td>
+<td>B</td>
+<td>pitch −360°·S(t/d)、高さ jumpHeight·H(t/d)、1.25→1.4 秒で縦倍率 0.92
+に沈んで 1.5 秒で戻る</td>
+</tr>
+<tr class="even">
+<td>BarrelRoll</td>
+<td>1.4</td>
+<td>B</td>
+<td>roll 360°·S(t/d)、高さ 0.4·jumpHeight·H(t/d)</td>
+</tr>
+<tr class="odd">
+<td>TraceATriangle</td>
+<td>2.4</td>
+<td>B</td>
+<td>位置 (0,0)→(−0.06,0.03)→(0,0.10)→(0.06,0.03)→(0,0)、各辺 0.6 秒</td>
+</tr>
+<tr class="even">
+<td>LowSweep</td>
+<td>1.8</td>
+<td>B</td>
+<td>x を −0.08→+0.08、pitch 12°、全体を E(0.3,0.4) で包む</td>
+</tr>
+<tr class="odd">
+<td>BankAtTheEdge</td>
+<td>1.6</td>
+<td>B</td>
+<td>x 0.08、roll −18°、E(0.4,0.4)</td>
+</tr>
+<tr class="even">
+<td>Unfold</td>
+<td>1.5</td>
+<td>B</td>
+<td>縦倍率 1→0.84（0.3 秒）→1.10（1.2 秒）→1</td>
+</tr>
+<tr class="odd">
+<td>BlossieLookAround</td>
+<td>2.6</td>
+<td>B</td>
+<td>yaw 0→−18°（0.5）→18°（1.2）→−8°（1.8、2.2 まで保持）→0、pitch
+−5°·E(0.3,0.4)</td>
+</tr>
+<tr class="even">
+<td>StudyFindTheMiddle</td>
+<td>2.4</td>
+<td>B</td>
+<td>yaw 0→−18°（0.6）→18°（1.3）→0（1.8）、pitch 1.6→1.85 で 8°、2.15
+まで保持、2.4 で 0</td>
+</tr>
+<tr class="odd">
+<td>StudyFactorDown</td>
+<td>2.1</td>
+<td>B</td>
+<td>pitch 5°・10°・15° の 3 段（各 0.25 秒で移り 0.25 秒保持）、1.5→2.1
+で 0</td>
+</tr>
+<tr class="even">
+<td>StudyOddOneLeft</td>
+<td>1.8</td>
+<td>B+E</td>
+<td>yaw −20°、roll 8°、左目 0.35（目は任意）、E(0.3,0.4)</td>
+</tr>
+<tr class="odd">
+<td>WorkCountThrough</td>
+<td>2.0</td>
+<td>B</td>
+<td>pitch 7°·H の山を 0.4 秒ごとに 4 回、1.6 秒以降は中立</td>
+</tr>
+<tr class="even">
+<td>WorkProofTwoColumns</td>
+<td>2.8</td>
+<td>B</td>
+<td>yaw −15° と +15° を交互に 4 回（各 0.3 秒で移り 0.3
+秒保持）、2.45→2.8 で 0、pitch 8°·E(0.4,0.4)</td>
+</tr>
+<tr class="odd">
+<td>WorkWorkTheEraser</td>
+<td>1.6</td>
+<td>B</td>
+<td>x 0.035·sin(2π·3t)·H(t/d)、pitch 10°·H(t/d)</td>
+</tr>
+<tr class="even">
+<td>WorkUnderline</td>
+<td>1.6</td>
+<td>B</td>
+<td>x を −0.07→+0.07、pitch 10°、E(0.3,0.3)</td>
+</tr>
+<tr class="odd">
+<td>PulseTwoTicksAndAHold</td>
+<td>1.6</td>
+<td>B</td>
+<td>縦倍率 1+0.045·g。g は 0.3 秒の山を 2 回、0.6→0.7 で 1、1.2
+まで保持、1.6 で 0</td>
+</tr>
+<tr class="even">
+<td>BusyTwoLaneDash</td>
+<td>2.0</td>
+<td>B</td>
+<td>x 0→0.09→−0.09→0.09→0（各 0.5 秒）、roll は進む向きへ最大 10°
+傾く（区間の速さに比例）</td>
+</tr>
+<tr class="odd">
+<td>BusyAugerWalk</td>
+<td>2.4</td>
+<td>B</td>
+<td>yaw 360°·S(t/d)、x 0.05·sin(2πt/d)、高さ 0.04·H(t/d)</td>
+</tr>
+</tbody>
+</table>
+<p>宙返りの高さは固定値ではなく <code>motion.jumpHeight</code>
+に比例させ、跳ねる動作と同じ高さを上限にする。</p>
+<h3 id="眉">眉</h3>
+<p><code>setExpression</code> の対象に
+<code>browLeft</code>・<code>browRight</code> を足し、設定の
+<code>expressions</code> で目と同じ形式のモーフ割り当てを書く（§7 の
+version
+3）。眉は身体・左目・右目と別のチャンネル（左眉・右眉）を持ち、優先度と固定の規則は目と同じ。自動まばたきと構え（posture）の目の閉じ具合は眉に掛からない。RaiseABrow
+は始める時点で使う眉を 1
+つ決め（ミラーなら右を先に見る）、その眉が固定されていれば
+<code>blocked</code>
+になる（反対の眉には移らない）。<code>Expression</code> の型に 2
+つ増えるので、TypeScript で <code>Expression</code> を網羅する switch
+を書いているアプリは型の更新が要る。</p>
+<h3 id="カタログ">カタログ</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> MotionInfo {</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  motion<span class="op">:</span> Motion</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  duration<span class="op">:</span> <span class="dt">number</span>                <span class="co">// 秒。Breathe・Float は 0（続けて動く）</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  channels<span class="op">:</span> Channel[]             <span class="co">// &#39;body&#39; | &#39;eyeLeft&#39; | &#39;eyeRight&#39; | &#39;browLeft&#39; | &#39;browRight&#39;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  requires<span class="op">:</span> Channel[]             <span class="co">// 無いと unsupported になるチャンネル</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  supported<span class="op">:</span> <span class="dt">boolean</span>              <span class="co">// 今のモデルで再生できるか</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">getMotionCatalog</span>()<span class="op">:</span> MotionInfo[]   <span class="co">// 55 件、Motion の定義順</span></span></code></pre></div>
+<p><code>getAnimations()</code> は従来どおり今のモデルで再生できる ID
+だけを返す。RaiseABrow の <code>requires</code> は <code>[]</code>
+とし、どちらかの眉があれば <code>supported</code> になる。</p>
+<h3 id="描画範囲">描画範囲</h3>
+<p>枠（正射影の範囲）はモデルと装着物の大きさに加え、全動作の最大の動きを先に見込んで決め、動作の再生中に変えない。</p>
+<ul>
+<li>回転は中心の周りなので、一周する動作も外接球の半径に収まる。</li>
+<li>上方向の余白は <code>max(jumpHeight, 0.10)</code>（0.10 は
+TraceATriangle と DriftUp の高さ）。</li>
+<li>横方向の余白は 0.09（BusyTwoLaneDash
+の最大横移動）を左右に足す。</li>
+<li>Profile と reduced motion
+は振幅を小さくする方向にしか働かない（§7）ので、余白は強さ 1
+で決めれば足りる。</li>
+</ul>
+<h2 id="割り込みと遷移">5. 割り込みと遷移</h2>
+<p>v0.1 の割り込み補間（身体 120 ms、目 40 ms）を、眉にも同じ 40 ms
+で広げる。新しいエンジンは作らない。</p>
+<pre><code>割り込み時：そのチャンネルの今の出力（補間中なら補間後の値）を from に保存
+毎フレーム：w = S(経過 / 補間時間)
+  移動     mix(from, 新しい出力, w)
+  回転     slerp（短い方の弧）
+  縦倍率・拡大  exp(mix(log from, log 新しい出力, w))</code></pre>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>状況</th>
+<th>扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>通常終了</td>
+<td>全動作が中立で終わるので補間しない</td>
+</tr>
+<tr class="even">
+<td>割り込み</td>
+<td>上の式。補間中にさらに割り込まれたら、その時点の補間後の値を新しい
+from にする</td>
+</tr>
+<tr class="odd">
+<td>Activity 変更</td>
+<td>Behavior が始めた動作だけを取り消す。明示再生と Interaction
+は続く</td>
+</tr>
+<tr class="even">
+<td>表情固定</td>
+<td>対象の目・眉の動作を取り消して固定。解除は 40 ms で今の動作へ</td>
+</tr>
+<tr class="odd">
+<td>pause・hidden</td>
+<td>時計と補間を止める。再開の最初のフレームは dt = 0</td>
+</tr>
+<tr class="even">
+<td>stop</td>
+<td>補間せず中立へ戻す</td>
+</tr>
+<tr class="odd">
+<td>モデル交換</td>
+<td>前のモデルの姿勢を持ち越さず、継続の状態から始める</td>
+</tr>
+</tbody>
+</table>
+<p>呼吸と浮遊の位相は Activity を変えても初期化しない。明示再生の
+<code>start</code> と <code>end</code> は 1 対 1 で、取り消しの
+<code>end</code>（cancelled）は次の <code>start</code> より先に届く。dt
+の上限 0.1 秒は変えない。</p>
+<h2 id="優先度">6. 優先度</h2>
+<table>
+<thead>
+<tr class="header">
+<th>優先</th>
+<th>出どころ</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5</td>
+<td>表情固定</td>
+<td><code>setExpression</code>（目・眉）</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>明示再生</td>
+<td><code>play</code></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Interaction</td>
+<td>クリックなどへの単発反応</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>活動状態</td>
+<td>Behavior の onEnter・idle・onExit</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>自動まばたき</td>
+<td>3〜7 秒ごとの両目のまばたき</td>
+</tr>
+</tbody>
+</table>
+<p>同じチャンネルを使う動作は、優先が同じか高いときだけ前の動作を取り消して始まる。低いときは始まらない（<code>blocked</code>）。番号は順序だけを表し、公開
+API には出ない。</p>
+<p>追従とドラッグの傾き（§8）は単発の動作ではなく、身体の出力に上から掛ける回転で、上の表には入らない。</p>
+<h2 id="character-profile">7. Character Profile</h2>
+<p>Profile はキャラクターの性格を表す倍率で、どの動作を選ぶかは Behavior
+が決める。別のスケジューラーは作らない。</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> CharacterProfile {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  animationSpeed<span class="op">?:</span> <span class="dt">number</span>      <span class="co">// 0.5〜2</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  animationIntensity<span class="op">?:</span> <span class="dt">number</span>  <span class="co">// 0〜1.5</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  idleFrequency<span class="op">?:</span> <span class="dt">number</span>       <span class="co">// 0.25〜4</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  blinkFrequency<span class="op">?:</span> <span class="dt">number</span>      <span class="co">// 0.25〜4</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">setProfile</span>(profile)   <span class="co">// 部分更新</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">getProfile</span>()          <span class="co">// 4 項目すべての実効値</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="fu">resetProfile</span>()        <span class="co">// 実行時の指定を捨てる</span></span></code></pre></div>
+<ul>
+<li>すべて既定 1。既定のままなら v0.2 と同じ出力になる。</li>
+<li>動作の実効値は
+<code>speed = clamp(要求 × animationSpeed, 0.25, 3)</code>、<code>intensity = clamp(要求 × animationIntensity, 0, 1)</code>。強さは
+1 を超えない。1.5 は「控えめに指定された要求（例
+0.6）を持ち上げる」ためにある。<code>motion.jumpHeight</code>・<code>tiltDegrees</code>
+はモデル固有の振幅としてそのまま使う。</li>
+<li>Behavior の継続の間隔は設定値を <code>idleFrequency</code>
+で割り、自動まばたきの間隔（3〜7 秒）は <code>blinkFrequency</code>
+で割る。</li>
+<li>単発の動作の速さと強さは始めた時点で決まり、途中で Profile
+を変えても跳ばない。呼吸と浮遊の速さと強さは 0.5
+秒で新しい値に寄せ、位相は保つ。<code>play("Breathe", { speed })</code>
+で変えた速さも同じく 0.5 秒で寄せる（v0.2
+ではすぐ切り替わっていた）。待っている継続とまばたきの残り時間は
+<code>旧倍率 / 新倍率</code> を掛けて換算する。</li>
+<li>値の決まり方は、実行時の <code>setProfile</code> ＞
+<code>create</code> の <code>profile</code> ＞ モデル設定の
+<code>profile</code> ＞ 既定値（項目ごと）。<code>resetProfile</code>
+は実行時の指定だけを捨てる。モデル交換ではモデル設定の層だけを入れ替え、実行時の指定は残す。</li>
+<li>未知の項目・数でない値・範囲外は
+<code>RangeError</code>（未知の項目は
+<code>TypeError</code>）で、何も変えない。</li>
+</ul>
+<h3 id="モデル設定-version-3">モデル設定 version 3</h3>
+<p>version 2 に <code>profile</code> と眉の割り当てを足したもの。version
+1・2 に <code>profile</code> や
+<code>browLeft</code>・<code>browRight</code> を書くと
+<code>INVALID_CONFIG</code>。</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;expressions&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;blinkLeft&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;Blink.L&quot;</span> <span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;browLeft&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;target&quot;</span><span class="fu">:</span> <span class="st">&quot;BrowUp.L&quot;</span> <span class="fu">}</span><span class="ot">]</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;profile&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;animationSpeed&quot;</span><span class="fu">:</span> <span class="fl">0.9</span> <span class="fu">},</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;anchors&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;face&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">12</span><span class="ot">,</span> <span class="dv">395</span><span class="ot">]</span> <span class="fu">}</span> <span class="fu">}</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<h2 id="interaction">8. Interaction</h2>
+<p>DOM の Pointer Events を TypeScript
+が受けて判定し、正規化した値と種別を C++ に渡す。Canvas 全体を 1
+つの対象として扱い、メッシュ単位の当たり判定はしない。</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> Interaction <span class="op">=</span> <span class="st">&quot;click&quot;</span> <span class="op">|</span> <span class="st">&quot;doubleClick&quot;</span> <span class="op">|</span> <span class="st">&quot;pointerEnter&quot;</span> <span class="op">|</span> <span class="st">&quot;pointerLeave&quot;</span> <span class="op">|</span> <span class="st">&quot;longPress&quot;</span> <span class="op">|</span> <span class="st">&quot;dragStart&quot;</span> <span class="op">|</span> <span class="st">&quot;dragEnd&quot;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> InteractionConfig {</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  enabled<span class="op">?:</span> <span class="dt">boolean</span>        <span class="co">// 既定 false</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  actions<span class="op">?:</span> <span class="bu">Partial</span><span class="op">&lt;</span><span class="bu">Record</span><span class="op">&lt;</span>Interaction<span class="op">,</span> AnimationGroup <span class="op">|</span> <span class="dt">null</span><span class="op">&gt;&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  followPointer<span class="op">?:</span> <span class="dt">boolean</span>  <span class="co">// 既定 false</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  drag<span class="op">?:</span> <span class="dt">boolean</span>           <span class="co">// 既定 false</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">interactions</span><span class="op">.</span><span class="fu">configure</span>(config)  <span class="co">// 書いたキーだけ変える</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">interactions</span><span class="op">.</span><span class="fu">get</span>()              <span class="co">// 今の設定（actions は 7 種すべて）</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>character<span class="op">.</span><span class="at">interactions</span><span class="op">.</span><span class="fu">reset</span>()            <span class="co">// 既定に戻す（無効に戻る）</span></span></code></pre></div>
+<p><code>AnimationGroup</code> は v0.2 と同じ sequence・parallel
+の型で、検査も同じ（<code>INVALID_BEHAVIOR</code>）。<code>actions</code>
+の各キーは既定を置き換え、<code>null</code> はその反応を無くす。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>入力</th>
+<th>既定の反応</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>click</td>
+<td>LittleHop</td>
+<td>押してから離すまで 500 ms 未満、移動 8 CSS px 未満</td>
+</tr>
+<tr class="even">
+<td>doubleClick</td>
+<td>DoubleBlink</td>
+<td>2 回目の押下が 1 回目の離しから 300 ms 以内</td>
+</tr>
+<tr class="odd">
+<td>pointerEnter</td>
+<td>CuriousTilt</td>
+<td>マウスとペンだけ（タッチは無視）</td>
+</tr>
+<tr class="even">
+<td>pointerLeave</td>
+<td>なし</td>
+<td>追従の目標を中立へ</td>
+</tr>
+<tr class="odd">
+<td>longPress</td>
+<td>EyesClosed</td>
+<td>押したまま 500 ms、移動 8 px 未満</td>
+</tr>
+<tr class="even">
+<td>dragStart・dragEnd</td>
+<td>なし</td>
+<td><code>drag</code> が有効なとき、押したまま 8 px
+動かすと開始。離す・取り消しで終了</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>doubleClick に反応がある（<code>null</code> でない）ときだけ、click
+は 300 ms 待ってから確定する。doubleClick に反応がなければ doubleClick
+は判定せず、素早い 2 回の押下は click 2 回になる。</li>
+<li>長押しとドラッグが成立したら、その押下で click
+は出ない。ドラッグが無効なら、8 px
+動いた時点でその押下は何にもならない。</li>
+<li>複数の指は最初の primary pointer だけを見る。</li>
+<li>認識した入力は、反応の有無にかかわらずイベント
+<code>{ type: "interaction", interaction }</code> で知らせる。Canvas の
+DOM イベントの伝播は止めない。</li>
+<li>新しい単発反応は、まだ動いている前の Interaction
+の反応を取り消して始まる。</li>
+</ul>
+<h3 id="追従とドラッグ">追従とドラッグ</h3>
+<ul>
+<li>追従はポインターの位置を Canvas の
+<code>getBoundingClientRect</code> で [−1, 1] に直し、yaw ±12°・pitch
+±8° を目標にする。マウスとペンだけで、Canvas から出たら目標は中立。</li>
+<li>ドラッグは押下位置からの差分を Canvas の幅と高さで割り、yaw
+±20°・pitch ±12° を目標にする（追従より優先）。離すと目標は中立。</li>
+<li>目標は範囲に収めてから、<code>a = 1 − exp(−dt / 0.10)</code>
+で毎フレーム近づける（固定時計で検査できるよう C++ で計算）。</li>
+<li>この回転は身体の出力の上に掛ける。明示再生か Interaction
+の反応が身体を使っている間は、掛け具合を 120 ms で 0
+に下げ、終われば戻す。Behavior の動作とは重ねる。</li>
+<li>タッチのスクロールを妨げないため、Canvas の
+<code>touch-action</code> は <code>drag</code> が有効な間だけ
+<code>none</code> にし、無効にすると元の値に戻す。pointer capture
+もドラッグ中だけ使い、<code>pointerup</code>・<code>pointercancel</code>・<code>lostpointercapture</code>
+で必ず放す。</li>
+</ul>
+<h3 id="止まっているとき">止まっているとき</h3>
+<p>pause・hidden・コンテキスト喪失・destroy・無効化では、押下中・ドラッグ中・click
+の確定待ちを捨て、目標を中立にする。止まっている間の入力は反応を予約しない（イベントも出さない）。reduced
+motion では追従とドラッグの傾きを止め、単発反応の身体の動作は Behavior
+と同じく飛ばす（目の動作だけが動く）。</p>
+<h3 id="アクセシビリティ">アクセシビリティ</h3>
+<p>Canvas をアプリの操作の唯一の手段にしない。React の
+<code>onClick</code>
+を使う場合も、キーボードで押せるボタンを外に置けるよう、コンポーネントはフォーカスやキー操作を奪わない。</p>
+<h2 id="asset-package">9. Asset Package</h2>
+<p>配布の単位は「manifest と GLB
+を置いたディレクトリ」。独自アーカイブ、レジストリ、モデル制作の機能は持たない。URL
+の直接指定（v0.2 の <code>model</code> +
+<code>config</code>）と併用できる。</p>
+<pre><code>cat/character.json      cat/model.glb      cat/thumbnail.png（任意）  cat/LICENSE（任意）
+glasses/accessory.json  glasses/model.glb  glasses/LICENSE（任意）</code></pre>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;packageVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;kind&quot;</span><span class="fu">:</span> <span class="st">&quot;character&quot;</span><span class="fu">,</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;cat&quot;</span><span class="fu">,</span> <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Cat&quot;</span><span class="fu">,</span> <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;./model.glb&quot;</span><span class="fu">,</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;license&quot;</span><span class="fu">:</span> <span class="st">&quot;CC-BY-4.0&quot;</span><span class="fu">,</span> <span class="dt">&quot;licenseFile&quot;</span><span class="fu">:</span> <span class="st">&quot;./LICENSE&quot;</span><span class="fu">,</span> <span class="dt">&quot;thumbnail&quot;</span><span class="fu">:</span> <span class="st">&quot;./thumbnail.png&quot;</span><span class="fu">,</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;config&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">&quot;profile&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;animationSpeed&quot;</span><span class="fu">:</span> <span class="fl">0.8</span> <span class="fu">},</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>              <span class="dt">&quot;anchors&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;face&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">12</span><span class="ot">,</span> <span class="dv">395</span><span class="ot">]</span> <span class="fu">}</span> <span class="fu">}</span> <span class="fu">}</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;packageVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;kind&quot;</span><span class="fu">:</span> <span class="st">&quot;accessory&quot;</span><span class="fu">,</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;glasses&quot;</span><span class="fu">,</span> <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Glasses&quot;</span><span class="fu">,</span> <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;./model.glb&quot;</span><span class="fu">,</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;anchor&quot;</span><span class="fu">:</span> <span class="st">&quot;face&quot;</span><span class="fu">,</span> <span class="dt">&quot;slot&quot;</span><span class="fu">:</span> <span class="st">&quot;eyewear&quot;</span><span class="fu">,</span> <span class="dt">&quot;followMode&quot;</span><span class="fu">:</span> <span class="st">&quot;rigid&quot;</span><span class="fu">,</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;transform&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">0</span><span class="ot">,</span> <span class="dv">10</span><span class="ot">]</span> <span class="fu">},</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;license&quot;</span><span class="fu">:</span> <span class="st">&quot;CC-BY-4.0&quot;</span><span class="fu">,</span> <span class="dt">&quot;licenseFile&quot;</span><span class="fu">:</span> <span class="st">&quot;./LICENSE&quot;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<ul>
+<li><code>packageVersion</code>・<code>kind</code>・<code>id</code>・<code>model</code>
+は必須。<code>name</code>・<code>license</code>・<code>licenseFile</code>・<code>thumbnail</code>
+は任意で、ランタイムは取得しない（配布物の権利表示のための項目）。</li>
+<li><code>config</code>
+は設定そのもの（オブジェクト）か、同じディレクトリの JSON
+への相対パス。無ければ <code>{ "version": 1 }</code>。</li>
+<li>アクセサリーの項目は v0.2 の Asset
+定義（<code>anchor</code>・<code>slot</code>・<code>transform</code>・<code>followMode</code>）と同じ。</li>
+<li><code>packageVersion</code> と設定の <code>version</code>
+は別々に数える。<code>id</code>
+はパッケージの中での名前で、世界で一意である必要はない。アクセサリーの
+<code>id</code> は v0.2 の Asset ID になる。</li>
+<li>例のライセンスは説明用で、実際の配布物では作者の権利に従って書く。</li>
+<li>Behavior
+はパッケージに含めない。どの状態で何をするかはアプリの体験の設計で、キャラクター素材の性質ではないため。Profile
+はキャラクターの性格なので含める。</li>
+</ul>
+<h2 id="package-の読み込み">10. Package の読み込み</h2>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Character<span class="op">.</span><span class="fu">create</span>({ canvas<span class="op">,</span> package<span class="op">:</span> <span class="st">&quot;/cat/character.json&quot;</span> })</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="fu">loadPackage</span>(<span class="st">&quot;/dog/character.json&quot;</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">preload</span>(<span class="st">&quot;/glasses/accessory.json&quot;</span>)   <span class="co">// v0.2 の preload が manifest も受ける</span></span></code></pre></div>
+<ul>
+<li><code>package</code> と <code>model</code>・<code>config</code>
+は一緒に書けない（<code>TypeError</code>）。</li>
+<li>manifest の URL は明示する（ディレクトリから推測しない）。相対 URL
+は <code>document.baseURI</code> から、manifest の中の参照は
+<code>new URL(参照, manifest の URL)</code> で解決する。</li>
+<li>http・https だけを受ける。manifest の中の参照は、manifest と同じ
+origin で、manifest のディレクトリの下に限る（<code>..</code>
+で外に出る参照、<code>data:</code>・<code>blob:</code>、別 origin は
+<code>INVALID_PACKAGE</code>）。リダイレクトされた応答も、最終 URL
+が同じ規則を満たすか確かめる。</li>
+<li>manifest は 1 MiB まで（<code>accessories.preload</code> が URL
+から読む JSON も同じ上限）。GLB はキャラクター 256 MB、アクセサリー 64
+MB（既存の上限）。</li>
+<li><code>accessories.preload(url)</code> は、読んだ JSON に
+<code>kind</code> か <code>packageVersion</code> があれば
+manifest、なければ v0.2 の Asset 定義として扱う。JSON
+として読めないときは、どちらか分からないので v0.2 と同じ
+<code>INVALID_ATTACHMENT</code> になる。</li>
+<li>取得は fetch の既定（認証情報は same-origin）に従い、CORS
+はブラウザの規則に任せる。パッケージの中のコードは実行しない（JSON と
+GLB しか読まない）。</li>
+<li>manifest
+の形・kind・version・必須項目・URL・設定をすべて検査してから GLB
+を取得する。</li>
+</ul>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>エラー</th>
+<th>いつ</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>INVALID_PACKAGE</code></td>
+<td>JSON でない、1 MiB 超、kind・packageVersion・必須項目・参照先の URL
+が不正</td>
+</tr>
+<tr class="even">
+<td><code>FETCH_FAILED</code></td>
+<td>取得の失敗、CORS、HTTP のエラー</td>
+</tr>
+<tr class="odd">
+<td><code>INVALID_CONFIG</code></td>
+<td>中の設定の検査に失敗</td>
+</tr>
+<tr class="even">
+<td><code>INVALID_MODEL</code>・<code>UNSUPPORTED_MODEL</code></td>
+<td>既存の GLB の規則に反する</td>
+</tr>
+<tr class="odd">
+<td><code>AbortError</code>（DOMException）</td>
+<td>新しい <code>loadModel</code>・<code>loadPackage</code>、または
+<code>destroy</code> で取り消された</td>
+</tr>
+</tbody>
+</table>
+<p><code>loadPackage</code> と <code>loadModel</code>
+は同じ世代番号を使い、最後に呼ばれたものだけが反映される。失敗しても、モデル・Profile・Behavior・装着は変わらない。成功したときの装着の引き継ぎは
+v0.2 の <code>loadModel</code> と同じ（同じ名前の Anchor に移す）。</p>
+<h2 id="react-sdk">11. React SDK</h2>
+<p><code>react/</code> に <code>@character/react</code> を置く。React
+18・19 を peer dependency にし、<code>@character/runtime</code> は React
+に依存しない。</p>
+<pre class="tsx"><code>interface AmbitCharacterProps {
+  model?: Model; config?: Config; package?: string
+  activity?: Activity
+  profile?: CharacterProfile
+  behaviors?: Partial&lt;Record&lt;Activity, BehaviorDefinition&gt;&gt;
+  accessories?: Record&lt;string, AttachmentOptions | null&gt;   // キーは Slot
+  interactions?: InteractionConfig
+  fps?: 30 | 60
+  paused?: boolean
+  onReady?: (character: Character) =&gt; void
+  onError?: (error: Error) =&gt; void
+  onEvent?: (event: RuntimeEvent) =&gt; void
+  onClick?: React.MouseEventHandler&lt;HTMLCanvasElement&gt;
+  className?: string; style?: React.CSSProperties
+}
+const AmbitCharacter: React.ForwardRefExoticComponent&lt;AmbitCharacterProps &amp; React.RefAttributes&lt;Character | null&gt;&gt;
+
+&lt;AmbitCharacter package=&quot;/cat/character.json&quot; activity={status} profile={{ animationSpeed: 0.8 }} /&gt;</code></pre>
+<ul>
+<li>描画時は <code>&lt;canvas&gt;</code>
+を返すだけで、<code>window</code>・<code>document</code>
+に触れない。<code>@character/runtime</code> も effect の中で動的 import
+するので、SSR でそのまま読み込める。</li>
+<li>作成は Canvas のマウント時に 1 回。StrictMode の mount → cleanup →
+mount では、1 回目の effect は runtime の動的 import
+を待つ間に取り消されるので作成まで進まない。古い作成が後から終わった場合も直ちに
+<code>destroy</code> し、生きているインスタンスは常に 1 つ。</li>
+<li>作成中に変わった props
+は最新の値を覚えておき、作成後にまとめて反映する。</li>
+<li><code>model</code>・<code>config</code>・<code>package</code>
+の変更は <code>loadModel</code>・<code>loadPackage</code>
+を呼ぶ。<code>activity</code>・<code>profile</code>・<code>behaviors</code>・<code>accessories</code>・<code>interactions</code>・<code>paused</code>
+の変更では Wasm を作り直さない。<code>fps</code>
+はマウント時の値で決まる。</li>
+<li><code>accessories</code> は Slot ごとに差分を取り、値が変わった Slot
+だけ <code>equip</code>、<code>null</code> か消えたキーは
+<code>unequip</code>。</li>
+<li><code>behaviors</code> は Activity ごとに差分を取り、消えたキーは
+<code>reset</code>。</li>
+<li><code>profile</code> と <code>interactions</code> は props
+を完全な指定として扱う（<code>resetProfile</code> →
+<code>setProfile</code>、<code>reset</code> → <code>configure</code>
+を同じフレームの中で行う）。消えた項目はモデル設定と既定に戻る。そのため
+<code>profile</code> は <code>create</code> の
+<code>profile</code>（resetProfile
+で消えない層）には渡さず、実行時の層だけで扱う。</li>
+<li><code>paused</code> は SDK
+の停止理由（<code>pause</code>・<code>resume</code>）だけを動かす。タブの非表示などほかの停止理由とは独立している。</li>
+<li>コールバックは最新の値を参照し、変わっても作り直さない。ref
+は生きている <code>Character</code> か <code>null</code>。</li>
+<li>アンマウントで購読の解除、取得の取り消し、<code>destroy</code>（GPU
+資源の解放）を行う。</li>
+<li>非同期の失敗（作成・読み込み・装着）は <code>onError</code>
+に渡す。<code>AbortError</code> は渡さない。</li>
+</ul>
+<h2 id="配布と導入">12. 配布と導入</h2>
+<ul>
+<li><code>@character/runtime</code> は
+ESM・型定義・Wasm・依存ライセンス表（<code>THIRD_PARTY_LICENSES.md</code>）を含める。</li>
+<li><code>@character/react</code> は
+ESM・型定義を含め、<code>@character/runtime</code>・<code>react</code>
+を peer dependency にする。</li>
+<li><code>npm pack</code> で作った 2 つの tarball
+を、別ディレクトリの新しいアプリに入れ、型検査し、バンドラー（esbuild）で組み、ブラウザで表示できることをテストする（§14）。</li>
+<li><code>runtime.mjs</code> は
+<code>new URL("./runtime.wasm", import.meta.url)</code> で Wasm
+を読む。Vite などはこの形を見て <code>runtime.wasm</code>
+を出力に含めるが、esbuild は含めないので、バンドルの隣に
+<code>runtime.wasm</code> を置く。</li>
+</ul>
+<h2 id="エラーと警告">13. エラーと警告</h2>
+<p>v0.2 の <code>ErrorCode</code> に <code>INVALID_PACKAGE</code>
+を足す。Interaction の <code>actions</code> の検査失敗は
+<code>INVALID_BEHAVIOR</code>、Profile の値は
+<code>RangeError</code>・<code>TypeError</code>。イベントに
+<code>{ type: "interaction"; interaction: Interaction }</code>
+を足す。</p>
+<h2 id="受け入れテスト">14. 受け入れテスト</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>テスト</th>
+<th>合格条件</th>
+<th>方法</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>動作</td>
+<td>55 件すべてに定義と曲線があり、時刻 d で中立。眉のないモデルで
+RaiseABrow が unsupported。既存 36 件の値が v0.2 と一致</td>
+<td>native</td>
+</tr>
+<tr class="even">
+<td>枠</td>
+<td>全動作のどの時刻でも、外接球が枠からはみ出さない</td>
+<td>native</td>
+</tr>
+<tr class="odd">
+<td>遷移</td>
+<td>割り込みの前後で 1
+フレームの姿勢差が補間なしの場合より小さい。補間中の再割り込みで跳ばない。cancelled
+が次の start より先</td>
+<td>native</td>
+</tr>
+<tr class="even">
+<td>Profile</td>
+<td>既定値で v0.2
+と同じ出力。速さ・強さ・継続間隔・まばたき間隔がそれぞれ倍率どおり。範囲外は拒否して変えない。途中の変更で位相が飛ばない</td>
+<td>native・unit</td>
+</tr>
+<tr class="odd">
+<td>Interaction の判定</td>
+<td>click と doubleClick が二重に出ない、長押し後に click
+が出ない、ドラッグ中に Canvas 外へ出ても終わる、cancel
+で状態が残らない、タッチのスクロールを止めない、Activity
+が変わらない、destroy でリスナーが外れる</td>
+<td>browser</td>
+</tr>
+<tr class="even">
+<td>Interaction の合成</td>
+<td>反応が Behavior より優先され play より劣後。追従が play
+の間は効かず、終わると戻る</td>
+<td>native</td>
+</tr>
+<tr class="odd">
+<td>Package</td>
+<td>相対参照で読める。別 origin・<code>..</code>・data:
+を拒否。失敗で前の状態が残る。最後の要求だけが反映</td>
+<td>browser・unit</td>
+</tr>
+<tr class="even">
+<td>React</td>
+<td>StrictMode で生きているインスタンスが 1 つ。activity・profile
+の変更で作り直さない。SSR で例外なし</td>
+<td>browser・node</td>
+</tr>
+<tr class="odd">
+<td>装着の追従</td>
+<td>追加動作・ドラッグの傾き・遷移の間も装着物が付いていく</td>
+<td>native</td>
+</tr>
+<tr class="even">
+<td>導入</td>
+<td>npm pack した 2 つを別アプリに入れて表示できる</td>
+<td>browser</td>
+</tr>
+<tr class="odd">
+<td>性能</td>
+<td>512×512 で 30 秒描いたフレーム時間の中央値と 95 パーセンタイル、20
+回のモデル交換後のメモリを記録する</td>
+<td>browser</td>
+</tr>
+<tr class="even">
+<td>後方互換</td>
+<td>v0.1・v0.2 のテストがそのまま通る</td>
+<td>全部</td>
+</tr>
+</tbody>
+</table>
+<h3 id="性能の記録">性能の記録</h3>
+<p>性能は端末で大きく変わるので、合否ではなく測った環境と値を記録する。ここで測れるのは
+GPU のないヘッドレス Chrome（SwiftShader）だけで、その値は CPU
+描画の下限の目安として扱う。95 万三角形の猫は負荷試験、軽い球体（2,304
+三角形）は通常の判定に使う。Chrome 以外のブラウザと実機（iOS
+Safari・Android Chrome
+を含む）は、測った結果がある環境だけを対応済みと書く。</p>
+<p><code>node runtime/test/browser/bench.mjs</code>
+の結果（2026-12-18、ヘッドレス Chrome + SwiftShader、512×512、Working で
+30 秒）:</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>モデル</th>
+<th>最初の表示</th>
+<th>フレーム数</th>
+<th>中央値</th>
+<th>95 パーセンタイル</th>
+<th>JS ヒープ（交換前 → 20 回交換後）</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>球体</td>
+<td>205 ms</td>
+<td>1,801</td>
+<td>16.7 ms</td>
+<td>16.8 ms</td>
+<td>1.3 → 2.2 MB</td>
+</tr>
+<tr class="even">
+<td>猫（95 万三角形）</td>
+<td>1,242 ms</td>
+<td>97</td>
+<td>299.9 ms</td>
+<td>400 ms</td>
+<td>30.8 → 30.9 MB</td>
+</tr>
+</tbody>
+</table>
+<p>球体は 60 fps の上限で描けている。猫は CPU 描画で約 3 fps で、GPU
+のある端末の値の目安にはならない。球体のヒープ増加は最初の交換で JIT
+とキャッシュが温まる分で、50 回ごとに測ると 3.51 → 3.52 → 3.53 → 3.53 MB
+と増え続けない。Wasm のメモリは JS
+ヒープに入らないので、この表には含まない。2〜5
+万三角形の評価用モデルはリポジトリにないため測っていない。</p>
+<h2 id="実装の配置">15. 実装の配置</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ファイル</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>runtime/cpp/core/types.hpp</code></td>
+<td>55 動作、チャンネル（身体・左右の目・左右の眉）、Source（Interaction
+を追加）、Profile</td>
+</tr>
+<tr class="even">
+<td><code>runtime/cpp/core/motions.cpp</code></td>
+<td>追加 19 動作の定義と曲線</td>
+</tr>
+<tr class="odd">
+<td><code>runtime/cpp/core/controller.cpp</code></td>
+<td>Profile の適用、Interaction のグループ再生、追従、眉</td>
+</tr>
+<tr class="even">
+<td><code>runtime/cpp/core/frame.cpp</code></td>
+<td>上と横の余白</td>
+</tr>
+<tr class="odd">
+<td><code>runtime/cpp/wasm/exports.cpp</code></td>
+<td><code>ace_set_profile</code>・<code>ace_interact</code>・<code>ace_pointer</code>・<code>ace_motion_required</code>・<code>ace_motion_duration</code></td>
+</tr>
+<tr class="even">
+<td><code>runtime/src/profile.ts</code></td>
+<td>Profile の検査と層</td>
+</tr>
+<tr class="odd">
+<td><code>runtime/src/interactions.ts</code></td>
+<td>Pointer Events の判定と InteractionController</td>
+</tr>
+<tr class="even">
+<td><code>runtime/src/package.ts</code></td>
+<td>manifest の検査と URL の規則</td>
+</tr>
+<tr class="odd">
+<td><code>react/src/index.tsx</code></td>
+<td><code>AmbitCharacter</code></td>
+</tr>
+<tr class="even">
+<td><code>react/test/</code></td>
+<td>SSR・StrictMode・props の差分・npm 導入のテスト</td>
+</tr>
+<tr class="odd">
+<td><code>runtime/test/fixtures/packages/</code></td>
+<td>テスト用のパッケージ（正しいものと、拒否されるべきもの）</td>
+</tr>
+<tr class="even">
+<td><code>runtime/test/browser/bench.mjs</code></td>
+<td>§14 の性能の記録</td>
+</tr>
+</tbody>
+</table>
+<h2 id="付録-a-typescript-型定義">付録 A　TypeScript 型定義</h2>
+<p><a href="index.d.ts">index.d.ts</a> を正とする。</p>
+</body>
+</html>

@@ -225,3 +225,10 @@ export class Behaviors implements BehaviorController {
     for (const activity of [...this.#overrides.keys()]) this.reset(activity)
   }
 }
+
+export function parseGroup(value: unknown, where: string, runtime: Runtime): { group: AnimationGroup; encoded: number[] } {
+  const p = new Parser(runtime)
+  const group = p.group(value, where)
+  if (!group) check.fail(`${where} must be an animation group`)
+  return { group, encoded: p.encoded }
+}

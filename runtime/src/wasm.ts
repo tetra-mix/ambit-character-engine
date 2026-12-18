@@ -1,5 +1,6 @@
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { ParsedConfig } from './config.js'
+import type { ResolvedProfile } from './profile.js'
 import { CharacterError, MOTIONS, type ErrorCode, type RuntimeEvent, type WarningCode } from './types.js'
 
 const MAX_MODEL_BYTES = 256 * 1024 * 1024
@@ -69,7 +70,7 @@ export class Runtime {
     const { m, ptr } = this
     m._ace_config(ptr, config.jumpHeight, config.tiltDegrees)
     for (const b of config.bindings) {
-      this.withStrings([b.node, b.target], ([node, target]) => m._ace_bind(ptr, b.eye, node, target))
+      this.withStrings([b.node, b.target], ([node, target]) => m._ace_bind(ptr, b.face, node, target))
     }
     for (const a of config.anchors) {
       const floats = this.floats([...a.position, ...a.rotation])
@@ -92,11 +93,11 @@ export class Runtime {
 
   setActivity(index: number) { this.m._ace_set_activity(this.ptr, index) }
   play(index: number, speed: number, intensity: number): number { return this.m._ace_play(this.ptr, index, speed, intensity) }
-  setExpression(eye: number, weight: number | null): boolean {
-    return this.m._ace_set_expression(this.ptr, eye, weight ?? NaN) !== 0
+  setExpression(face: number, weight: number | null): boolean {
+    return this.m._ace_set_expression(this.ptr, face, weight ?? NaN) !== 0
   }
   supports(index: number): boolean { return this.m._ace_supports(this.ptr, index) !== 0 }
-  supportsExpression(eye: number): boolean { return this.m._ace_supports_expression(this.ptr, eye) !== 0 }
+  supportsExpression(face: number): boolean { return this.m._ace_supports_expression(this.ptr, face) !== 0 }
   stop() { this.m._ace_stop(this.ptr) }
   setHalted(halted: boolean) { this.m._ace_set_halted(this.ptr, halted ? 1 : 0) }
   setReducedMotion(reduced: boolean) { this.m._ace_set_reduced_motion(this.ptr, reduced ? 1 : 0) }
@@ -104,6 +105,15 @@ export class Runtime {
   render(width: number, height: number) { this.m._ace_render(this.ptr, width, height) }
 
   motionChannels(index: number): number { return this.m._ace_motion_channels(index) }
+  motionRequired(index: number): number { return this.m._ace_motion_required(index) }
+  motionDuration(index: number): number { return this.m._ace_motion_duration(index) }
+
+  setProfile(p: ResolvedProfile) {
+    this.m._ace_set_profile(this.ptr, p.animationSpeed, p.animationIntensity, p.idleFrequency, p.blinkFrequency)
+  }
+
+  interact(encoded: number[]): boolean { return this.m._ace_interact(this.ptr, this.floats(encoded), encoded.length) > 0 }
+  pointer(yaw: number, pitch: number) { this.m._ace_pointer(this.ptr, yaw, pitch) }
 
   setBehavior(activity: number, encoded: number[], slots: [string, number][]): boolean {
     for (const [slot, handle] of slots) this.withStrings([slot], ([s]) => this.m._ace_behavior_slot(this.ptr, s, handle))

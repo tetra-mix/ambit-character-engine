@@ -1,0 +1,1 @@
+{ "packageVersion": 1, "kind": "character", "id": "bad", "model": "./model.glb", "config": { "version": 3, "profile": { "animationSpeed": 9 } } }

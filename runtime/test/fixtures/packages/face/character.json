@@ -1,0 +1,7 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "face",
+  "model": "./model.glb",
+  "config": "./config.json"
+}

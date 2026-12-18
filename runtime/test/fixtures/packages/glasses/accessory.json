@@ -1,0 +1,12 @@
+{
+  "packageVersion": 1,
+  "kind": "accessory",
+  "id": "package-glasses",
+  "name": "Glasses",
+  "model": "./model.glb",
+  "anchor": "face",
+  "slot": "eyewear",
+  "followMode": "rigid",
+  "transform": { "position": [0, 0, 10] },
+  "license": "CC0-1.0"
+}

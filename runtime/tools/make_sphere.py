@@ -1,4 +1,4 @@
-"""Write a morph-free UV sphere GLB used by the model-swap tests."""
+"""Write a UV sphere GLB for the model tests; with --faces it also has blink and brow morph targets."""
 
 import json
 import math
@@ -21,12 +21,24 @@ for r in range(RINGS):
         b = a + SEGMENTS + 1
         indices.extend((a, a + 1, b, a + 1, b + 1, b))
 
+FACES = {"Blink.L": (0.2, 0.15), "Blink.R": (-0.2, 0.15), "BrowUp.L": (0.2, 0.32), "BrowUp.R": (-0.2, 0.32)}
+faces = "--faces" in sys.argv
+count = len(positions) // 3
+morphs = []
+if faces:
+    for cx, cy in FACES.values():
+        delta = []
+        for i in range(count):
+            x, y, z = positions[3 * i: 3 * i + 3]
+            near = z > 0 and (x - cx) ** 2 + (y - cy) ** 2 < 0.01
+            delta.extend((0.0, 0.0, 0.08) if near else (0.0, 0.0, 0.0))
+        morphs.append(struct.pack(f"<{len(delta)}f", *delta))
+
 pos_bytes = struct.pack(f"<{len(positions)}f", *positions)
 nrm_bytes = struct.pack(f"<{len(normals)}f", *normals)
 idx_bytes = struct.pack(f"<{len(indices)}H", *indices)
-binary = pos_bytes + nrm_bytes + idx_bytes
-binary += b"\0" * (-len(binary) % 4)
-count = len(positions) // 3
+idx_bytes += b"\0" * (-len(idx_bytes) % 4)
+binary = pos_bytes + nrm_bytes + idx_bytes + b"".join(morphs)
 
 gltf = {
     "asset": {"version": "2.0"},
@@ -50,6 +62,18 @@ gltf = {
         {"bufferView": 2, "componentType": 5123, "count": len(indices), "type": "SCALAR"},
     ],
 }
+if faces:
+    offset = len(pos_bytes) + len(nrm_bytes) + len(idx_bytes)
+    targets = []
+    for m in morphs:
+        gltf["bufferViews"].append({"buffer": 0, "byteOffset": offset, "byteLength": len(m)})
+        gltf["accessors"].append({"bufferView": len(gltf["bufferViews"]) - 1, "componentType": 5126, "count": count,
+                                  "type": "VEC3", "min": [0, 0, 0], "max": [0, 0, 0.08]})
+        targets.append({"POSITION": len(gltf["accessors"]) - 1})
+        offset += len(m)
+    gltf["meshes"][0]["primitives"][0]["targets"] = targets
+    gltf["meshes"][0]["extras"] = {"targetNames": list(FACES)}
+    gltf["meshes"][0]["weights"] = [0] * len(FACES)
 text = json.dumps(gltf, separators=(",", ":")).encode()
 text += b" " * (-len(text) % 4)
 total = 12 + 8 + len(text) + 8 + len(binary)

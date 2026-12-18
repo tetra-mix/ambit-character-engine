@@ -1,4 +1,5 @@
 import { Check, NAME, isRecord } from './check.js'
+import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
   CharacterError,
   type AccessoryAssetOptions, type AccessoryController, type AttachmentInfo, type AttachmentOptions,
@@ -24,6 +25,7 @@ interface Defaults {
 interface Asset {
   id: string
   url: string | null
+  within?: URL
   key: string
   defaults: Defaults
   held: boolean
@@ -54,8 +56,8 @@ export interface Host {
   destroyed(): boolean
   lost(): boolean
   changed(): void
-  fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer>
-  fetchJson(url: string, signal: AbortSignal): Promise<unknown>
+  fetchBytes(url: string, signal: AbortSignal, within?: URL): Promise<ArrayBuffer>
+  fetchJson(url: string, signal: AbortSignal): Promise<{ value: unknown; url: string }>
 }
 
 function abortError(message: string): DOMException {
@@ -118,14 +120,22 @@ export class Accessories implements AccessoryController {
     this.host.alive()
     let source = options as unknown
     let base: string | undefined
+    let within: URL | undefined
     if (typeof options === 'string') {
       base = new URL(options, document.baseURI).href
       const controller = new AbortController()
-      source = await this.host.fetchJson(base, controller.signal)
-      const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
-      if (o.version !== 1) check.fail(`${options}: version must be 1`)
-      const { version: _, ...rest } = o
-      source = rest
+      const fetched = await this.host.fetchJson(base, controller.signal)
+      source = fetched.value
+      if (isPackage(source)) {
+        within = manifestUrl(options)
+        checkFinalUrl(fetched.url, within)
+        source = parseAccessoryManifest(source, within)
+      } else {
+        const o = check.record(source, options, ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
+        if (o.version !== 1) check.fail(`${options}: version must be 1`)
+        const { version: _, ...rest } = o
+        source = rest
+      }
     }
     const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode'])
     const id = check.text(o.id, 'options.id')
@@ -148,11 +158,11 @@ export class Accessories implements AccessoryController {
     }
 
     const abort = new AbortController()
-    const asset: Asset = { id, url, key, defaults, held: true, abort }
+    const asset: Asset = { id, url, within, key, defaults, held: true, abort }
     this.#assets.set(id, asset)
     asset.loading = (async () => {
       try {
-        const bytes = await this.#bytes(model, abort.signal)
+        const bytes = await this.#bytes(model, abort.signal, within)
         if (abort.signal.aborted) throw abort.signal.reason
         this.host.alive()
         asset.handle = this.#load(bytes, defaults, true)
@@ -355,8 +365,8 @@ export class Accessories implements AccessoryController {
     this.#pending.delete(id)
   }
 
-  async #bytes(model: string | ArrayBuffer, signal: AbortSignal): Promise<ArrayBuffer> {
-    const bytes = typeof model === 'string' ? await this.host.fetchBytes(model, signal) : model
+  async #bytes(model: string | ArrayBuffer, signal: AbortSignal, within?: URL): Promise<ArrayBuffer> {
+    const bytes = typeof model === 'string' ? await this.host.fetchBytes(model, signal, within) : model
     if (bytes.byteLength > MAX_ASSET_BYTES) throw new CharacterError('UNSUPPORTED_MODEL', 'accessory is larger than 64 MB')
     return bytes
   }

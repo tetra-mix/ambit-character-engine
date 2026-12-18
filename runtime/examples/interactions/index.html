@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Character Runtime interactions</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; display: grid; grid-template-columns: 512px 1fr; gap: 16px; padding: 16px; }
+    canvas { width: 512px; height: 512px; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
+    fieldset { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+    label { display: flex; align-items: center; gap: 4px; }
+    pre { height: 120px; overflow: auto; background: #f5f5f5; padding: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="character"></canvas>
+  <div>
+    <fieldset id="interactions"><legend>interactions.configure</legend></fieldset>
+    <fieldset id="profile"><legend>setProfile</legend></fieldset>
+    <fieldset id="motions"><legend>play</legend></fieldset>
+    <pre id="log"></pre>
+  </div>
+  <script type="module">
+    import { Character } from '../../dist/index.js'
+
+    const character = await Character.create({
+      canvas: document.querySelector('#character'),
+      model: '/3Dmodels/cat/SoftCat.glb',
+      config: '/docs/v0.2/cat.json',
+    })
+    window.character = character
+
+    const log = document.querySelector('#log')
+    const write = value => { log.textContent = value + '\n' + log.textContent }
+    character.on(e => write(e.type === 'interaction' ? `interaction ${e.interaction}` : `${e.type} ${e.motion ?? e.code ?? ''}`))
+
+    for (const key of ['enabled', 'followPointer', 'drag']) {
+      const label = document.createElement('label')
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      box.onchange = () => character.interactions.configure({ [key]: box.checked })
+      label.append(box, key)
+      document.querySelector('#interactions').append(label)
+    }
+
+    const ranges = { animationSpeed: [0.5, 2], animationIntensity: [0, 1.5], idleFrequency: [0.25, 4], blinkFrequency: [0.25, 4] }
+    for (const [key, [min, max]] of Object.entries(ranges)) {
+      const label = document.createElement('label')
+      const slider = document.createElement('input')
+      const value = document.createElement('output')
+      Object.assign(slider, { type: 'range', min, max, step: 0.05, value: 1 })
+      value.textContent = '1'
+      slider.oninput = () => {
+        character.setProfile({ [key]: Number(slider.value) })
+        value.textContent = slider.value
+      }
+      label.append(key, slider, value)
+      document.querySelector('#profile').append(label)
+    }
+
+    for (const info of character.getMotionCatalog()) {
+      if (info.duration === 0) continue
+      const b = document.createElement('button')
+      b.textContent = info.motion
+      b.disabled = !info.supported
+      b.onclick = () => write(`play ${info.motion}: ${character.play(info.motion)}`)
+      document.querySelector('#motions').append(b)
+    }
+  </script>
+</body>
+</html>

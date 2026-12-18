@@ -1,5 +1,6 @@
 import { Check, isRecord } from './check.js'
-import { EXPRESSIONS, type Binding, type Expression } from './types.js'
+import { parseProfile } from './profile.js'
+import { CharacterError, EXPRESSIONS, type Binding, type CharacterProfile, type Expression } from './types.js'
 
 export interface ParsedAnchor {
   name: string
@@ -11,8 +12,9 @@ export interface ParsedAnchor {
 export interface ParsedConfig {
   jumpHeight: number
   tiltDegrees: number
-  bindings: { eye: 0 | 1; node: string; target: string }[]
+  bindings: { face: number; node: string; target: string }[]
   anchors: ParsedAnchor[]
+  profile: CharacterProfile
 }
 
 const LIMITS = { jumpHeight: [0, 0.3, 0.15], tiltDegrees: [0, 30, 16] } as const
@@ -50,18 +52,20 @@ function parseAnchors(value: unknown): ParsedAnchor[] {
 
 export function parseConfig(value: unknown): ParsedConfig {
   if (value === undefined) value = { version: 1 }
-  const config = check.record(value, 'config', ['version', 'expressions', 'motion', 'anchors'])
-  if (config.version !== 1 && config.version !== 2) check.fail('config.version must be 1 or 2')
-  if (config.version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2')
+  const config = check.record(value, 'config', ['version', 'expressions', 'motion', 'anchors', 'profile'])
+  if (config.version !== 1 && config.version !== 2 && config.version !== 3) check.fail('config.version must be 1, 2 or 3')
+  if (config.version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
+  if (config.version !== 3 && config.profile !== undefined) check.fail('config.profile needs config.version 3')
 
   const bindings: ParsedConfig['bindings'] = []
   if (config.expressions !== undefined) {
-    const expressions = check.record(config.expressions, 'config.expressions', EXPRESSIONS)
-    EXPRESSIONS.forEach((key: Expression, eye) => {
+    const allowed = config.version === 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2)
+    const expressions = check.record(config.expressions, 'config.expressions', allowed)
+    allowed.forEach((key: Expression, face) => {
       const list = expressions[key]
       if (list === undefined) return
       if (!Array.isArray(list)) check.fail(`config.expressions.${key} must be an array`)
-      list.forEach((b, i) => bindings.push({ eye: eye as 0 | 1, ...parseBinding(b, `config.expressions.${key}[${i}]`) }))
+      list.forEach((b, i) => bindings.push({ face, ...parseBinding(b, `config.expressions.${key}[${i}]`) }))
     })
   }
 
@@ -79,5 +83,14 @@ export function parseConfig(value: unknown): ParsedConfig {
     tiltDegrees: number('tiltDegrees'),
     bindings,
     anchors: config.anchors === undefined ? [] : parseAnchors(config.anchors),
+    profile: config.profile === undefined ? {} : parseConfigProfile(config.profile),
+  }
+}
+
+function parseConfigProfile(value: unknown): CharacterProfile {
+  try {
+    return parseProfile(value, 'config.profile')
+  } catch (error) {
+    throw new CharacterError('INVALID_CONFIG', (error as Error).message, { cause: error })
   }
 }

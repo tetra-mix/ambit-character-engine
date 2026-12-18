@@ -17,13 +17,18 @@ enum class Motion : uint8_t {
   RockToRest, Peek, LeanCloser, ComeCloser, WatchOverhead, ReadBelow, EyeSmile, Squint, SlowToOpen,
   OneEyeAtATime, DoubleTake, LookUpAndNod, ChinDip, TakeABow, PerkLittleHop, Shimmy, Pirouette, DriftUp,
   KeyPress, LeanInToRead, MeetingListen, ThinkingInspecting, ThinkingConsideringTwoOptions, ThinkingDisagreeing,
+  RaiseABrow, Wave, Backflip, BarrelRoll, TraceATriangle, LowSweep, BankAtTheEdge, Unfold, BlossieLookAround,
+  StudyFindTheMiddle, StudyFactorDown, StudyOddOneLeft, WorkCountThrough, WorkProofTwoColumns, WorkWorkTheEraser,
+  WorkUnderline, PulseTwoTicksAndAHold, BusyTwoLaneDash, BusyAugerWalk,
 };
-inline constexpr int kMotionCount = 36;
+inline constexpr int kMotionCount = 55;
 
-enum class Source : uint8_t { Idle = 1, Activity = 2, Play = 3 };
+enum class Source : uint8_t { Idle = 1, Activity = 2, Interaction = 3, Play = 4 };
 
-enum Channel : uint8_t { Body = 0, EyeL = 1, EyeR = 2 };
-inline constexpr int kChannelCount = 3;
+enum Channel : uint8_t { Body = 0, EyeL = 1, EyeR = 2, BrowL = 3, BrowR = 4 };
+inline constexpr int kChannelCount = 5;
+inline constexpr int kFaceCount = 4;
+inline constexpr Channel faceChannel(int face) { return Channel(face + 1); }
 using ChannelMask = uint8_t;
 inline constexpr ChannelMask bit(Channel c) { return ChannelMask(1u << c); }
 
@@ -41,7 +46,7 @@ struct Pose {
   glm::quat rotate{1.0f, 0.0f, 0.0f, 0.0f};
   float scaleY = 1.0f;
   float grow = 1.0f;
-  float eye[2] = {0.0f, 0.0f};
+  float face[kFaceCount] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 struct MotionConfig {
@@ -50,7 +55,14 @@ struct MotionConfig {
 };
 
 struct Capabilities {
-  bool eye[2] = {false, false};
+  bool face[kFaceCount] = {false, false, false, false};
+};
+
+struct Profile {
+  float speed = 1.0f;
+  float intensity = 1.0f;
+  float idleFrequency = 1.0f;
+  float blinkFrequency = 1.0f;
 };
 
 enum class EventType : uint8_t { Start, End };

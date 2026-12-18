@@ -129,6 +129,40 @@ await step('behaviors and accessories are applied by difference', async () => {
   assert.equal((await state()).live, 1)
 })
 
+await step('assets, behavior patches and accessories go in order, failures are retried and the last props win', async () => {
+  const ROUND = { package: '/3Dmodels/test/round/character.json' }
+  const ACC = '/3Dmodels/accessories/'
+  const assets = [`${ACC}glasses/accessory.json`, `${ACC}hat/accessory.json`]
+  const green = { asset: 'hat', materials: { Hat: { color: '#00FF00' } } }
+  await page.evaluate(() => { window.errors.length = 0 })
+  await page.evaluate(r => render(r), ROUND)
+  await until("window.ref.current?.getAnchors().includes('head')", 'the round character loads')
+  await page.evaluate(r => render({ ...r, accessories: { eyewear: { asset: 'glasses' } } }), ROUND)
+  await until("window.errors.includes('UNKNOWN_ASSET')", 'the missing asset is reported')
+
+  await page.evaluate((r, assets, green) => render({ ...r, assets, behaviorPatches: { Searching: { accessories: { headwear: green } } },
+    accessories: { eyewear: { asset: 'glasses' } } }), ROUND, assets, green)
+  await until('window.ref.current.accessories.list().length === 1', 'the glasses are equipped once the asset arrives')
+  assert.deepEqual(await page.evaluate(() => window.ref.current.behaviors.get('Searching').accessories.headwear), green)
+
+  await page.evaluate((r, assets) => {
+    render({ ...r, assets, accessories: { eyewear: { asset: 'hat', anchor: 'face' } } })
+    render({ ...r, assets, accessories: { eyewear: { asset: 'glasses', materials: { Frame: { color: '#0000FF' } } } } })
+  }, ROUND, assets)
+  await until("window.ref.current.accessories.list()[0]?.materials.Frame?.color === '#0000FF'", 'the last props are applied')
+  await sleep(300)
+  assert.deepEqual(await page.evaluate(() => window.ref.current.accessories.list().map(i => i.asset)), ['glasses'])
+  assert.deepEqual(await page.evaluate(() => window.ref.current.behaviors.get('Searching')),
+    await page.evaluate(() => window.ref.current.behaviors.getDefault('Searching')))
+
+  await page.evaluate((r, acc) => render({ ...r, assets: [`${acc}hat/accessory.json`] }), ROUND, ACC)
+  await until(`(() => { try { window.ref.current.accessories.checkCompatibility('glasses'); return false } catch (e) { return e.code === 'UNKNOWN_ASSET' } })()`,
+    'the glasses asset is unloaded')
+  assert.deepEqual(await page.evaluate(() => [window.ref.current.accessories.list().length,
+    window.ref.current.accessories.checkCompatibility('hat').status]), [0, 'compatible'])
+  assert.deepEqual((await state()).errors, ['UNKNOWN_ASSET'])
+})
+
 await step('unmounting destroys the character', async () => {
   await page.evaluate(() => unmount())
   await until("window.lifecycle.created === window.lifecycle.destroyed", "the character is destroyed")

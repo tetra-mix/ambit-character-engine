@@ -58,6 +58,7 @@
 | 40 | 中 | 猫のアクセサリーは Head ノード（拡大 0.002）の空間の単位で作られていた。#36 の打ち消しがないと Fitting で 500 倍になる。打ち消しても、`referenceHeight` を丸めた値（969）にすると倍率が 1 からわずかにずれ、描画範囲が動いて輪郭の画素が変わる | 実測の 968.946 を使い、v0.3 の描画と画素で比べるテストを足した（[accessories](../../3Dmodels/accessories/README.md)） |
 | 41 | 中 | 半透明を「描画のたびに選ぶ」だけだと、`opacity: 0` にした不透明の部品が深度を書き、後ろのものを隠す | 実効の `opacity < 1` のものは半透明の描画（深度を書かない）に回す。`opacity: 0` で何も隠さないことをテストで確かめる |
 | 42 | 中 | `apply` が置き換えるスロットを先に外すと、外れる装備の縮む切り替えと新しい装備が重なって見える | プリセットにあるスロットは付け替え（新しい項目の `transition` で入れ替わる）、ないスロットだけ外す |
+| 43 | 中 | `assets` に URL を書くと Asset ID はマニフェストの中にあり、React からは `unload` に渡す ID が分からない | `preload` が Asset ID を返す（`Promise<void>` から `Promise<string>`、既存の呼び出しはそのまま動く） |
 
 ## テストとの対応
 
@@ -78,3 +79,4 @@
 | 値の範囲、`{}` は既定値で有効・`null` は無効、アセットの既定を Behavior のスロットが引き継ぐ、Package v1 の `dynamics` は拒否 | unit `dynamics.test.mjs`・`behaviors.test.mjs`・`package.test.mjs` |
 | 揺れる帽子が動きに遅れ、止まると揺れない帽子と同じ位置に戻る | browser `v0.4: a hat with dynamics trails…` |
 | 書き出す範囲と値、誤りのあるプリセットは `INVALID_APPEARANCE`（原因付き）で何も変えない、適用で元の見た目に戻る | browser `v0.4: appearance exports…` |
+| React: `assets`・`behaviorPatches`・`accessories` の順、失敗は記録せず `assets` が変われば入れ直す、続けて変えたら最後の値、消した Asset を外す | react browser `assets, behavior patches and accessories go in order…` |

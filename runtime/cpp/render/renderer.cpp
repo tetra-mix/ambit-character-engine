@@ -50,13 +50,12 @@ void main() {
   vec3 n = normalize(v_normal);
   if (!gl_FrontFacing) n = -n;
   vec3 albedo = v_color.rgb * u_base.rgb;
-  vec3 light = normalize(vec3(-0.35, 0.75, 0.6));
-  float key = max((dot(n, light) + 0.35) / 1.35, 0.0);
-  vec3 ambient = mix(vec3(0.62, 0.56, 0.54), vec3(1.0), n.y * 0.5 + 0.5);
-  float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+  vec3 light = normalize(vec3(-0.3, 0.6, 0.75));
+  float wrap = clamp((dot(n, light) + 0.25) / 1.25, 0.0, 1.0);
+  float shade = mix(0.45, 1.0, wrap) * mix(0.82, 1.0, n.y * 0.5 + 0.5);
   vec3 halfway = normalize(light + vec3(0.0, 0.0, 1.0));
-  float spec = pow(max(dot(n, halfway), 0.0), mix(64.0, 8.0, u_roughness)) * 0.12 * (1.0 - 0.7 * u_roughness);
-  vec3 c = albedo * (0.85 * key + 0.45 * ambient) + 0.12 * rim + spec;
+  float spec = pow(max(dot(n, halfway), 0.0), mix(48.0, 8.0, u_roughness)) * 0.07 * (1.0 - 0.7 * u_roughness);
+  vec3 c = albedo * shade + spec;
   float a = u_base.a * v_color.a;
   o_color = vec4(toSrgb(c) * a, a);
 }

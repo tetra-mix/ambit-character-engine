@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 #include <glm/geometric.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <limits>
@@ -233,6 +234,76 @@ void collectNodes(const cgltf_node* node, std::vector<const cgltf_node*>& out) {
   for (size_t i = 0; i < node->children_count; i++) collectNodes(node->children[i], out);
 }
 
+void smoothNormals(std::vector<Primitive>& prims) {
+  constexpr int kCells = 24;
+  constexpr int kPasses = 3;
+  constexpr float kMix = 0.85f;
+  glm::vec3 lo(std::numeric_limits<float>::max()), hi(-std::numeric_limits<float>::max());
+  for (const Primitive& p : prims) {
+    for (size_t i = 0; i < p.position.size(); i += 3) {
+      glm::vec3 v = glm::vec3(p.world * glm::vec4(p.position[i], p.position[i + 1], p.position[i + 2], 1));
+      lo = glm::min(lo, v);
+      hi = glm::max(hi, v);
+    }
+  }
+  float cell = std::max(glm::max(hi.x - lo.x, glm::max(hi.y - lo.y, hi.z - lo.z)) / float(kCells - 2), 1e-6f);
+  lo -= glm::vec3(cell);
+  glm::ivec3 dim = glm::max(glm::ivec3(glm::ceil((hi - lo) / cell)) + 2, glm::ivec3(2));
+  std::vector<glm::vec3> grid(size_t(dim.x) * dim.y * dim.z, glm::vec3(0));
+  std::vector<float> weight(grid.size(), 0.0f);
+  auto at = [&](int x, int y, int z) { return (size_t(z) * dim.y + y) * dim.x + x; };
+  auto corners = [&](glm::vec3 w, auto&& visit) {
+    glm::vec3 g = (w - lo) / cell;
+    glm::ivec3 b = glm::clamp(glm::ivec3(glm::floor(g)), glm::ivec3(0), dim - 2);
+    glm::vec3 f = glm::clamp(g - glm::vec3(b), 0.0f, 1.0f);
+    for (int k = 0; k < 8; k++) {
+      glm::ivec3 o(k & 1, (k >> 1) & 1, k >> 2);
+      glm::vec3 t = glm::mix(1.0f - f, f, glm::vec3(o));
+      visit(at(b.x + o.x, b.y + o.y, b.z + o.z), t.x * t.y * t.z);
+    }
+  };
+  for (const Primitive& p : prims) {
+    glm::mat3 nm = glm::inverseTranspose(glm::mat3(p.world));
+    for (size_t i = 0; i < p.position.size(); i += 3) {
+      glm::vec3 w = glm::vec3(p.world * glm::vec4(p.position[i], p.position[i + 1], p.position[i + 2], 1));
+      glm::vec3 n = glm::normalize(nm * glm::vec3(p.normal[i], p.normal[i + 1], p.normal[i + 2]));
+      corners(w, [&](size_t c, float k) {
+        grid[c] += k * n;
+        weight[c] += k;
+      });
+    }
+  }
+  for (size_t c = 0; c < grid.size(); c++) grid[c] = weight[c] > 0 ? grid[c] / weight[c] : glm::vec3(0);
+  std::vector<glm::vec3> tmp(grid.size());
+  for (int pass = 0; pass < kPasses; pass++) {
+    for (int axis = 0; axis < 3; axis++) {
+      glm::ivec3 step(axis == 0, axis == 1, axis == 2);
+      for (int z = 0; z < dim.z; z++)
+        for (int y = 0; y < dim.y; y++)
+          for (int x = 0; x < dim.x; x++) {
+            glm::ivec3 q(x, y, z);
+            glm::ivec3 a = glm::max(q - step, glm::ivec3(0)), b = glm::min(q + step, dim - 1);
+            tmp[at(x, y, z)] = 0.25f * grid[at(a.x, a.y, a.z)] + 0.5f * grid[at(x, y, z)] + 0.25f * grid[at(b.x, b.y, b.z)];
+          }
+      grid.swap(tmp);
+    }
+  }
+  for (Primitive& p : prims) {
+    glm::mat3 nm = glm::inverseTranspose(glm::mat3(p.world));
+    glm::mat3 back = glm::inverse(nm);
+    for (size_t i = 0; i < p.position.size(); i += 3) {
+      glm::vec3 w = glm::vec3(p.world * glm::vec4(p.position[i], p.position[i + 1], p.position[i + 2], 1));
+      glm::vec3 n = glm::normalize(nm * glm::vec3(p.normal[i], p.normal[i + 1], p.normal[i + 2]));
+      glm::vec3 s(0);
+      corners(w, [&](size_t c, float k) { s += k * grid[c]; });
+      glm::vec3 m = back * glm::normalize(glm::mix(n, s, kMix) + 1e-6f * n);
+      p.normal[i] = m.x;
+      p.normal[i + 1] = m.y;
+      p.normal[i + 2] = m.z;
+    }
+  }
+}
+
 Frame computeFrame(const std::vector<Primitive>& prims) {
   glm::vec3 lo(std::numeric_limits<float>::max()), hi(-std::numeric_limits<float>::max());
   for (const Primitive& p : prims) {
@@ -337,6 +408,7 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
       model.caps.face[face] = false;
     }
   }
+  smoothNormals(model.primitives);
   model.frame = computeFrame(model.primitives);
   model.anchors = resolveAnchors(raw, nodes, anchors, result);
   out = std::move(model);

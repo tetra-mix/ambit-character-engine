@@ -52,10 +52,10 @@ void main() {
   vec3 albedo = v_color.rgb * u_base.rgb;
   vec3 light = normalize(vec3(-0.3, 0.6, 0.75));
   float wrap = clamp((dot(n, light) + 0.25) / 1.25, 0.0, 1.0);
-  float shade = mix(0.52, 1.0, wrap) * mix(0.86, 1.0, n.y * 0.5 + 0.5);
+  float shade = mix(0.45, 1.0, wrap) * mix(0.82, 1.0, n.y * 0.5 + 0.5);
   vec3 halfway = normalize(light + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, halfway), 0.0), mix(48.0, 8.0, u_roughness)) * 0.07 * (1.0 - 0.7 * u_roughness);
-  vec3 c = albedo * shade * 1.12 + spec;
+  vec3 c = albedo * shade + spec;
   float a = u_base.a * v_color.a;
   o_color = vec4(toSrgb(c) * a, a);
 }

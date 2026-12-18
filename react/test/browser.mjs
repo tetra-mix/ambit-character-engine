@@ -6,7 +6,7 @@ import { serve } from '../../runtime/test/browser/serve.mjs'
 const puppeteer = createRequire(new URL('../../runtime/package.json', import.meta.url))('puppeteer-core')
 const PKG = '/runtime/test/fixtures/packages/'
 const CAT = { model: '/3Dmodels/cat/SoftCat.glb', config: '/docs/v0.2/cat.json' }
-const GLASSES = { model: '/runtime/test/fixtures/accessories/glasses.glb', anchor: 'face' }
+const GLASSES = { model: '/3Dmodels/accessories/glasses.glb', anchor: 'face' }
 
 await build({
   entryPoints: [new URL('./app.mjs', import.meta.url).pathname],

@@ -4,6 +4,9 @@ export const ACTIVITIES = [
 export const MOTIONS = [
   'Breathe', 'Float', 'DoubleBlink', 'EyesClosed', 'Wink', 'LookAround', 'CuriousTilt', 'SlowNod', 'LittleHop',
   'SquishAndStretch', 'LittleShiver', 'TurnToProfile',
+  'RockToRest', 'Peek', 'LeanCloser', 'ComeCloser', 'WatchOverhead', 'ReadBelow', 'EyeSmile', 'Squint', 'SlowToOpen',
+  'OneEyeAtATime', 'DoubleTake', 'LookUpAndNod', 'ChinDip', 'TakeABow', 'PerkLittleHop', 'Shimmy', 'Pirouette', 'DriftUp',
+  'KeyPress', 'LeanInToRead', 'MeetingListen', 'ThinkingInspecting', 'ThinkingConsideringTwoOptions', 'ThinkingDisagreeing',
 ] as const
 export const EXPRESSIONS = ['blinkLeft', 'blinkRight'] as const
 

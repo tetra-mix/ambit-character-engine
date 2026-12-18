@@ -11,6 +11,7 @@ namespace {
 constexpr ChannelMask kBody = bit(Body);
 constexpr ChannelMask kLeft = bit(EyeL);
 constexpr ChannelMask kBoth = bit(EyeL) | bit(EyeR);
+constexpr ChannelMask kAll = kBody | kBoth;
 
 struct Key {
   float t;
@@ -42,6 +43,12 @@ float hopHeight(float t) {
   return 4.0f * u * (1.0f - u);
 }
 
+float wave(float t, float hz) { return std::sin(2.0f * glm::pi<float>() * hz * t); }
+
+float hold(float t, float duration, float in, float out) {
+  return keyframes({{0.0f, 0.0f}, {in, 1.0f}, {duration - out, 1.0f}, {duration, 0.0f}}, t);
+}
+
 }
 
 float smoothstep01(float x) {
@@ -65,6 +72,30 @@ MotionDef motionDef(Motion motion) {
     case Motion::SquishAndStretch: return {kBody, 0.75f};
     case Motion::LittleShiver: return {kBody, 0.45f};
     case Motion::TurnToProfile: return {kBody, 2.0f};
+    case Motion::RockToRest: return {kBody, 2.4f};
+    case Motion::Peek: return {kBody, 1.6f};
+    case Motion::LeanCloser: return {kBody, 1.8f};
+    case Motion::ComeCloser: return {kBody, 2.0f};
+    case Motion::WatchOverhead: return {kBody, 2.0f};
+    case Motion::ReadBelow: return {kBody, 2.6f};
+    case Motion::EyeSmile: return {kAll, 1.4f, kBody};
+    case Motion::Squint: return {kBoth, 1.4f};
+    case Motion::SlowToOpen: return {kBoth, 1.6f};
+    case Motion::OneEyeAtATime: return {kBoth, 0.9f};
+    case Motion::DoubleTake: return {kBody, 1.6f};
+    case Motion::LookUpAndNod: return {kBody, 1.8f};
+    case Motion::ChinDip: return {kBody, 0.7f};
+    case Motion::TakeABow: return {kBody, 2.0f};
+    case Motion::PerkLittleHop: return {kBody, 1.1f};
+    case Motion::Shimmy: return {kBody, 1.2f};
+    case Motion::Pirouette: return {kBody, 1.4f};
+    case Motion::DriftUp: return {kBody, 2.4f};
+    case Motion::KeyPress: return {kBody, 1.2f};
+    case Motion::LeanInToRead: return {kBody, 2.4f};
+    case Motion::MeetingListen: return {kBody, 3.0f};
+    case Motion::ThinkingInspecting: return {kAll, 2.2f, kBody};
+    case Motion::ThinkingConsideringTwoOptions: return {kBody, 2.8f};
+    case Motion::ThinkingDisagreeing: return {kAll, 1.2f, kBody};
   }
   return {0, 0.0f};
 }
@@ -126,6 +157,141 @@ MotionSample sampleMotion(Motion motion, float t, float intensity, bool mirror, 
     case Motion::TurnToProfile: {
       float yaw = keyframes({{0.0f, 0.0f}, {0.6f, 90.0f}, {1.4f, 90.0f}, {2.0f, 0.0f}}, t);
       s.body.rotate = euler(yaw * i, 0, 0);
+      break;
+    }
+    case Motion::RockToRest: {
+      float decay = std::pow(std::max(0.0f, 1.0f - t / 2.4f), 2.0f);
+      s.body.rotate = euler(0, 0, sign * 8.0f * wave(t, 1.1f) * decay * i);
+      break;
+    }
+    case Motion::Peek: {
+      float h = hold(t, 1.6f, 0.35f, 0.5f) * i;
+      s.body.rotate = euler(sign * 18.0f * h, 0, sign * -10.0f * h);
+      s.body.translate.x = sign * 0.06f * h;
+      break;
+    }
+    case Motion::LeanCloser: {
+      float h = hold(t, 1.8f, 0.5f, 0.5f) * i;
+      s.body.rotate = euler(0, 10.0f * h, 0);
+      s.body.grow = 1.0f + 0.04f * h;
+      break;
+    }
+    case Motion::ComeCloser: {
+      float h = hold(t, 2.0f, 0.6f, 0.6f) * i;
+      s.body.rotate = euler(0, -4.0f * h, 0);
+      s.body.grow = 1.0f + (kMaxGrow - 1.0f) * h;
+      break;
+    }
+    case Motion::WatchOverhead: {
+      float h = hold(t, 2.0f, 0.5f, 0.6f) * i;
+      float drift = keyframes({{0.5f, 0.0f}, {0.95f, 8.0f}, {1.4f, -8.0f}, {2.0f, 0.0f}}, t);
+      s.body.rotate = euler(sign * drift * i, -18.0f * h, 0);
+      break;
+    }
+    case Motion::ReadBelow: {
+      float h = hold(t, 2.6f, 0.4f, 0.5f) * i;
+      float scan = keyframes({{0.4f, -10.0f}, {1.1f, 10.0f}, {1.25f, -10.0f}, {2.1f, 10.0f}, {2.6f, 0.0f}}, t) * h;
+      s.body.rotate = euler(sign * scan, 14.0f * h, 0);
+      break;
+    }
+    case Motion::EyeSmile: {
+      float h = hold(t, 1.4f, 0.25f, 0.35f) * i;
+      s.eye[0] = s.eye[1] = 0.55f * h;
+      s.body.rotate = euler(0, -3.0f * h, sign * 4.0f * h);
+      s.body.scaleY = 1.0f + 0.02f * h;
+      break;
+    }
+    case Motion::Squint: {
+      float h = hold(t, 1.4f, 0.2f, 0.3f) * i;
+      s.eye[0] = s.eye[1] = 0.5f * h;
+      break;
+    }
+    case Motion::SlowToOpen: {
+      float w = keyframes({{0.0f, 0.0f}, {0.12f, 1.0f}, {0.42f, 1.0f}, {1.6f, 0.0f}}, t) * i;
+      s.eye[0] = s.eye[1] = w;
+      break;
+    }
+    case Motion::OneEyeAtATime:
+      s.eye[mirror ? 1 : 0] = (t < 0.4f ? blinkBump(t / 0.4f) : 0.0f) * i;
+      s.eye[mirror ? 0 : 1] = (t > 0.45f && t < 0.85f ? blinkBump((t - 0.45f) / 0.4f) : 0.0f) * i;
+      break;
+    case Motion::DoubleTake: {
+      float yaw = keyframes({{0.0f, 0.0f}, {0.3f, 25.0f}, {0.55f, 0.0f}, {0.7f, 0.0f}, {0.8f, 35.0f}, {1.2f, 35.0f}, {1.6f, 0.0f}}, t);
+      s.body.rotate = euler(sign * yaw * i, 0, 0);
+      break;
+    }
+    case Motion::LookUpAndNod: {
+      float pitch = keyframes({{0.0f, 0.0f}, {0.45f, -14.0f}, {0.75f, -14.0f}, {1.05f, 8.0f}, {1.3f, 0.0f}, {1.5f, 6.0f}, {1.8f, 0.0f}}, t);
+      s.body.rotate = euler(0, pitch * i, 0);
+      break;
+    }
+    case Motion::ChinDip:
+      s.body.rotate = euler(0, keyframes({{0.0f, 0.0f}, {0.25f, 8.0f}, {0.7f, 0.0f}}, t) * i, 0);
+      break;
+    case Motion::TakeABow: {
+      float h = hold(t, 2.0f, 0.6f, 0.8f) * i;
+      s.body.rotate = euler(0, 28.0f * h, 0);
+      s.body.translate.y = -0.02f * h;
+      break;
+    }
+    case Motion::PerkLittleHop: {
+      float u = t < 0.55f ? t : t - 0.55f;
+      float local = u * 0.86f / 0.55f;
+      s.body.scaleY = stretch(hopScale(local));
+      s.body.translate.y = hopHeight(local) * config.jumpHeight * 0.6f * i;
+      break;
+    }
+    case Motion::Shimmy: {
+      float env = blinkBump(t / 1.2f) * i;
+      s.body.rotate = euler(0, 0, sign * 6.0f * wave(t, 3.3f) * env);
+      s.body.translate.x = sign * 0.015f * wave(t, 3.3f) * env;
+      break;
+    }
+    case Motion::Pirouette: {
+      s.body.rotate = euler(sign * 360.0f * smoothstep01(t / 1.4f) * i, 0, 0);
+      s.body.translate.y = 0.04f * blinkBump(t / 1.4f) * i;
+      break;
+    }
+    case Motion::DriftUp: {
+      float h = hold(t, 2.4f, 1.0f, 1.0f) * i;
+      s.body.translate.y = 0.08f * h;
+      break;
+    }
+    case Motion::KeyPress: {
+      float tap = blinkBump(std::fmod(t, 0.3f) / 0.3f);
+      s.body.rotate = euler(0, 6.0f * tap * i, 0);
+      s.body.scaleY = 1.0f - 0.02f * tap * i;
+      break;
+    }
+    case Motion::LeanInToRead: {
+      float h = hold(t, 2.4f, 0.5f, 0.5f) * i;
+      float scan = keyframes({{0.5f, -6.0f}, {1.2f, 6.0f}, {1.9f, -6.0f}, {2.4f, 0.0f}}, t) * h;
+      s.body.rotate = euler(sign * scan, 12.0f * h, 0);
+      s.body.grow = 1.0f + 0.05f * h;
+      break;
+    }
+    case Motion::MeetingListen: {
+      float h = hold(t, 3.0f, 0.5f, 0.6f) * i;
+      float nod = keyframes({{0.6f, 0.0f}, {1.0f, 6.0f}, {1.4f, 0.0f}, {1.9f, 6.0f}, {2.3f, 0.0f}}, t);
+      s.body.rotate = euler(0, nod * i, sign * 5.0f * h);
+      break;
+    }
+    case Motion::ThinkingInspecting: {
+      float h = hold(t, 2.2f, 0.45f, 0.5f) * i;
+      s.body.rotate = euler(0, 6.0f * h, sign * 10.0f * h);
+      s.body.grow = 1.0f + 0.05f * h;
+      s.eye[0] = s.eye[1] = 0.45f * h;
+      break;
+    }
+    case Motion::ThinkingConsideringTwoOptions: {
+      float yaw = keyframes({{0.0f, 0.0f}, {0.4f, 20.0f}, {1.0f, 20.0f}, {1.5f, -20.0f}, {2.2f, -20.0f}, {2.8f, 0.0f}}, t);
+      s.body.rotate = euler(sign * yaw * i, 0, sign * yaw * 0.3f * i);
+      break;
+    }
+    case Motion::ThinkingDisagreeing: {
+      float env = blinkBump(t / 1.2f) * i;
+      s.body.rotate = euler(12.0f * wave(t, 2.5f) * env, 0, 0);
+      s.eye[0] = s.eye[1] = 0.3f * env;
       break;
     }
   }

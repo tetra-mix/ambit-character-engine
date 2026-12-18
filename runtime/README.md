@@ -34,7 +34,7 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 | テスト | 対象 |
 |---|---|
-| `npm run test:native` | 設計書 §6 の段階 2・3。12 動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み |
+| `npm run test:native` | 設計書 §6 の段階 2・3。36 動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み |
 | `npm run test:unit` | 設定ファイルの検証 |
 | `npm run test:browser` | 段階 1・4・5。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存 |
 

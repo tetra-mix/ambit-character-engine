@@ -9,7 +9,7 @@ namespace ace {
 
 namespace {
 constexpr float kStretchMargin = 1.1f;
-constexpr float kTallestStretch = 1.12f;
+constexpr float kTallestStretch = 1.14f;
 }
 
 glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
@@ -18,7 +18,7 @@ glm::mat4 rootMatrix(const Pose& pose, const Frame& frame) {
   glm::mat4 m = glm::translate(glm::mat4(1.0f), pose.translate);
   m *= glm::mat4_cast(pose.rotate);
   m = glm::translate(m, bottom);
-  m = glm::scale(m, glm::vec3(side, pose.scaleY, side));
+  m = glm::scale(m, pose.grow * glm::vec3(side, pose.scaleY, side));
   m = glm::translate(m, -bottom);
   m = glm::scale(m, glm::vec3(1.0f / frame.height));
   return glm::translate(m, -frame.center);

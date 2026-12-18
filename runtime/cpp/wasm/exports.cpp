@@ -51,6 +51,7 @@ struct GpuAsset {
   Glb glb;
   GpuModel gpu;
   bool uploaded;
+  std::vector<std::string> materials;
 };
 
 struct Instance {
@@ -142,6 +143,18 @@ void sync(Instance* in) {
 
 Placement placement(const float* t) {
   return {{t[0], t[1], t[2]}, glm::normalize(glm::quat(t[6], t[3], t[4], t[5])), {t[7], t[8], t[9]}};
+}
+
+std::vector<MaterialOverride> materialsFrom(const float* t) {
+  std::vector<MaterialOverride> out;
+  for (int i = 0; i < int(t[0]); i++) {
+    const float* e = t + 1 + i * 5;
+    MaterialOverride o{int(e[0])};
+    if (e[1] >= 0.0f) o.color = glm::vec3(e[1], e[2], e[3]);
+    if (e[4] >= 0.0f) o.opacity = e[4];
+    out.push_back(o);
+  }
+  return out;
 }
 
 }
@@ -267,7 +280,7 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
     in->message = "more than 32 assets are alive";
     return -kLimitExceeded;
   }
-  GpuAsset a{handle, {bytes, size}, {}, false};
+  GpuAsset a{handle, {bytes, size}, {}, false, data.materials};
   a.uploaded = in->renderer.upload(data, a.gpu);
   in->assets.push_back(std::move(a));
   return handle;
@@ -286,6 +299,15 @@ EMSCRIPTEN_KEEPALIVE int ace_has_measurement(Instance* in, const char* name) {
   return 0;
 }
 
+EMSCRIPTEN_KEEPALIVE int ace_asset_material_count(Instance* in, int handle) {
+  GpuAsset* a = gpuAsset(in, handle);
+  return a ? int(a->materials.size()) : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE const char* ace_asset_material_name(Instance* in, int handle, int i) {
+  return gpuAsset(in, handle)->materials[size_t(i)].c_str();
+}
+
 EMSCRIPTEN_KEEPALIVE int ace_asset_uploaded(Instance* in, int handle) {
   GpuAsset* a = gpuAsset(in, handle);
   return a && a->uploaded;
@@ -300,7 +322,8 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_alive(Instance* in, int handle) { return in->
 
 EMSCRIPTEN_KEEPALIVE int ace_attach(Instance* in, int id, int asset, const char* anchor, const char* slot, int follow,
                                     int visible, int transition, const float* t) {
-  AttachSpec spec{asset, anchor, slot, placement(t), FollowMode(follow), visible != 0, Transition(transition)};
+  AttachSpec spec{asset, anchor, slot, placement(t), FollowMode(follow), visible != 0, Transition(transition),
+                  materialsFrom(t + 10)};
   AttachStatus status = in->attachments.attach(id, spec);
   sync(in);
   if (status != AttachStatus::Ok) {
@@ -317,6 +340,10 @@ EMSCRIPTEN_KEEPALIVE int ace_detach(Instance* in, int id) {
   sync(in);
   if (ok) retarget(in);
   return ok;
+}
+
+EMSCRIPTEN_KEEPALIVE int ace_set_materials(Instance* in, int id, const float* t) {
+  return in->attachments.setMaterials(id, materialsFrom(t));
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_set_visible(Instance* in, int id, int visible) {
@@ -340,7 +367,8 @@ EMSCRIPTEN_KEEPALIVE const char* ace_anchor_name(Instance* in, int i) { return i
 
 EMSCRIPTEN_KEEPALIVE void ace_behavior_slot(Instance* in, const char* slot, int asset, const char* anchor, int follow,
                                            int transition, const float* t) {
-  in->stagedSlots.push_back({slot, asset, anchor, placement(t), FollowMode(follow), Transition(transition)});
+  in->stagedSlots.push_back(
+      {slot, asset, anchor, placement(t), FollowMode(follow), Transition(transition), materialsFrom(t + 10)});
 }
 
 EMSCRIPTEN_KEEPALIVE int ace_behavior_set(Instance* in, int activity, const float* data, int count) {
@@ -440,7 +468,7 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   std::vector<Renderer::Item> items{{&in->gpu, rootMatrix(pose, in->frame), pose.face}};
   for (const RenderItem& r : in->attachments.renderItems(pose, in->frame)) {
     GpuAsset* a = gpuAsset(in, r.asset);
-    if (a && a->uploaded) items.push_back({&a->gpu, r.matrix, nullptr});
+    if (a && a->uploaded) items.push_back({&a->gpu, r.matrix, nullptr, r.materials});
   }
   in->renderer.draw(items, glm::ortho(o.left, o.right, o.bottom, o.top, o.near, o.far));
 }

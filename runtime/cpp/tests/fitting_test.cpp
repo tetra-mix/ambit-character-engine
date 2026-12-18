@@ -129,3 +129,26 @@ TEST("a behavior accessory goes through the same placement as a base one") {
   behavior.m.setBehaviorAttachments({s});
   CHECK_NEAR(behavior.drawn()[3].z - a[3].z, 0.1 * 375 / 240, 1e-5);
 }
+
+TEST("two attachments of one asset keep their own material overrides, and a behavior slot carries its own") {
+  Scene s(1.0f, 0.32f, glassesFit(1));
+  AttachSpec second;
+  second.asset = s.asset;
+  second.anchor = "face";
+  second.materials = {{0, glm::vec3(1, 0, 0), std::nullopt}};
+  s.m.attach(2, second);
+  s.m.setMaterials(1, {{1, std::nullopt, 0.4f}});
+  using Overrides = std::vector<MaterialOverride>;
+  const Overrides first{{1, std::nullopt, 0.4f}}, red{{0, glm::vec3(1, 0, 0), std::nullopt}};
+  const Overrides blue{{0, glm::vec3(0, 0, 1), 1.0f}};
+  std::vector<RenderItem> items = s.m.renderItems(Pose{}, s.frame);
+  CHECK(items.size() == 2);
+  CHECK(*items[0].materials == first);
+  CHECK(*items[1].materials == red);
+  s.m.setBehaviorAttachments({{"eyewear", s.asset, "", {}, FollowMode::Rigid, Transition::Instant,
+                               blue}});
+  items = s.m.renderItems(Pose{}, s.frame);
+  bool found = false;
+  for (const RenderItem& r : items) found = found || *r.materials == blue;
+  CHECK(found);
+}

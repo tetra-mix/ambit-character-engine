@@ -53,6 +53,13 @@ struct Placement {
   glm::vec3 scale{1.0f};
 };
 
+struct MaterialOverride {
+  int material = -1;
+  std::optional<glm::vec3> color;
+  std::optional<float> opacity;
+  bool operator==(const MaterialOverride&) const = default;
+};
+
 struct SlotAsset {
   std::string slot;
   int asset;
@@ -60,6 +67,7 @@ struct SlotAsset {
   Placement transform;
   FollowMode follow = FollowMode::Rigid;
   Transition transition = Transition::Scale;
+  std::vector<MaterialOverride> materials{};
 };
 
 struct BehaviorDefinition {

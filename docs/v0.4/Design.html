@@ -865,7 +865,10 @@ class="sourceCode ts"><code class="sourceCode typescript"><span id="cb12-1"><a h
 <p><code>setMaterial</code>
 は書いた項目だけを変える。<code>resetMaterial</code>
 は名前を省けばすべて戻す。返り値は <code>setTransform</code>
-と同じく、装着が見つかれば <code>true</code>。</p>
+と同じく、装着が見つかれば <code>true</code>。名前の誤りはどちらも
+<code>UNKNOWN_MATERIAL</code>・<code>AMBIGUOUS_MATERIAL</code>。<code>get</code>・<code>list</code>
+の <code>AttachmentInfo</code> に、今の上書きを <code>materials</code>
+として返す。</p>
 <h3 id="描画">10.3 描画</h3>
 <ul>
 <li>上書きはアセットではなく装着に持つ。同じ GLB

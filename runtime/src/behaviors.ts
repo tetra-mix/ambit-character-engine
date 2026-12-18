@@ -5,6 +5,7 @@ import {
   type AttachmentTransition, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
   type FollowMode, type IdleBehavior, type Transform, type WeightedAnimationAction,
 } from './types.js'
+import { encodeMaterials, parseMaterials } from './materials.js'
 import type { Runtime } from './wasm.js'
 
 const MODES = ['sequence', 'parallel'] as const
@@ -20,13 +21,14 @@ const check: Check = new Check('INVALID_BEHAVIOR')
 
 const FOLLOW: FollowMode[] = ['rigid', 'deform']
 const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
-const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible'] as const
+const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials'] as const
 
 export interface AssetDefaults {
   handle: number
   anchor?: string
   transform?: Transform
   followMode?: FollowMode
+  materials: string[]
 }
 
 export interface AssetLookup {
@@ -39,6 +41,7 @@ export interface SlotSpec {
   transform: number[]
   follow: number
   transition: number
+  materials: number[]
 }
 
 interface Parsed {
@@ -66,6 +69,7 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
   if (o.followMode !== undefined) kept.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
   if (o.transition !== undefined) kept.transition = check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
   if (o.visible !== undefined) kept.visible = check.boolean(o.visible, `${where}.visible`)
+  if (o.materials !== undefined) kept.materials = parseMaterials(o.materials, `${where}.materials`, check)
   const result: BehaviorAccessory = short ? kept.asset : kept
   const defaults = assets.behaviorAsset(kept.asset, where)
   if (kept.visible === false) return { kept: result, spec: null }
@@ -80,6 +84,7 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
       transform: [...t.position, ...t.rotation, ...t.scale],
       follow: FOLLOW.indexOf(kept.followMode ?? defaults.followMode ?? 'rigid'),
       transition: TRANSITIONS.indexOf(kept.transition ?? 'scale'),
+      materials: encodeMaterials(kept.materials ?? {}, defaults.materials, where),
     },
   }
 }

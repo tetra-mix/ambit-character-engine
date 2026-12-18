@@ -60,6 +60,8 @@ export interface IdleBehavior {
   mirror?: 'none' | 'random' | 'alternate'
   avoidRepeat?: boolean
 }
+export interface MaterialOverride { color?: string; opacity?: number }
+export type MaterialOverrides = Record<string, MaterialOverride>
 export interface AccessoryEquipOptions {
   asset: string
   anchor?: string
@@ -67,6 +69,7 @@ export interface AccessoryEquipOptions {
   followMode?: FollowMode
   transition?: AttachmentTransition
   visible?: boolean
+  materials?: MaterialOverrides
 }
 export type BehaviorAccessory = string | AccessoryEquipOptions | null
 export interface BehaviorDefinition {
@@ -146,6 +149,7 @@ export type AttachmentOptions = AttachmentSource & {
   followMode?: FollowMode
   visible?: boolean
   transition?: AttachmentTransition
+  materials?: MaterialOverrides
 }
 export interface AttachmentInfo {
   id: string
@@ -156,6 +160,7 @@ export interface AttachmentInfo {
   followMode: FollowMode
   visible: boolean
   shown: boolean
+  materials: MaterialOverrides
 }
 export interface AccessoryController {
   preload(options: AccessoryAssetOptions | string): Promise<void>
@@ -166,6 +171,8 @@ export interface AccessoryController {
   unequip(slot: string): boolean
   setVisible(id: string, visible: boolean): boolean
   setTransform(id: string, transform: Transform): boolean
+  setMaterial(id: string, material: string, override: MaterialOverride): boolean
+  resetMaterial(id: string, material?: string): boolean
   get(id: string): AttachmentInfo | undefined
   list(): AttachmentInfo[]
   clear(): void
@@ -189,7 +196,7 @@ export type Result = 'started' | 'unsupported' | 'blocked'
 export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
-  | 'INVALID_PACKAGE'
+  | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL'
 export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }

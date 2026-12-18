@@ -48,6 +48,7 @@ struct Primitive {
   glm::vec4 baseColor{1.0f};
   float roughness = 1.0f;
   bool blend = false;
+  int material = -1;
   std::vector<Morph> morphs;
 };
 
@@ -56,6 +57,7 @@ struct ModelData {
   Frame frame;
   Capabilities caps;
   std::vector<Anchor> anchors;
+  std::vector<std::string> materials;
 };
 
 enum class LoadStatus : uint8_t { Ok, InvalidModel, UnsupportedModel, InvalidConfig };

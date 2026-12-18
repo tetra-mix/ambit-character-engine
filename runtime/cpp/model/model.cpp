@@ -386,6 +386,7 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
   for (size_t i = 0; i < scene->nodes_count; i++) collectNodes(scene->nodes[i], nodes);
 
   ModelData model;
+  for (size_t i = 0; i < raw->materials_count; i++) model.materials.push_back(raw->materials[i].name ? raw->materials[i].name : "");
   BoundTargets bound = resolveBindings(raw, bindings, result, model.caps);
   for (const cgltf_node* node : nodes) {
     if (node->skin) return fail(unsupported("skins are not supported"));
@@ -396,6 +397,7 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
       if (Check c = checkPrimitive(p, nameOf(node->mesh->name))) return fail(*c);
       Primitive prim;
       if (Check c = buildPrimitive(node, p, it == bound.end() ? nullptr : &it->second, prim)) return fail(*c);
+      if (p.material) prim.material = int(p.material - raw->materials);
       if (!prim.index.empty()) model.primitives.push_back(std::move(prim));
     }
   }

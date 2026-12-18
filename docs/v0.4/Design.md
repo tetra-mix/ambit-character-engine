@@ -326,7 +326,7 @@ character.accessories.resetMaterial(attachmentId, "Frame")
 character.accessories.resetMaterial(attachmentId)
 ```
 
-`setMaterial` は書いた項目だけを変える。`resetMaterial` は名前を省けばすべて戻す。返り値は `setTransform` と同じく、装着が見つかれば `true`。
+`setMaterial` は書いた項目だけを変える。`resetMaterial` は名前を省けばすべて戻す。返り値は `setTransform` と同じく、装着が見つかれば `true`。名前の誤りはどちらも `UNKNOWN_MATERIAL`・`AMBIGUOUS_MATERIAL`。`get`・`list` の `AttachmentInfo` に、今の上書きを `materials` として返す。
 
 ### 10.3 描画
 

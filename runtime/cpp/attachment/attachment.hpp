@@ -53,6 +53,7 @@ struct AttachSpec {
   FollowMode follow = FollowMode::Rigid;
   bool visible = true;
   Transition transition = Transition::Instant;
+  std::vector<MaterialOverride> materials{};
 };
 
 enum class AttachStatus : uint8_t { Ok, UnknownAnchor, UnknownAsset, LimitExceeded };
@@ -60,6 +61,7 @@ enum class AttachStatus : uint8_t { Ok, UnknownAnchor, UnknownAsset, LimitExceed
 struct RenderItem {
   int asset;
   glm::mat4 matrix;
+  const std::vector<MaterialOverride>* materials;
 };
 
 glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const glm::mat4& local,
@@ -80,6 +82,7 @@ class AttachmentManager {
   bool setVisible(int id, bool visible);
   bool setTransform(int id, const std::optional<glm::vec3>& position, const std::optional<glm::quat>& rotation,
                     const std::optional<glm::vec3>& scale);
+  bool setMaterials(int id, std::vector<MaterialOverride> materials);
   bool shown(int id) const;
 
   void setBehaviorAttachments(const std::vector<SlotAsset>& slots);
@@ -122,6 +125,7 @@ class AttachmentManager {
     bool leaving = false;
     float from = 1.0f;
     glm::mat4 local{1.0f};
+    std::vector<MaterialOverride> materials{};
   };
 
   const Asset* asset(int handle) const;

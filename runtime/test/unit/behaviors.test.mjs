@@ -9,7 +9,7 @@ const runtime = { motionChannels: index => (eyeMotions.has(index) ? EYES : BODY)
 const assets = {
   behaviorAsset(id, where) {
     if (id !== 'glasses') throw Object.assign(new Error(`${where}: ${id}`), { code: 'UNKNOWN_ASSET' })
-    return { handle: 7, anchor: 'face', transform: { position: [0, 0, 10] } }
+    return { handle: 7, anchor: 'face', transform: { position: [0, 0, 10] }, materials: ['Frame', 'Lens'] }
   },
 }
 const parse = value => parseBehavior(value, 'definition', runtime, assets)
@@ -26,7 +26,7 @@ test('a definition is encoded in the order the runtime reads it and copied as gi
   assert.notEqual(definition.onEnter, input.onEnter)
   assert.deepEqual(encoded, [3, 1, 1, 0, 2, 7, 1, 1, 4, 2, 1, 1, 0, 1, 1, 100, 200, 1, 5, 1, 1, 3, 0])
   assert.deepEqual(slots, [
-    ['eyewear', { handle: 7, anchor: 'face', transform: [0, 0, 10, 0, 0, 0, 1, 1, 1, 1], follow: 0, transition: 2 }],
+    ['eyewear', { handle: 7, anchor: 'face', transform: [0, 0, 10, 0, 0, 0, 1, 1, 1, 1], follow: 0, transition: 2, materials: [0] }],
     ['headwear', null],
   ])
 })
@@ -39,12 +39,20 @@ test('a slot can carry equip options that override the asset defaults', () => {
   const { definition, slots } = parse(input)
   assert.deepEqual(definition, input)
   assert.deepEqual(slots, [
-    ['eyewear', { handle: 7, anchor: 'head', transform: [0, 0, 10, 0, 0, 0, 1, 2, 2, 2], follow: 1, transition: 1 }],
+    ['eyewear', { handle: 7, anchor: 'head', transform: [0, 0, 10, 0, 0, 0, 1, 2, 2, 2], follow: 1, transition: 1, materials: [0] }],
     ['headwear', null],
   ])
-  for (const bad of [{ asset: 'glasses', transition: 'fade' }, { asset: 'glasses', materials: {} }, { anchor: 'face' }, 7]) {
+  for (const bad of [{ asset: 'glasses', transition: 'fade' }, { asset: 'glasses', materials: { Frame: { color: 'red' } } }, { anchor: 'face' }, 7]) {
     assert.throws(() => parse({ accessories: { eyewear: bad } }), { code: 'INVALID_BEHAVIOR' })
   }
+})
+
+test('a slot can recolor the asset materials by name', () => {
+  const input = { accessories: { eyewear: { asset: 'glasses', materials: { Lens: { opacity: 0.4 }, Frame: { color: '#fff' } } } } }
+  const { definition, slots } = parse(input)
+  assert.deepEqual(definition, input)
+  assert.deepEqual(slots[0][1].materials, [2, 1, -1, 0, 0, 0.4, 0, 1, 1, 1, -1])
+  assert.throws(() => parse({ accessories: { eyewear: { asset: 'glasses', materials: { Strap: {} } } } }), { code: 'UNKNOWN_MATERIAL' })
 })
 
 test('an empty definition only holds the neutral posture', () => {

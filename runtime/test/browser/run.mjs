@@ -766,6 +766,64 @@ test('v0.4: behaviors.patch merges slots, takes equip options and updates a runn
   assert.ok(diff.changedLeft + diff.changedRight > 200, `changed ${diff.changedLeft + diff.changedRight} pixels`)
 })
 
+async function hues(page, b64) {
+  return page.evaluate(async b64 => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = c.getContext('2d')
+    ctx.drawImage(bitmap, 0, 0)
+    const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
+    const out = { green: 0, blue: 0 }
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue
+      if (d[i + 1] - Math.max(d[i], d[i + 2]) > 80) out.green++
+      if (d[i + 2] - Math.max(d[i], d[i + 1]) > 80) out.blue++
+    }
+    return out
+  }, b64)
+}
+
+test('v0.4: the same glasses are worn twice in different colors, and materials can be changed and reset', async page => {
+  await page.evaluate(o => make('a', o), withAssets({
+    behaviors: { Searching: { accessories: { eyewear: { asset: 'glasses', transition: 'instant', materials: { Frame: { color: '#0000FF' } } } } } },
+  }))
+  const errors = await page.evaluate(async () => {
+    await a.accessories.attach({ asset: 'glasses', id: 'green', materials: { Frame: { color: '#00FF00' } } })
+    await a.accessories.attach({ asset: 'glasses', id: 'blue', slot: 'second', transform: { position: [0, -260, 0] },
+      materials: { Frame: { color: '#00F' }, Lens: { color: '#0000FF', opacity: 0.9 } } })
+    const codes = []
+    const attempt = async fn => { try { await fn() } catch (e) { codes.push(e.code) } }
+    await attempt(() => a.accessories.attach({ asset: 'glasses', id: 'bad', slot: 'third', materials: { Strap: {} } }))
+    await attempt(() => a.accessories.setMaterial('green', 'Strap', { color: '#fff' }))
+    await attempt(() => a.accessories.setMaterial('green', 'Frame', { opacity: 2 }))
+    return { codes, missing: a.accessories.setMaterial('nothing', 'Frame', {}), count: a.accessories.list().length }
+  })
+  assert.deepEqual(errors, { codes: ['UNKNOWN_MATERIAL', 'UNKNOWN_MATERIAL', 'INVALID_ATTACHMENT'], missing: false, count: 2 })
+  await sleep(100)
+  const both = await hues(page, await shot(page, 'v04-materials-two'))
+  assert.ok(both.green > 300 && both.blue > 300, `green ${both.green}, blue ${both.blue}`)
+
+  const info = await page.evaluate(() => {
+    a.accessories.setMaterial('green', 'Frame', { opacity: 0 })
+    a.accessories.setMaterial('green', 'Lens', { opacity: 0 })
+    return a.accessories.get('green').materials
+  })
+  assert.deepEqual(info, { Frame: { color: '#00FF00', opacity: 0 }, Lens: { opacity: 0 } })
+  await sleep(100)
+  const hidden = await hues(page, await shot(page, 'v04-materials-transparent'))
+  assert.equal(hidden.green, 0)
+  assert.ok(hidden.blue > 300)
+
+  await page.evaluate(() => { a.accessories.resetMaterial('green', 'Lens'); a.accessories.resetMaterial('blue') })
+  assert.deepEqual(await page.evaluate(() => [a.accessories.get('green').materials, a.accessories.get('blue').materials]),
+    [{ Frame: { color: '#00FF00', opacity: 0 } }, {}])
+  await page.evaluate(() => { a.accessories.resetMaterial('green'); a.accessories.detach('blue'); a.setActivity('Searching') })
+  await sleep(100)
+  const behavior = await hues(page, await shot(page, 'v04-materials-behavior'))
+  assert.ok(behavior.blue > 300 && behavior.green === 0, `green ${behavior.green}, blue ${behavior.blue}`)
+  return `two: green ${both.green}, blue ${both.blue}`
+})
+
 let failed = 0
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))

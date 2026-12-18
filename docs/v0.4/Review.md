@@ -56,6 +56,7 @@
 | # | 重さ | 指摘 | 直した箇所 |
 |---|---|---|---|
 | 40 | 中 | 猫のアクセサリーは Head ノード（拡大 0.002）の空間の単位で作られていた。#36 の打ち消しがないと Fitting で 500 倍になる。打ち消しても、`referenceHeight` を丸めた値（969）にすると倍率が 1 からわずかにずれ、描画範囲が動いて輪郭の画素が変わる | 実測の 968.946 を使い、v0.3 の描画と画素で比べるテストを足した（[accessories](../../3Dmodels/accessories/README.md)） |
+| 41 | 中 | 半透明を「描画のたびに選ぶ」だけだと、`opacity: 0` にした不透明の部品が深度を書き、後ろのものを隠す | 実効の `opacity < 1` のものは半透明の描画（深度を書かない）に回す。`opacity: 0` で何も隠さないことをテストで確かめる |
 
 ## テストとの対応
 
@@ -69,3 +70,6 @@
 | Behavior のスロットと基本の装着が同じ配置になる、付け替えだけの `setBehavior` で動きが止まらない | native `fitting_test.cpp`・`behavior_test.cpp` |
 | スロットの書き方（文字列・オプション・`visible: false`）と patch のマージ | unit `behaviors.test.mjs` |
 | patch が get() に反映され、誤りでは何も変わらず、実行中の活動の付け替えが描画に出る | browser `v0.4: behaviors.patch merges…` |
+| 同じ GLB の 2 つの装着が別々の上書きを持つ、Behavior のスロットも持つ | native `fitting_test.cpp` |
+| 色の変換（sRGB→線形、`#RGB`）、値の誤り、名前がない・重複 | unit `materials.test.mjs`・`behaviors.test.mjs` |
+| 同じメガネを 2 色で同時に付ける、透明にする、戻す、Behavior の色、エラー | browser `v0.4: the same glasses are worn twice…` |

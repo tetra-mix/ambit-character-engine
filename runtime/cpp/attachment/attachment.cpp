@@ -142,6 +142,14 @@ bool AttachmentManager::setTransform(int id, const std::optional<glm::vec3>& pos
   return true;
 }
 
+bool AttachmentManager::setMaterials(int id, std::vector<MaterialOverride> materials) {
+  Attachment* a = find(id);
+  if (!a) return false;
+  a->spec.materials = std::move(materials);
+  sync();
+  return true;
+}
+
 bool AttachmentManager::shown(int id) const {
   return std::any_of(visuals_.begin(), visuals_.end(),
                      [&](const Visual& v) { return !v.behavior && v.id == id && !v.leaving; });
@@ -294,6 +302,7 @@ void AttachmentManager::sync() {
     v->anchor = a.spec.anchor;
     v->transform = a.spec.transform;
     v->follow = a.spec.follow;
+    v->materials = a.spec.materials;
   }
   for (const SlotAsset& slot : behavior_) {
     SlotAsset s = resolved(slot);
@@ -309,6 +318,7 @@ void AttachmentManager::sync() {
     v->anchor = s.anchor;
     v->transform = s.transform;
     v->follow = s.follow;
+    v->materials = s.materials;
   }
   for (Visual& v : visuals_) {
     const Asset* asset = this->asset(v.asset);
@@ -348,7 +358,7 @@ std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const F
     float s = scaleOf(v);
     if (!a || s <= 0.0f) continue;
     glm::mat4 m = attachmentMatrix(pose, frame, *a, v.local, v.follow);
-    out.push_back({v.asset, m * glm::scale(glm::mat4(1.0f), glm::vec3(s))});
+    out.push_back({v.asset, m * glm::scale(glm::mat4(1.0f), glm::vec3(s)), &v.materials});
   }
   return out;
 }

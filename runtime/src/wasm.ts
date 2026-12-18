@@ -129,7 +129,7 @@ export class Runtime {
 
   setBehavior(activity: number, encoded: number[], slots: [string, SlotSpec | null][]): boolean {
     for (const [slot, spec] of slots) {
-      const floats = this.floats(spec?.transform ?? [0, 0, 0, 0, 0, 0, 1, 1, 1, 1])
+      const floats = this.floats([...spec?.transform ?? [0, 0, 0, 0, 0, 0, 1, 1, 1, 1], ...spec?.materials ?? [0]])
       this.withStrings([slot, spec?.anchor ?? ''], ([s, a]) =>
         this.m._ace_behavior_slot(this.ptr, s, spec?.handle ?? 0, a, spec?.follow ?? 0, spec?.transition ?? 2, floats))
     }
@@ -177,8 +177,8 @@ export class Runtime {
   assetAlive(handle: number): boolean { return this.m._ace_asset_alive(this.ptr, handle) !== 0 }
 
   attach(id: number, handle: number, anchor: string, slot: string, follow: number, visible: boolean,
-    transition: number, transform: TransformArray): number {
-    const floats = this.floats(transform)
+    transition: number, transform: TransformArray, materials: number[]): number {
+    const floats = this.floats([...transform, ...materials])
     return this.withStrings([anchor, slot], ([a, s]) =>
       this.m._ace_attach(this.ptr, id, handle, a, s, follow, visible ? 1 : 0, transition, floats))
   }
@@ -187,6 +187,15 @@ export class Runtime {
   setVisible(id: number, visible: boolean): boolean { return this.m._ace_set_visible(this.ptr, id, visible ? 1 : 0) !== 0 }
   setTransform(id: number, mask: number, transform: TransformArray): boolean {
     return this.m._ace_set_transform(this.ptr, id, mask, this.floats(transform)) !== 0
+  }
+  setMaterials(id: number, materials: number[]): boolean {
+    return this.m._ace_set_materials(this.ptr, id, this.floats(materials)) !== 0
+  }
+  materials(handle: number): string[] {
+    const { m, ptr } = this
+    const out: string[] = []
+    for (let i = 0; i < m._ace_asset_material_count(ptr, handle); i++) out.push(m.UTF8ToString(m._ace_asset_material_name(ptr, handle, i)))
+    return out
   }
   shown(id: number): boolean { return this.m._ace_attachment_shown(this.ptr, id) !== 0 }
 

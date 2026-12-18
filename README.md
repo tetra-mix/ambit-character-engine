@@ -12,6 +12,8 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 - [設計書](docs/v0.4/Design.md)
 - [セルフレビューの指摘と反映箇所](docs/v0.4/Review.md)
+- [TypeScript 公開 API](docs/v0.4/index.d.ts)
+- [計測結果](docs/v0.4/Bench.md)
 - [オフライン閲覧用 HTML](docs/v0.4/Design.html)
 
 ## v0.3 設計資料

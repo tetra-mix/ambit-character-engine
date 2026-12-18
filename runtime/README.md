@@ -49,12 +49,14 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 | テスト | 対象 |
 |---|---|
 | `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従 |
-| `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則の検査 |
-| `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.3` のように名前で絞れる |
+| `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則・Material と Dynamics の値の検査、検証コマンド |
+| `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ、v0.4 の Fitting・Patch・Material・Dynamics・プリセット・画面外での停止・`validateAsset`。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.4` のように名前で絞れる |
 
 ヘッドレス Chrome は GPU を使わないため、約 95 万三角形の猫は 3 fps ほどで描かれます。1 回の更新で進む時間は最大 0.1 秒なので、時間を測るテストは球体を使います。
 
-動作を確かめたブラウザはヘッドレス Chrome だけです。npm パッケージとしての導入は `react/` の `npm run test:pack` で確かめています。`node test/browser/bench.mjs` はフレーム時間とモデル交換後のメモリを測ります（結果は v0.3 設計書 §14）。
+動作を確かめたブラウザはヘッドレス Chrome だけです。npm パッケージとしての導入は `react/` の `npm run test:pack` で確かめています。`node test/browser/bench.mjs` はフレーム時間とモデル交換後のメモリを測ります（結果は v0.3 設計書 §14）。`node test/browser/bench-v04.mjs` は体数・装備・Dynamics・半透明ごとのフレーム時間を測ります（結果は [v0.4 の計測結果](../docs/v0.4/Bench.md)）。
+
+`npx ambit-character-validate accessory.json --against character.json` は、マニフェスト・Config・GLB を読み込み時と同じ規則で調べ、見つかった問題を 1 行ずつ出します。エラーがあれば終了コードは 1 です。ブラウザでは `validateAsset` で同じ検査ができます。
 
 esbuild でバンドルする場合は、`dist/runtime.wasm` をバンドルの隣に置いてください（Vite などは自動で含めます）。
 

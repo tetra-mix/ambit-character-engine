@@ -24,7 +24,9 @@ function directory(manifest: URL): string {
 
 export function insidePackage(url: string, manifest: URL): boolean {
   const u = new URL(url)
-  return u.origin === manifest.origin && (u.origin + u.pathname).startsWith(directory(manifest))
+  u.search = ''
+  u.hash = ''
+  return u.origin === manifest.origin && u.href.startsWith(directory(manifest))
 }
 
 export function checkFinalUrl(final: string, manifest: URL) {

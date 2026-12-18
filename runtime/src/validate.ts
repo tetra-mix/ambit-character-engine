@@ -1,0 +1,159 @@
+import { parseAsset, type Defaults } from './accessories.js'
+import { isRecord } from './check.js'
+import { parseConfig, type ParsedConfig } from './config.js'
+import { isPackage, parseAccessoryManifest, parseCharacterManifest } from './package.js'
+import {
+  CharacterError,
+  type ErrorCode, type ValidationIssue, type ValidationKind, type ValidationOptions, type ValidationReport, type WarningCode,
+} from './types.js'
+import { Runtime, type Inspection } from './wasm.js'
+
+const MAX_JSON_BYTES = 1024 * 1024
+const MAX_ASSET_BYTES = 64 * 1024 * 1024
+const MAX_MODEL_BYTES = 256 * 1024 * 1024
+
+interface Checked {
+  kind: ValidationKind
+  config?: ParsedConfig
+  inspection?: Inspection
+  defaults?: Defaults
+}
+
+class Issues {
+  readonly list: ValidationIssue[] = []
+
+  constructor(private readonly prefix: string) {}
+
+  error(code: ErrorCode, message: string, path?: string) {
+    this.list.push({ severity: 'error', code, message, ...this.at(path) })
+  }
+
+  warning(code: WarningCode, message: string, path?: string) {
+    this.list.push({ severity: 'warning', code, message, ...this.at(path) })
+  }
+
+  async attempt<T>(path: string | undefined, fn: () => T | Promise<T>): Promise<T | undefined> {
+    try {
+      return await fn()
+    } catch (error) {
+      if (error instanceof CharacterError) this.error(error.code, error.message, path)
+      else this.error('FETCH_FAILED', error instanceof Error ? error.message : String(error), path)
+      return undefined
+    }
+  }
+
+  private at(path?: string): { path?: string } {
+    const full = [this.prefix, path].filter(Boolean).join('.')
+    return full ? { path: full } : {}
+  }
+}
+
+function absolute(url: string): string {
+  return new URL(url, (globalThis as { document?: Document }).document?.baseURI).href
+}
+
+async function read(url: string, limit: number, code: ErrorCode): Promise<ArrayBuffer> {
+  const response = await fetch(url)
+  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
+  const bytes = await response.arrayBuffer()
+  if (bytes.byteLength > limit) throw new CharacterError(code, `${url} is larger than ${limit / 1024 / 1024} MiB`)
+  return bytes
+}
+
+async function readJson(url: string, code: ErrorCode): Promise<unknown> {
+  const bytes = await read(url, MAX_JSON_BYTES, code)
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch (error) {
+    throw new CharacterError(code, `${url} is not valid JSON`, { cause: error })
+  }
+}
+
+function kindOf(value: unknown): ValidationKind {
+  if (isPackage(value)) return (value as { kind?: unknown }).kind === 'accessory' ? 'accessory' : 'character'
+  return isRecord(value) && 'model' in value ? 'accessory' : 'config'
+}
+
+function inspect(runtime: Runtime, bytes: ArrayBuffer, config: ParsedConfig, issues: Issues): Inspection {
+  const result = runtime.inspect(bytes, config)
+  for (const w of result.warnings) issues.warning(w.code, w.message, 'model')
+  if (!result.ok) issues.error(result.code, result.message, 'model')
+  return result
+}
+
+async function check(source: unknown, runtime: Runtime, issues: Issues): Promise<Checked> {
+  let url: string | undefined
+  let value = source
+  if (typeof source === 'string') {
+    url = absolute(source)
+    value = await issues.attempt(undefined, () => readJson(url!, 'INVALID_PACKAGE'))
+    if (value === undefined) return { kind: /accessor/i.test(source) ? 'accessory' : /character/i.test(source) ? 'character' : 'config' }
+  }
+  const kind = kindOf(value)
+  const manifest = new URL(url ?? absolute(`./${kind}.json`))
+
+  if (kind === 'config') return { kind, config: await issues.attempt('config', () => parseConfig(value)) }
+
+  if (kind === 'character') {
+    const m = await issues.attempt(undefined, () => parseCharacterManifest(value, manifest))
+    if (!m) return { kind }
+    const config = await issues.attempt('config', async () =>
+      parseConfig(typeof m.config === 'string' ? await readJson(m.config, 'INVALID_CONFIG') : m.config))
+    const bytes = await issues.attempt('model', () => read(m.model, MAX_MODEL_BYTES, 'UNSUPPORTED_MODEL'))
+    if (!bytes) return { kind, config }
+    return { kind, config, inspection: inspect(runtime, bytes, config ?? parseConfig(undefined), issues) }
+  }
+
+  const options = await issues.attempt(undefined, () => {
+    if (isPackage(value)) return parseAccessoryManifest(value, manifest)
+    const { version, ...rest } = value as Record<string, unknown>
+    if (version !== undefined && version !== 1) throw new CharacterError('INVALID_ATTACHMENT', 'version must be 1')
+    return rest
+  })
+  if (!options) return { kind }
+  const defaults = (await issues.attempt(undefined, () => parseAsset(options, 'options')))?.defaults
+  const model = (options as { model?: unknown }).model
+  if (typeof model !== 'string' || model === '') return { kind, defaults }
+  const bytes = await issues.attempt('model', () => read(new URL(model, manifest).href, MAX_ASSET_BYTES, 'UNSUPPORTED_MODEL'))
+  if (!bytes) return { kind, defaults }
+  const inspection = inspect(runtime, bytes, parseConfig(undefined), issues)
+  if (inspection.ok) {
+    const seen = new Set<string>()
+    for (const name of inspection.materials) {
+      if (name && seen.has(name)) issues.warning('MATERIAL_DUPLICATED', `the model has more than one material ${name}`, 'model')
+      seen.add(name)
+    }
+  }
+  return { kind, defaults, inspection }
+}
+
+function compatibility(accessory: Checked, character: Checked, issues: Issues) {
+  const { defaults } = accessory
+  if (!defaults) return
+  const anchors = character.inspection?.ok ? character.inspection.anchors : undefined
+  if (defaults.anchor && anchors && !anchors.includes(defaults.anchor)) {
+    issues.error('UNKNOWN_ANCHOR', `the character has no anchor ${defaults.anchor}`, 'anchor')
+  }
+  const fit = defaults.fit
+  if (fit && character.config && !character.config.measurements.some(([name]) => name === fit.measurement)) {
+    issues.warning('MEASUREMENT_MISSING', `the character does not define ${fit.measurement}; the asset is scaled by height only`, 'fit')
+  }
+}
+
+export async function validateAsset(source: string | object, options: ValidationOptions = {}): Promise<ValidationReport> {
+  const runtime = await Runtime.inspector()
+  try {
+    const issues = new Issues('')
+    const checked = await check(source, runtime, issues)
+    if (options.against !== undefined) {
+      if (checked.kind !== 'accessory') throw new TypeError('against is only for an accessory')
+      const target = new Issues('against')
+      const character = await check(options.against, runtime, target)
+      issues.list.push(...target.list)
+      compatibility(checked, character, issues)
+    }
+    return { kind: checked.kind, issues: issues.list }
+  } finally {
+    runtime.destroy()
+  }
+}

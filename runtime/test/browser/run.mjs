@@ -925,6 +925,45 @@ test('v0.4: appearance exports slot equips from assets and applies a preset all 
   const sort = rows => [...rows].sort((x, y) => String(x[0]).localeCompare(String(y[0])))
   assert.deepEqual(sort(result.after), sort(result.before.filter(row => row[0] !== 'direct')))
   assert.deepEqual(result.again, result.preset)
+  const other = await page.evaluate(async (o, preset) => {
+    await make('b', o)
+    await b.appearance.apply(preset)
+    return b.appearance.export()
+  }, withAssets(), result.preset)
+  assert.deepEqual(other, result.preset)
+})
+
+test('v0.4: a canvas scrolled out of view stops its clock until it comes back', async page => {
+  const result = await page.evaluate(async pkg => {
+    await make('a', { package: pkg, autoPlay: true })
+    const canvas = document.getElementById('a')
+    const ends = () => events.a.filter(e => e.type === 'end' && e.motion === 'LittleHop').length
+    const wait = ms => new Promise(done => setTimeout(done, ms))
+    await wait(300)
+    const played = a.play('LittleHop')
+    canvas.style.transform = 'translateY(4000px)'
+    await wait(2500)
+    const away = ends()
+    canvas.style.transform = ''
+    await wait(2500)
+    const duration = a.getMotionCatalog().find(m => m.motion === 'LittleHop').duration
+    return { played, away, back: ends(), short: duration < 2 }
+  }, `${TEST_CHARACTERS}round/character.json`)
+  assert.deepEqual(result, { played: 'started', away: 0, back: 1, short: true })
+})
+
+test('v0.4: validateAsset reports the same problems in the browser', async page => {
+  const result = await page.evaluate(async (acc, round) => {
+    const { validateAsset } = await import('/runtime/dist/index.js')
+    return [
+      await validateAsset(acc + 'hat/accessory.json', { against: round }),
+      await validateAsset({ packageVersion: 2, kind: 'accessory', id: 'hat', model: acc + 'hat/model.glb', anchor: 'tail' }, { against: round }),
+      await validateAsset({ version: 4, measurements: { eyeDistance: 0 } }),
+    ]
+  }, ACC, `${TEST_CHARACTERS}round/character.json`)
+  assert.deepEqual(result[0], { kind: 'accessory', issues: [] })
+  assert.deepEqual(result[1].issues.map(i => [i.severity, i.code, i.path]), [['error', 'INVALID_PACKAGE', undefined]])
+  assert.deepEqual(result[2].issues.map(i => [i.severity, i.code, i.path]), [['error', 'INVALID_CONFIG', 'config']])
 })
 
 let failed = 0

@@ -80,6 +80,8 @@ struct Instance {
   std::vector<float> scratch;
   std::vector<float> encoded;
   std::vector<std::string> anchorNames;
+  std::vector<std::string> inspectedMaterials;
+  float inspectedHeight = 0.0f;
   Extent extent;
   Extent extentFrom;
   Extent extentTo;
@@ -174,6 +176,28 @@ EMSCRIPTEN_KEEPALIVE Instance* ace_create(uint32_t seed) {
   }
   return in;
 }
+
+EMSCRIPTEN_KEEPALIVE Instance* ace_inspector_create() { return new Instance(0); }
+
+EMSCRIPTEN_KEEPALIVE int ace_inspect(Instance* in, uint8_t* bytes, size_t size) {
+  in->warnings.clear();
+  ModelData data;
+  LoadResult r = loadModel(bytes, size, in->pendingBindings, data, in->pendingAnchors);
+  free(bytes);
+  in->message = r.message;
+  in->warnings = std::move(r.warnings);
+  in->anchorNames.clear();
+  for (const Anchor& a : data.anchors) in->anchorNames.push_back(a.name);
+  in->inspectedMaterials = std::move(data.materials);
+  in->inspectedHeight = data.frame.height;
+  return r.status == LoadStatus::Ok ? kOk : statusOf(r.status);
+}
+
+EMSCRIPTEN_KEEPALIVE int ace_inspected_material_count(Instance* in) { return int(in->inspectedMaterials.size()); }
+EMSCRIPTEN_KEEPALIVE const char* ace_inspected_material_name(Instance* in, int i) {
+  return in->inspectedMaterials[size_t(i)].c_str();
+}
+EMSCRIPTEN_KEEPALIVE float ace_inspected_height(Instance* in) { return in->inspectedHeight; }
 
 EMSCRIPTEN_KEEPALIVE void ace_destroy(Instance* in) {
   in->renderer.release(in->gpu);

@@ -20,7 +20,8 @@ const pack = dir => JSON.parse(npm(['pack', '--json', '--pack-destination', work
 const runtimeTar = pack(runtimeDir)
 const reactTar = pack(here)
 const files = t => t.files.map(f => f.path).sort()
-for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs', 'dist/runtime.wasm']) {
+for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'bin/validate.mjs', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs',
+  'dist/runtime.wasm']) {
   assert.ok(files(runtimeTar).includes(f), `ambit-character contains ${f}`)
 }
 assert.deepEqual(files(reactTar), ['LICENSE', 'README.md', 'dist/index.d.ts', 'dist/index.js', 'package.json'])
@@ -50,6 +51,11 @@ writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({
   files: ['main.tsx'],
 }))
 execFileSync(join(here, 'node_modules/.bin/tsc'), ['-p', join(app, 'tsconfig.json')], { stdio: 'inherit' })
+
+const models = new URL('../../3Dmodels/', import.meta.url).pathname
+const validate = execFileSync(join(app, 'node_modules/.bin/ambit-character-validate'),
+  [join(models, 'accessories/hat/accessory.json'), '--against', join(models, 'test/round/character.json')], { encoding: 'utf8' })
+assert.equal(validate, '')
 
 await build({
   absWorkingDir: app, entryPoints: ['main.tsx'], outfile: join(pub, 'app.js'), bundle: true, format: 'esm',

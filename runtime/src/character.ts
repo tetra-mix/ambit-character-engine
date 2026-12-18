@@ -15,7 +15,7 @@ const RESULTS: Result[] = ['started', 'unsupported', 'blocked']
 const MAX_PIXEL_RATIO = 2
 const MAX_STEP = 0.1
 
-type StopReason = 'sdk' | 'hidden' | 'lost'
+type StopReason = 'sdk' | 'hidden' | 'lost' | 'offscreen'
 
 function abortError(message: string): DOMException {
   return new DOMException(message, 'AbortError')
@@ -381,6 +381,12 @@ export class Character {
     }
     this.#cleanup.push(() => observer.disconnect())
 
+    const viewport = new IntersectionObserver(entries => {
+      if (!this.#destroyed) this.#setStop('offscreen', !entries[entries.length - 1].isIntersecting)
+    })
+    viewport.observe(canvas)
+    this.#cleanup.push(() => viewport.disconnect())
+
     const visibility = () => this.#setStop('hidden', document.hidden)
     listen(document, 'visibilitychange', visibility)
     visibility()
@@ -451,7 +457,7 @@ export class Character {
     this.#frame = 0
     if (this.#destroyed) return
     if (this.#stopped.size > 0) {
-      if (this.#dirty && !this.#stopped.has('lost')) this.#render()
+      if (this.#dirty && !this.#stopped.has('lost') && !this.#stopped.has('offscreen')) this.#render()
       this.#flush()
       return
     }

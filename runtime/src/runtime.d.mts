@@ -60,6 +60,11 @@ export interface RuntimeModule {
   _ace_set_visible(instance: number, id: number, visible: number): number
   _ace_set_transform(instance: number, id: number, mask: number, transform: number): number
   _ace_attachment_shown(instance: number, id: number): number
+  _ace_inspector_create(): number
+  _ace_inspect(instance: number, bytes: number, size: number): number
+  _ace_inspected_material_count(instance: number): number
+  _ace_inspected_material_name(instance: number, index: number): number
+  _ace_inspected_height(instance: number): number
   _ace_set_materials(instance: number, id: number, materials: number): number
   _ace_asset_material_count(instance: number, asset: number): number
   _ace_asset_material_name(instance: number, asset: number, index: number): number

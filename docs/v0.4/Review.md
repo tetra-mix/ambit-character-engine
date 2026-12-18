@@ -59,6 +59,8 @@
 | 41 | 中 | 半透明を「描画のたびに選ぶ」だけだと、`opacity: 0` にした不透明の部品が深度を書き、後ろのものを隠す | 実効の `opacity < 1` のものは半透明の描画（深度を書かない）に回す。`opacity: 0` で何も隠さないことをテストで確かめる |
 | 42 | 中 | `apply` が置き換えるスロットを先に外すと、外れる装備の縮む切り替えと新しい装備が重なって見える | プリセットにあるスロットは付け替え（新しい項目の `transition` で入れ替わる）、ないスロットだけ外す |
 | 43 | 中 | `assets` に URL を書くと Asset ID はマニフェストの中にあり、React からは `unload` に渡す ID が分からない | `preload` が Asset ID を返す（`Promise<void>` から `Promise<string>`、既存の呼び出しはそのまま動く） |
+| 44 | 中 | パッケージの内側かどうかを `origin + pathname` で比べていたため、`file:` の URL（origin が `null`）ではモデルの参照がすべて外側と判定され、検証コマンドが使えない | 検索部分と断片を除いた URL 全体で比べる。http(s) の判定は変わらない |
+| 45 | 低 | 半透明や画面外のように、CPU 描画の計測で 1 刻み（16.7 ミリ秒）の差が出る項目は、偶然の揺れと区別しにくい | Bench.md に刻みの性質と、推測で書いた理由を分けて書いた |
 
 ## テストとの対応
 
@@ -80,3 +82,9 @@
 | 揺れる帽子が動きに遅れ、止まると揺れない帽子と同じ位置に戻る | browser `v0.4: a hat with dynamics trails…` |
 | 書き出す範囲と値、誤りのあるプリセットは `INVALID_APPEARANCE`（原因付き）で何も変えない、適用で元の見た目に戻る | browser `v0.4: appearance exports…` |
 | React: `assets`・`behaviorPatches`・`accessories` の順、失敗は記録せず `assets` が変われば入れ直す、続けて変えたら最後の値、消した Asset を外す | react browser `assets, behavior patches and accessories go in order…` |
+| 検証コマンド：同梱のアクセサリーは 2 体に合う、エラーと警告をすべて出す、壊れた GLB・Config・ないファイル | unit `validate.test.mjs` |
+| `validateAsset` をブラウザで使う | browser `v0.4: validateAsset reports…` |
+| 画面外では時計が止まり、戻ると続きから動く | browser `v0.4: a canvas scrolled out of view…` |
+| プリセットを別の Character で戻せる | browser `v0.4: appearance exports…` |
+| npm から新しいアプリに入れて型検査・描画・検証コマンドが動く | react `npm run test:pack` |
+| 体数・装備・Dynamics・半透明・付け替え・60 秒の計測 | `test/browser/bench-v04.mjs`（[Bench.md](Bench.md)） |

@@ -216,13 +216,23 @@ export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
   | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL' | 'INVALID_APPEARANCE'
-export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING'
+export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING' | 'MATERIAL_DUPLICATED'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }
   | { type: 'end'; motion: Motion; reason: 'finished' | 'cancelled' }
   | { type: 'warning'; code: WarningCode; message: string }
   | { type: 'error'; code: ErrorCode; message: string }
   | { type: 'interaction'; interaction: Interaction }
+
+export type ValidationKind = 'character' | 'accessory' | 'config'
+export interface ValidationIssue {
+  severity: 'error' | 'warning'
+  code: ErrorCode | WarningCode
+  path?: string
+  message: string
+}
+export interface ValidationReport { kind: ValidationKind; issues: ValidationIssue[] }
+export interface ValidationOptions { against?: string | object }
 
 export class CharacterError extends Error {
   readonly code: ErrorCode

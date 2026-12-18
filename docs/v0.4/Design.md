@@ -58,11 +58,14 @@ localStorage.setItem("look", JSON.stringify(character.appearance.export()))
 
 装着の状態・Behavior による装備・描画の行列は C++ が持つ。TypeScript は、利用者が渡した指定（`get`・`list`・`export` で返すもの）だけを持つ。解決後の値（Fitting の倍率、表示中かどうか）は毎回 C++ に聞く。
 
+公開 API の型は [index.d.ts](index.d.ts) を正とする。
+
 互換性は次のとおり。
 
 - Config v1〜v3、Package v1、v0.3 の API はそのまま使える。
 - 新しい項目を使わなければ、置かれる位置・大きさ・色は v0.3 と同じ。
 - 変わる挙動は 1 つ。`behaviors.override` で現在の Activity の定義を変えたとき、動作の部分が前と同じなら再生をやり直さない（§9）。v0.3 は常にやり直していた。
+- `preload` は登録した Asset ID を返す（v0.3 は値を返さなかった。§12.2）。
 
 ## 4. 座標と単位
 

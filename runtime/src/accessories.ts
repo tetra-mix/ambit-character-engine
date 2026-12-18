@@ -24,7 +24,7 @@ const check: Check = new Check('INVALID_ATTACHMENT')
 
 type Full = Required<Transform>
 
-interface Defaults {
+export interface Defaults {
   anchor?: string
   slot?: string
   transform?: Transform
@@ -145,6 +145,16 @@ function parseModel(value: unknown, where: string): string | ArrayBuffer {
   return value
 }
 
+export function parseAsset(source: unknown, where: string): { id: string; model: string | ArrayBuffer; defaults: Defaults } {
+  const o = check.record(source, where, ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
+  const id = check.text(o.id, `${where}.id`)
+  const model = parseModel(o.model, `${where}.model`)
+  const defaults = parseDefaults(o, where)
+  if (o.fit !== undefined) defaults.fit = parseFit(o.fit, `${where}.fit`)
+  if (o.dynamics !== undefined) defaults.dynamics = parseDynamics(o.dynamics, `${where}.dynamics`, check)
+  return { id, model, defaults }
+}
+
 function copy<T>(value: T): T {
   return structuredClone(value)
 }
@@ -187,13 +197,10 @@ export class Accessories implements AccessoryController {
         source = rest
       }
     }
-    const o = check.record(source, 'options', ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
-    const id = check.text(o.id, 'options.id')
-    let model = parseModel(o.model, 'options.model')
+    const parsed = parseAsset(source, 'options')
+    const { id, defaults } = parsed
+    let { model } = parsed
     if (base && typeof model === 'string') model = new URL(model, base).href
-    const defaults = parseDefaults(o, 'options')
-    if (o.fit !== undefined) defaults.fit = parseFit(o.fit, 'options.fit')
-    if (o.dynamics !== undefined) defaults.dynamics = parseDynamics(o.dynamics, 'options.dynamics', check)
     const url = typeof model === 'string' ? model : null
     const key = JSON.stringify([url, defaults])
 

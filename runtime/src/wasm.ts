@@ -20,6 +20,25 @@ function compile(): Promise<WebAssembly.Module> {
   return compiled
 }
 
+async function instantiate(): Promise<RuntimeModule> {
+  try {
+    const module = await compile()
+    let failed: (error: unknown) => void = () => {}
+    const instantiation = new Promise<never>((_, reject) => { failed = reject })
+    return await Promise.race([
+      createRuntime({
+        instantiateWasm(imports, receive) {
+          WebAssembly.instantiate(module, imports).then(instance => receive(instance, module), failed)
+          return {}
+        },
+      }),
+      instantiation,
+    ])
+  } catch (error) {
+    throw new CharacterError('FETCH_FAILED', 'The runtime Wasm could not be loaded', { cause: error })
+  }
+}
+
 const LOAD_STATUS: Record<number, ErrorCode> = {
   1: 'INVALID_MODEL',
   2: 'UNSUPPORTED_MODEL',
@@ -36,6 +55,9 @@ export interface Warning { code: WarningCode; message: string }
 export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
 export type AssetOutcome = { ok: true; handle: number; uploaded: boolean } | { ok: false; code: ErrorCode; message: string }
 export type TransformArray = number[]
+export type Inspection =
+  | { ok: true; warnings: Warning[]; materials: string[]; anchors: string[]; height: number }
+  | { ok: false; code: ErrorCode; message: string; warnings: Warning[] }
 
 export class Runtime {
   private constructor(
@@ -45,23 +67,7 @@ export class Runtime {
   ) {}
 
   static async create(gl: WebGL2RenderingContext, seed: number): Promise<Runtime | undefined> {
-    let m: RuntimeModule
-    try {
-      const module = await compile()
-      let failed: (error: unknown) => void = () => {}
-      const instantiation = new Promise<never>((_, reject) => { failed = reject })
-      m = await Promise.race([
-        createRuntime({
-          instantiateWasm(imports, receive) {
-            WebAssembly.instantiate(module, imports).then(instance => receive(instance, module), failed)
-            return {}
-          },
-        }),
-        instantiation,
-      ])
-    } catch (error) {
-      throw new CharacterError('FETCH_FAILED', 'The runtime Wasm could not be loaded', { cause: error })
-    }
+    const m = await instantiate()
     const context = m.GL.registerContext(gl, { majorVersion: 2, minorVersion: 0 })
     m.GL.makeContextCurrent(context)
     const ptr = m._ace_create(seed >>> 0)
@@ -72,7 +78,39 @@ export class Runtime {
     return new Runtime(m, context, ptr)
   }
 
+  static async inspector(): Promise<Runtime> {
+    const m = await instantiate()
+    return new Runtime(m, 0, m._ace_inspector_create())
+  }
+
   load(bytes: ArrayBuffer, config: ParsedConfig): LoadOutcome {
+    const { m, ptr } = this
+    this.configure(config)
+    if (bytes.byteLength > MAX_MODEL_BYTES) {
+      return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
+    }
+    const data = this.copy(bytes)
+    if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the model' }
+    const status = m._ace_load(ptr, data, bytes.byteLength)
+    const warnings = this.takeWarnings()
+    if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)) }
+    return { ok: true, warnings }
+  }
+
+  inspect(bytes: ArrayBuffer, config: ParsedConfig): Inspection {
+    const { m, ptr } = this
+    this.configure(config)
+    const data = this.copy(bytes)
+    if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the model', warnings: [] }
+    const status = m._ace_inspect(ptr, data, bytes.byteLength)
+    const warnings = this.takeWarnings()
+    if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)), warnings }
+    const materials: string[] = []
+    for (let i = 0; i < m._ace_inspected_material_count(ptr); i++) materials.push(m.UTF8ToString(m._ace_inspected_material_name(ptr, i)))
+    return { ok: true, warnings, materials, anchors: this.anchors(), height: m._ace_inspected_height(ptr) }
+  }
+
+  private configure(config: ParsedConfig) {
     const { m, ptr } = this
     m._ace_config(ptr, config.jumpHeight, config.tiltDegrees)
     for (const b of config.bindings) {
@@ -89,15 +127,6 @@ export class Runtime {
       const floats = this.floats(t)
       this.withStrings([key], ([k]) => m._ace_override(ptr, k, floats))
     }
-    if (bytes.byteLength > MAX_MODEL_BYTES) {
-      return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
-    }
-    const data = this.copy(bytes)
-    if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the model' }
-    const status = m._ace_load(ptr, data, bytes.byteLength)
-    const warnings = this.takeWarnings()
-    if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)) }
-    return { ok: true, warnings }
   }
 
   restore(): boolean {
@@ -226,7 +255,7 @@ export class Runtime {
 
   destroy() {
     this.m._ace_destroy(this.ptr)
-    this.m.GL.deleteContext(this.context)
+    if (this.context) this.m.GL.deleteContext(this.context)
   }
 
   private takeWarnings(): Warning[] {

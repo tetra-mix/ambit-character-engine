@@ -9,7 +9,7 @@
     "directory": "react"
   },
   "publishConfig": {
-    "access": "restricted"
+    "registry": "https://npm.pkg.github.com"
   },
   "type": "module",
   "exports": {

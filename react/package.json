@@ -1,15 +1,12 @@
 {
-  "name": "@tetra-mix/character-react",
+  "name": "ambit-character-react",
   "version": "0.3.0",
-  "description": "React component for @tetra-mix/character-runtime.",
+  "description": "React component for ambit-character.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
     "directory": "react"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
   },
   "type": "module",
   "exports": {
@@ -30,11 +27,11 @@
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
-    "@tetra-mix/character-runtime": "^0.3.0",
+    "ambit-character": "^0.3.0",
     "react": "^18.2.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@tetra-mix/character-runtime": "file:../runtime",
+    "ambit-character": "file:../runtime",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",

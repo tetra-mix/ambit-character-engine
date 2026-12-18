@@ -5,7 +5,7 @@ import type { CSSProperties, MouseEventHandler } from 'react'
 import type {
   Activity, AttachmentOptions, BehaviorDefinition, Character, CharacterProfile, Config, InteractionConfig, Model,
   Options, RuntimeEvent,
-} from '@tetra-mix/character-runtime'
+} from 'ambit-character'
 
 export interface AmbitCharacterProps {
   model?: Model
@@ -70,7 +70,7 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
       autoPlay: !p.paused,
       ...(p.package !== undefined ? { package: p.package } : { model: p.model, config: p.config }),
     } as Options
-    import('@tetra-mix/character-runtime')
+    import('ambit-character')
       .then(({ Character }) => (cancelled ? undefined : Character.create(options)))
       .then(c => {
         if (!c) return

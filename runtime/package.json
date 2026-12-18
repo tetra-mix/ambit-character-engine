@@ -1,5 +1,5 @@
 {
-  "name": "@tetra-mix/character-runtime",
+  "name": "ambit-character",
   "version": "0.3.0",
   "description": "Drive a 3D character's motions and expressions from a web app's activity state.",
   "license": "UNLICENSED",
@@ -7,9 +7,6 @@
     "type": "git",
     "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
     "directory": "runtime"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
   },
   "type": "module",
   "exports": {

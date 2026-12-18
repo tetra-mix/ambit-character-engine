@@ -225,7 +225,7 @@ export declare class Character {
   destroy(): void
 }
 
-// @tetra-mix/character-react
+// ambit-character-react
 export interface AmbitCharacterProps {
   model?: Model
   config?: Config

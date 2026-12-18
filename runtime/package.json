@@ -1,0 +1,32 @@
+{
+  "name": "@character/runtime",
+  "version": "0.1.0",
+  "description": "Drive a 3D character's motions and expressions from a web app's activity state.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_LICENSES.md"
+  ],
+  "scripts": {
+    "build": "npm run build:wasm && npm run build:ts",
+    "build:wasm": "emcmake cmake -S cpp -B build/wasm -DCMAKE_BUILD_TYPE=Release && cmake --build build/wasm && mkdir -p dist && cp build/wasm/runtime.mjs build/wasm/runtime.wasm dist/",
+    "build:ts": "tsc -p tsconfig.json",
+    "test": "npm run test:native && npm run test:unit && npm run test:browser",
+    "test:native": "cmake -S cpp -B build/native && cmake --build build/native && build/native/ace_tests",
+    "test:unit": "node --test test/unit/",
+    "test:browser": "node test/browser/run.mjs",
+    "example": "node test/browser/serve.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0",
+    "typescript": "^7.1.2"
+  }
+}

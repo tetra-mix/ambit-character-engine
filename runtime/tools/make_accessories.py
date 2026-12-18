@@ -1,7 +1,8 @@
 """Write the simple accessory GLBs used by the tests and the accessories example.
 
-They are sized for the cat model (about 1000 units tall) and placed so that the
-GLB origin sits on the anchor named in docs/v0.2/cat.json.
+They are sized for the cat model (968.946 units tall in the space of its Head node) and placed
+so that the GLB origin sits on the anchor named in docs/v0.2/cat.json. Parts that share a
+material name share one glTF material, so a material override recolours all of them.
 """
 
 import json
@@ -64,6 +65,7 @@ def cylinder(cx, cy, cz, radius, height, axis="y", segments=48):
 def write(path, parts):
     binary = b""
     views, accessors, meshes, nodes, materials = [], [], [], [], []
+    material_index = {}
 
     def add(data):
         nonlocal binary
@@ -72,7 +74,7 @@ def write(path, parts):
         binary += b"\0" * (-len(binary) % 4)
         return len(views) - 1
 
-    for name, (pos, nrm, idx), color, blend in parts:
+    for name, (pos, nrm, idx), material_name, color, blend in parts:
         flat = [c for p in pos for c in p]
         p_view = add(struct.pack(f"<{len(flat)}f", *flat))
         n_view = add(struct.pack(f"<{len(flat)}f", *[c for n in nrm for c in n]))
@@ -85,13 +87,16 @@ def write(path, parts):
             {"bufferView": n_view, "componentType": 5126, "count": len(pos), "type": "VEC3"},
             {"bufferView": i_view, "componentType": 5125, "count": len(idx), "type": "SCALAR"},
         ]
-        material = {"name": name, "pbrMetallicRoughness": {
-            "baseColorFactor": color, "metallicFactor": 0, "roughnessFactor": 0.5}}
-        if blend:
-            material["alphaMode"] = "BLEND"
-        materials.append(material)
+        if material_name not in material_index:
+            material = {"name": material_name, "pbrMetallicRoughness": {
+                "baseColorFactor": color, "metallicFactor": 0, "roughnessFactor": 0.5}}
+            if blend:
+                material["alphaMode"] = "BLEND"
+            material_index[material_name] = len(materials)
+            materials.append(material)
         meshes.append({"name": name, "primitives": [{
-            "attributes": {"POSITION": base, "NORMAL": base + 1}, "indices": base + 2, "material": len(materials) - 1}]})
+            "attributes": {"POSITION": base, "NORMAL": base + 1}, "indices": base + 2,
+            "material": material_index[material_name]}]})
         nodes.append({"name": name, "mesh": len(meshes) - 1})
 
     gltf = {
@@ -110,36 +115,32 @@ def write(path, parts):
         f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
 
 
-def glasses(frame_color):
-    parts = [
-        ("Rim.L", torus(171, 0, 0, 100, 14), frame_color, False),
-        ("Rim.R", torus(-171, 0, 0, 100, 14), frame_color, False),
-        ("Bridge", torus(0, -10, 0, 60, 10, arc=math.pi * 0.6, start=math.pi * 0.2), frame_color, False),
-        ("Lens.L", cylinder(171, 0, -4, 92, 4, axis="z"), [0.55, 0.75, 0.95, 0.35], True),
-        ("Lens.R", cylinder(-171, 0, -4, 92, 4, axis="z"), [0.55, 0.75, 0.95, 0.35], True),
+def glasses(frame_color, lens_color, tube):
+    return [
+        ("Rim.L", torus(171, 0, 0, 100, tube), "Frame", frame_color, False),
+        ("Rim.R", torus(-171, 0, 0, 100, tube), "Frame", frame_color, False),
+        ("Bridge", torus(0, -10, 0, 60, tube - 4, arc=math.pi * 0.6, start=math.pi * 0.2), "Frame", frame_color, False),
+        ("Lens.L", cylinder(171, 0, -4, 92, 4, axis="z"), "Lens", lens_color, True),
+        ("Lens.R", cylinder(-171, 0, -4, 92, 4, axis="z"), "Lens", lens_color, True),
     ]
-    return parts
 
 
 def main(out):
-    os.makedirs(out, exist_ok=True)
-    write(os.path.join(out, "glasses.glb"), glasses([0.12, 0.1, 0.1, 1]))
-    write(os.path.join(out, "sunglasses.glb"), [
-        ("Rim.L", torus(171, 0, 0, 100, 16), [0.9, 0.3, 0.35, 1], False),
-        ("Rim.R", torus(-171, 0, 0, 100, 16), [0.9, 0.3, 0.35, 1], False),
-        ("Bridge", torus(0, -10, 0, 60, 12, arc=math.pi * 0.6, start=math.pi * 0.2), [0.9, 0.3, 0.35, 1], False),
-        ("Lens.L", cylinder(171, 0, -4, 92, 4, axis="z"), [0.05, 0.05, 0.08, 0.85], True),
-        ("Lens.R", cylinder(-171, 0, -4, 92, 4, axis="z"), [0.05, 0.05, 0.08, 0.85], True),
+    def path(name):
+        os.makedirs(os.path.join(out, name), exist_ok=True)
+        return os.path.join(out, name, "model.glb")
+
+    write(path("glasses"), glasses([0.12, 0.1, 0.1, 1], [0.55, 0.75, 0.95, 0.35], 14))
+    write(path("sunglasses"), glasses([0.9, 0.3, 0.35, 1], [0.05, 0.05, 0.08, 0.85], 16))
+    write(path("hat"), [
+        ("Brim", cylinder(0, 0, 0, 300, 24), "Hat", [0.2, 0.25, 0.45, 1], False),
+        ("Crown", cylinder(0, 24, 0, 190, 240), "Hat", [0.2, 0.25, 0.45, 1], False),
+        ("Band", cylinder(0, 24, 0, 194, 50), "Band", [0.95, 0.75, 0.3, 1], False),
     ])
-    write(os.path.join(out, "hat.glb"), [
-        ("Brim", cylinder(0, 0, 0, 300, 24), [0.2, 0.25, 0.45, 1], False),
-        ("Crown", cylinder(0, 24, 0, 190, 240), [0.2, 0.25, 0.45, 1], False),
-        ("Band", cylinder(0, 24, 0, 194, 50), [0.95, 0.75, 0.3, 1], False),
-    ])
-    write(os.path.join(out, "headphones.glb"), [
-        ("Band", torus(0, -300, 0, 560, 26, arc=math.pi, start=0.0, axis="z"), [0.2, 0.2, 0.22, 1], False),
-        ("Cup.L", cylinder(530, -330, 0, 150, 90, axis="x"), [0.85, 0.4, 0.5, 1], False),
-        ("Cup.R", cylinder(-620, -330, 0, 150, 90, axis="x"), [0.85, 0.4, 0.5, 1], False),
+    write(path("headphones"), [
+        ("Band", torus(0, -300, 0, 560, 26, arc=math.pi, start=0.0, axis="z"), "Band", [0.2, 0.2, 0.22, 1], False),
+        ("Cup.L", cylinder(530, -330, 0, 150, 90, axis="x"), "Cup", [0.85, 0.4, 0.5, 1], False),
+        ("Cup.R", cylinder(-620, -330, 0, 150, 90, axis="x"), "Cup", [0.85, 0.4, 0.5, 1], False),
     ])
 
 

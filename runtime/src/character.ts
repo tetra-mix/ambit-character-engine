@@ -127,6 +127,10 @@ export class Character {
       changed,
       destroyed: () => this.#destroying,
       lost: () => this.#stopped.has('lost'),
+      warn: (code, message) => {
+        this.#queue.push({ type: 'warning', code, message })
+        this.#flush()
+      },
       fetchBytes: async (url, signal, within) => (await get(url, signal, within)).arrayBuffer(),
       fetchJson: async (url, signal) => {
         const response = await get(url, signal)

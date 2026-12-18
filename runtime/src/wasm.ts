@@ -1,7 +1,10 @@
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { ParsedConfig } from './config.js'
 import type { ResolvedProfile } from './profile.js'
-import { CharacterError, MOTIONS, type ErrorCode, type RuntimeEvent, type WarningCode } from './types.js'
+import {
+  CharacterError, MOTIONS,
+  type AccessoryFit, type CompatibilityStatus, type ErrorCode, type RuntimeEvent, type WarningCode,
+} from './types.js'
 
 const MAX_MODEL_BYTES = 256 * 1024 * 1024
 
@@ -25,6 +28,7 @@ const LOAD_STATUS: Record<number, ErrorCode> = {
   7: 'UNKNOWN_ASSET',
 }
 const WARNINGS: WarningCode[] = ['BINDING_MISSING', 'ANCHOR_MISSING']
+const COMPATIBILITY: CompatibilityStatus[] = ['compatible', 'requires-adjustment', 'incompatible']
 
 export interface Warning { code: WarningCode; message: string }
 export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
@@ -75,6 +79,13 @@ export class Runtime {
     for (const a of config.anchors) {
       const floats = this.floats([...a.position, ...a.rotation])
       this.withStrings([a.name, a.node], ([name, node]) => m._ace_anchor(ptr, name, node, floats))
+    }
+    for (const [name, value] of config.measurements) {
+      this.withStrings([name], ([n]) => m._ace_measurement(ptr, n, value))
+    }
+    for (const [key, t] of config.overrides) {
+      const floats = this.floats(t)
+      this.withStrings([key], ([k]) => m._ace_override(ptr, k, floats))
     }
     if (bytes.byteLength > MAX_MODEL_BYTES) {
       return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
@@ -131,14 +142,30 @@ export class Runtime {
     return Array.from(new Float32Array(m.HEAPU8.buffer).subarray(data, data + count))
   }
 
-  loadAsset(bytes: ArrayBuffer, anchor: string, follow: number, transform: TransformArray, held: boolean): AssetOutcome {
+  loadAsset(bytes: ArrayBuffer, key: string, anchor: string, follow: number, transform: TransformArray,
+    fit: Required<AccessoryFit> | null, held: boolean): AssetOutcome {
     const { m, ptr } = this
     const data = this.copy(bytes)
     if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the accessory' }
-    const floats = this.floats(transform)
-    const handle = this.withStrings([anchor], ([a]) => m._ace_asset_load(ptr, data, bytes.byteLength, a, follow, floats, held ? 1 : 0))
+    const fitValues = fit ? [1, fit.reference, fit.referenceHeight, fit.minScale, fit.maxScale] : [0, 0, 0, 0, 0]
+    const floats = this.floats([...transform, ...fitValues])
+    const handle = this.withStrings([key, anchor, fit?.measurement ?? ''], ([k, a, f]) =>
+      m._ace_asset_load(ptr, data, bytes.byteLength, k, a, follow, floats, f, held ? 1 : 0))
     if (handle < 0) return { ok: false, code: LOAD_STATUS[-handle], message: m.UTF8ToString(m._ace_message(ptr)) }
     return { ok: true, handle, uploaded: m._ace_asset_uploaded(ptr, handle) !== 0 }
+  }
+
+  compatibility(handle: number): { status: CompatibilityStatus; scale: number } {
+    const { m } = this
+    const statusPtr = m._malloc(4)
+    const scale = m._ace_compatibility(this.ptr, handle, statusPtr)
+    const status = new Int32Array(m.HEAPU8.buffer, statusPtr, 1)[0]
+    m._free(statusPtr)
+    return { status: COMPATIBILITY[status], scale }
+  }
+
+  hasMeasurement(name: string): boolean {
+    return this.withStrings([name], ([n]) => this.m._ace_has_measurement(this.ptr, n)) !== 0
   }
 
   holdAsset(handle: number, held: boolean) { this.m._ace_asset_hold(this.ptr, handle, held ? 1 : 0) }

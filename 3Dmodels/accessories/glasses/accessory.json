@@ -1,0 +1,23 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "glasses",
+  "name": "Glasses",
+  "model": "./model.glb",
+  "anchor": "face",
+  "slot": "eyewear",
+  "followMode": "rigid",
+  "transform": {
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "fit": {
+    "measurement": "eyeDistance",
+    "reference": 342,
+    "referenceHeight": 968.946
+  },
+  "license": "CC0-1.0"
+}

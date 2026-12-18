@@ -1,0 +1,46 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "test-round",
+  "name": "Test round",
+  "model": "./model.glb",
+  "config": {
+    "version": 4,
+    "anchors": {
+      "head": {
+        "position": [
+          0,
+          1.0,
+          0
+        ]
+      },
+      "face": {
+        "position": [
+          0,
+          0.72,
+          0.3
+        ]
+      },
+      "ear.left": {
+        "position": [
+          0.26,
+          0.9,
+          0
+        ]
+      },
+      "ear.right": {
+        "position": [
+          -0.26,
+          0.9,
+          0
+        ]
+      }
+    },
+    "measurements": {
+      "eyeDistance": 0.32,
+      "headWidth": 0.62,
+      "headDepth": 0.6
+    }
+  },
+  "license": "CC0-1.0"
+}

@@ -1,0 +1,16 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "hat",
+  "name": "Hat",
+  "model": "./model.glb",
+  "anchor": "head",
+  "slot": "headwear",
+  "followMode": "rigid",
+  "fit": {
+    "measurement": "headWidth",
+    "reference": 800,
+    "referenceHeight": 968.946
+  },
+  "license": "CC0-1.0"
+}

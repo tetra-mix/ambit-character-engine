@@ -24,10 +24,34 @@ struct Placement {
   glm::vec3 scale{1.0f};
 };
 
+struct Fit {
+  std::string measurement;
+  float reference = 1.0f;
+  float referenceHeight = 1.0f;
+  float minScale = 0.5f;
+  float maxScale = 2.0f;
+};
+
 struct AssetDefaults {
   std::string anchor;
   Placement transform;
   FollowMode follow = FollowMode::Rigid;
+  std::string key;
+  std::optional<Fit> fit;
+};
+
+struct CharacterFit {
+  float height = 1.0f;
+  std::vector<std::pair<std::string, float>> measurements;
+  std::vector<std::pair<std::string, Placement>> overrides;
+};
+
+enum class Compatibility : uint8_t { Compatible, RequiresAdjustment, Incompatible };
+
+struct CompatibilityResult {
+  Compatibility status = Compatibility::Compatible;
+  float scale = 1.0f;
+  bool measurementMissing = false;
 };
 
 struct AttachSpec {
@@ -47,8 +71,10 @@ struct RenderItem {
   glm::mat4 matrix;
 };
 
-glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const Placement& offset,
+glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const glm::mat4& local,
                            FollowMode follow);
+glm::mat4 placementMatrix(const Placement& p);
+float fitScale(const Fit& fit, float height, std::optional<float> measurement);
 
 class AttachmentManager {
  public:
@@ -69,6 +95,8 @@ class AttachmentManager {
   std::vector<std::string> setAnchors(std::vector<Anchor> anchors);
   bool hasAnchor(const std::string& name) const { return anchor(name) != nullptr; }
   std::vector<std::string> anchorNames() const;
+  void setCharacter(CharacterFit character);
+  CompatibilityResult compatibility(int asset) const;
 
   void setClock(bool halted, bool reduced);
   void update(float dt);
@@ -102,6 +130,7 @@ class AttachmentManager {
     float t = 0.0f;
     bool leaving = false;
     float from = 1.0f;
+    glm::mat4 local{1.0f};
   };
 
   const Asset* asset(int handle) const;
@@ -109,6 +138,8 @@ class AttachmentManager {
   Attachment* find(int id);
   const Attachment* find(int id) const;
   bool hiddenByBehavior(const std::string& slot) const;
+  std::optional<float> measurement(const std::string& name) const;
+  glm::mat4 localMatrix(const Asset& asset, const glm::mat4& anchor, const Placement& transform) const;
   bool wanted(const Attachment& a) const;
   void leave(Visual& v, Transition kind);
   void enter(Visual& v, Transition kind);
@@ -120,6 +151,7 @@ class AttachmentManager {
   std::vector<SlotAsset> behavior_;
   std::vector<Anchor> anchors_;
   std::vector<Visual> visuals_;
+  CharacterFit character_;
   int nextAsset_ = 1;
   bool halted_ = false;
   bool reduced_ = false;

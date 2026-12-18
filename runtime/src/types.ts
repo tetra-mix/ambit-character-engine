@@ -32,11 +32,13 @@ export interface CharacterProfile {
   blinkFrequency?: number
 }
 export interface CharacterConfig {
-  version: 1 | 2 | 3
+  version: 1 | 2 | 3 | 4
   expressions?: Partial<Record<Expression, Binding[]>>
   motion?: { jumpHeight?: number; tiltDegrees?: number }
   anchors?: Record<string, AnchorDefinition>
   profile?: CharacterProfile
+  measurements?: Record<string, number>
+  accessoryOverrides?: Record<string, Transform>
 }
 export interface MotionInfo {
   motion: Motion
@@ -94,6 +96,13 @@ export interface InteractionController {
 export type FollowMode = 'rigid' | 'deform'
 export type AttachmentTransition = 'instant' | 'pop' | 'scale'
 export interface Transform { position?: Vector3; rotation?: Quaternion; scale?: Vector3 }
+export interface AccessoryFit {
+  measurement: string
+  reference: number
+  referenceHeight: number
+  minScale?: number
+  maxScale?: number
+}
 export interface AccessoryAssetOptions {
   id: string
   model: string | ArrayBuffer
@@ -101,6 +110,15 @@ export interface AccessoryAssetOptions {
   slot?: string
   transform?: Transform
   followMode?: FollowMode
+  fit?: AccessoryFit
+}
+export type CompatibilityStatus = 'compatible' | 'requires-adjustment' | 'incompatible'
+export interface AccessoryCompatibility {
+  status: CompatibilityStatus
+  missingAnchors: string[]
+  missingMeasurements: string[]
+  warnings: string[]
+  scale: number | null
 }
 export type AttachmentSource = { model: string | ArrayBuffer; asset?: never } | { asset: string; model?: never }
 export type AttachmentOptions = AttachmentSource & {
@@ -134,6 +152,7 @@ export interface AccessoryController {
   get(id: string): AttachmentInfo | undefined
   list(): AttachmentInfo[]
   clear(): void
+  checkCompatibility(assetId: string): AccessoryCompatibility
 }
 export type Model = string | ArrayBuffer
 export type Config = string | CharacterConfig
@@ -154,7 +173,7 @@ export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
   | 'INVALID_PACKAGE'
-export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING'
+export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }
   | { type: 'end'; motion: Motion; reason: 'finished' | 'cancelled' }

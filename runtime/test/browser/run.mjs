@@ -151,7 +151,7 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 4 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 5 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
@@ -323,9 +323,9 @@ async function topCoverage(page, b64) {
 const withAssets = (extra = {}) => ({
   model: CAT, config: CAT_V2, autoPlay: false,
   assets: [
-    { id: 'hat', model: `${ACC}hat.glb`, anchor: 'head', slot: 'headwear' },
-    { id: 'glasses', model: `${ACC}glasses.glb`, anchor: 'face', slot: 'eyewear' },
-    { id: 'sunglasses', model: `${ACC}sunglasses.glb`, anchor: 'face', slot: 'eyewear' },
+    { id: 'hat', model: `${ACC}hat/model.glb`, anchor: 'head', slot: 'headwear' },
+    { id: 'glasses', model: `${ACC}glasses/model.glb`, anchor: 'face', slot: 'eyewear' },
+    { id: 'sunglasses', model: `${ACC}sunglasses/model.glb`, anchor: 'face', slot: 'eyewear' },
   ],
   ...extra,
 })
@@ -356,7 +356,7 @@ test('v0.2: a preloaded asset is equipped without fetching again', async page =>
   })
   assert.deepEqual(fetched, [])
   assert.equal(await page.evaluate(async () => {
-    await a.accessories.preload({ id: 'hat', model: '/3Dmodels/accessories/hat.glb', anchor: 'head', slot: 'headwear' })
+    await a.accessories.preload({ id: 'hat', model: '/3Dmodels/accessories/hat/model.glb', anchor: 'head', slot: 'headwear' })
     return a.accessories.list().length
   }), 2)
   assert.deepEqual(fetched, [])
@@ -366,7 +366,7 @@ test('v0.2: a preloaded asset is equipped without fetching again', async page =>
   })
   assert.deepEqual(fromJson.slot, 'eyewear')
   assert.deepEqual(fromJson.transform.position, [0, 0, 10])
-  assert.ok(fetched.length === 1 && fetched[0].endsWith('/accessories/glasses.glb'), fetched.join())
+  assert.ok(fetched.length === 1 && fetched[0].endsWith('/accessories/glasses/model.glb'), fetched.join())
 })
 
 test('v0.2: a failed swap keeps the previous accessory', async page => {
@@ -386,7 +386,7 @@ test('v0.2: a failed swap keeps the previous accessory', async page => {
 test('v0.2: the last equip on a slot wins and the earlier one is aborted', async page => {
   await page.evaluate(o => make('a', o), withAssets())
   const result = await page.evaluate(async () => {
-    const first = a.accessories.equip('eyewear', { model: '/3Dmodels/accessories/sunglasses.glb', anchor: 'face' })
+    const first = a.accessories.equip('eyewear', { model: '/3Dmodels/accessories/sunglasses/model.glb', anchor: 'face' })
     const second = a.accessories.equip('eyewear', { asset: 'glasses' })
     const outcome = await first.then(() => 'resolved', e => e.name)
     await second
@@ -640,6 +640,99 @@ test('v0.3: an accessory package preloads and is equipped by its id', async page
   assert.equal(info.slot, 'eyewear')
   assert.deepEqual(info.transform.position, [0, 0, 10])
   assert.equal(info.shown, true)
+})
+
+const TEST_CHARACTERS = '/3Dmodels/test/'
+
+async function boxes(page, b64) {
+  return page.evaluate(async b64 => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = c.getContext('2d')
+    ctx.drawImage(bitmap, 0, 0)
+    const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
+    const box = () => ({ x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, n: 0 })
+    const all = box(), red = box()
+    const add = (b, x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.n++ }
+    for (let y = 0; y < bitmap.height; y++) {
+      for (let x = 0; x < bitmap.width; x++) {
+        const i = (y * bitmap.width + x) * 4
+        if (d[i + 3] < 128) continue
+        add(all, x, y)
+        if (d[i] > 180 && d[i] - d[i + 1] > 60 && d[i] - d[i + 2] > 50) add(red, x, y)
+      }
+    }
+    return { all, red }
+  }, b64)
+}
+
+test('v0.4: the same sunglasses fit two characters of different proportions and GLB units', async page => {
+  const ratios = {}
+  for (const [name, eyes] of [['round', 0.32], ['wide', 0.5]]) {
+    const result = await page.evaluate(async (pkg, acc) => {
+      if (window.a instanceof Character) await a.loadPackage(pkg)
+      else {
+        await make('a', { package: pkg, assets: [acc], autoPlay: false })
+        await a.accessories.equip('eyewear', { asset: 'sunglasses' })
+      }
+      return { compatibility: a.accessories.checkCompatibility('sunglasses'), warnings: events.a.filter(e => e.type === 'warning') }
+    }, `${TEST_CHARACTERS}${name}/character.json`, `${ACC}sunglasses/accessory.json`)
+    assert.equal(result.compatibility.status, 'compatible')
+    assert.deepEqual(result.warnings, [])
+    await sleep(100)
+    const { all, red } = await boxes(page, await shot(page, `v04-${name}-sunglasses`))
+    ratios[name] = (red.x1 - red.x0 + 1) / (all.y1 - all.y0 + 1)
+    const expected = eyes * (342 + 2 * 116) / 342
+    assert.ok(Math.abs(ratios[name] / expected - 1) < 0.06, `${name}: width/height ${ratios[name].toFixed(3)}, expected ${expected.toFixed(3)}`)
+  }
+  return `round ${ratios.round.toFixed(3)}, wide ${ratios.wide.toFixed(3)}`
+})
+
+test('v0.4: compatibility reports a missing measurement or anchor, and v4 config fields are checked', async page => {
+  const result = await page.evaluate(async (pkg, acc) => {
+    await make('a', { package: pkg, assets: [acc + 'headphones/accessory.json', acc + 'hat/accessory.json'], autoPlay: false })
+    const before = a.accessories.checkCompatibility('hat')
+    const config = { version: 4, anchors: { face: { position: [0, 0.7, 0.3] } }, measurements: { eyeDistance: 0.3 } }
+    await a.loadModel('/3Dmodels/test/round/model.glb', config)
+    const hat = a.accessories.checkCompatibility('hat')
+    const reasons = []
+    for (const bad of [
+      { version: 3, measurements: { eyeDistance: 0.3 } },
+      { version: 4, measurements: { eyeDistance: -1 } },
+      { version: 4, measurements: { 'eye distance': 0.3 } },
+      { version: 4, accessoryOverrides: { hat: { position: [0, 2, 0] } } },
+    ]) {
+      try { await a.loadModel('/3Dmodels/test/round/model.glb', bad) } catch (e) { reasons.push(e.code) }
+    }
+    await a.loadModel('/3Dmodels/test/round/model.glb', { version: 4, anchors: { head: { position: [0, 1, 0] } } })
+    events.a.length = 0
+    await a.accessories.equip('headwear', { asset: 'headphones' })
+    let unknown
+    try { a.accessories.checkCompatibility('nothing') } catch (e) { unknown = e.code }
+    return { before, hat, reasons, after: a.accessories.checkCompatibility('headphones'), warnings: events.a.map(e => e.code), unknown }
+  }, `${TEST_CHARACTERS}round/character.json`, ACC)
+  assert.equal(result.before.status, 'compatible')
+  assert.deepEqual(result.hat, { status: 'incompatible', missingAnchors: ['head'], missingMeasurements: ['headWidth'],
+    warnings: result.hat.warnings, scale: null })
+  assert.deepEqual(result.reasons, ['INVALID_CONFIG', 'INVALID_CONFIG', 'INVALID_CONFIG', 'INVALID_CONFIG'])
+  assert.equal(result.after.status, 'requires-adjustment')
+  assert.deepEqual(result.after.missingMeasurements, ['headWidth'])
+  assert.deepEqual(result.warnings, ['MEASUREMENT_MISSING'])
+  assert.equal(result.unknown, 'UNKNOWN_ASSET')
+})
+
+test('v0.4: a fitted package on a character without measurements draws where v0.3 did', async page => {
+  const warnings = await page.evaluate(async (cat, config, acc) => {
+    await make('a', { model: cat, config, autoPlay: false, assets: [{ id: 'hat', model: acc + 'hat/model.glb', anchor: 'head' }] })
+    await make('b', { model: cat, config, autoPlay: false, assets: [acc + 'hat/accessory.json'] })
+    await a.accessories.equip('headwear', { asset: 'hat' })
+    await b.accessories.equip('headwear', { asset: 'hat' })
+    return events.b.map(e => e.code)
+  }, CAT, CAT_V2, ACC)
+  await sleep(100)
+  const diff = await analyze(page, await shot(page, 'v04-cat-legacy-hat', 'a'), await shot(page, 'v04-cat-fitted-hat', 'b'))
+  assert.deepEqual(warnings, ['MEASUREMENT_MISSING'])
+  assert.ok(diff.changedLeft + diff.changedRight < 50, `changed ${diff.changedLeft + diff.changedRight} pixels`)
 })
 
 let failed = 0

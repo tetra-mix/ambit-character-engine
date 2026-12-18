@@ -44,8 +44,12 @@ export interface RuntimeModule {
   _ace_behavior_set(instance: number, activity: number, data: number, count: number): number
   _ace_behavior_reset(instance: number, activity: number): void
   _ace_behavior_default(instance: number, activity: number, count: number): number
-  _ace_asset_load(instance: number, bytes: number, size: number, anchor: number, follow: number, transform: number,
-    held: number): number
+  _ace_asset_load(instance: number, bytes: number, size: number, key: number, anchor: number, follow: number,
+    transform: number, measurement: number, held: number): number
+  _ace_measurement(instance: number, name: number, value: number): void
+  _ace_override(instance: number, key: number, transform: number): void
+  _ace_compatibility(instance: number, handle: number, status: number): number
+  _ace_has_measurement(instance: number, name: number): number
   _ace_asset_uploaded(instance: number, handle: number): number
   _ace_asset_hold(instance: number, handle: number, held: number): void
   _ace_asset_alive(instance: number, handle: number): number

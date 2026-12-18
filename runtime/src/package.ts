@@ -55,10 +55,12 @@ export async function readManifest(response: Response, url: string): Promise<unk
   }
 }
 
-function common(value: unknown, manifest: URL, kind: string, extra: readonly string[]): Record<string, unknown> {
+function common(value: unknown, manifest: URL, kind: string, extra: readonly string[], latest = 1): Record<string, unknown> {
   const where = manifest.href
   const m = check.record(value, where, [...COMMON, ...extra])
-  if (m.packageVersion !== 1) check.fail(`${where}: packageVersion must be 1`)
+  if (!Number.isInteger(m.packageVersion) || (m.packageVersion as number) < 1 || (m.packageVersion as number) > latest) {
+    check.fail(`${where}: packageVersion must be ${latest === 1 ? '1' : `1 to ${latest}`}`)
+  }
   if (m.kind !== kind) check.fail(`${where}: kind must be "${kind}"`)
   check.text(m.id, `${where}: id`, NAME)
   for (const key of ['name', 'license'] as const) {
@@ -86,10 +88,16 @@ export function isPackage(value: unknown): boolean {
   return isRecord(value) && ('kind' in value || 'packageVersion' in value)
 }
 
+const ACCESSORY_V1 = ['anchor', 'slot', 'followMode', 'transform'] as const
+const ACCESSORY_V2 = ['fit'] as const
+
 export function parseAccessoryManifest(value: unknown, manifest: URL): AccessoryAssetOptions {
-  const m = common(value, manifest, 'accessory', ['anchor', 'slot', 'followMode', 'transform'])
+  const m = common(value, manifest, 'accessory', [...ACCESSORY_V1, ...ACCESSORY_V2], 2)
   const out: Record<string, unknown> = { id: m.id, model: reference(m.model, manifest, `${manifest.href}: model`) }
-  for (const key of ['anchor', 'slot', 'followMode', 'transform'] as const) {
+  for (const key of ACCESSORY_V2) {
+    if (m[key] !== undefined && m.packageVersion === 1) check.fail(`${manifest.href}: ${key} needs packageVersion 2`)
+  }
+  for (const key of [...ACCESSORY_V1, ...ACCESSORY_V2]) {
     if (m[key] !== undefined) out[key] = m[key]
   }
   return out as unknown as AccessoryAssetOptions

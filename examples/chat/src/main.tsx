@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Glasses,
   PanelLeft,
   SquarePen,
   Search,
@@ -15,6 +16,8 @@ import {
 } from 'lucide-react'
 import { Conversation } from './Chat'
 import { samples, type Chat, type Line } from './replies'
+import { Accessories } from './Accessories'
+import { parseOutfit } from './outfit'
 import './style.css'
 
 function Modal({ close, children, label }: { close: () => void; children: ReactNode; label: string }) {
@@ -42,7 +45,7 @@ function Modal({ close, children, label }: { close: () => void; children: ReactN
   )
 }
 
-type Pane = 'search' | 'settings' | 'delete' | 'mode' | null
+type Pane = 'accessories' | 'search' | 'settings' | 'delete' | 'mode' | null
 const blank = (): Chat => ({ id: crypto.randomUUID(), title: '', messages: [] })
 function read<T>(key: string, fallback: T): T {
   try {
@@ -53,6 +56,11 @@ function read<T>(key: string, fallback: T): T {
 }
 function App() {
   const [chats, setChats] = useState<Chat[]>(() => read('chats', []))
+  const [outfit, setOutfit] = useState(() => parseOutfit(read('outfit', null)))
+  const edit = () => {
+    show(false)
+    open('accessories')
+  }
   const [session, setSession] = useState(blank)
   const [collapsed, collapse] = useState(false)
   const [drawer, show] = useState(false)
@@ -185,17 +193,38 @@ function App() {
             {online ? model : 'Ambit Chat'}
             <ChevronDown />
           </button>
+          <button className="open-accessories" onClick={edit} aria-label="アクセサリー">
+            <Glasses size={20} />
+            <span>アクセサリー</span>
+          </button>
           <button className="icon mobile" aria-label="新しいチャット" onClick={() => go()}>
             <SquarePen />
           </button>
         </header>
-        <Conversation key={session.id} initial={session} store={store} online={online} />
+        <Conversation
+          outfit={outfit}
+          edit={edit}
+          key={session.id}
+          initial={session}
+          store={store}
+          online={online}
+        />
       </main>
       {pane && (
-        <Modal close={close} label="チャット設定">
+        <Modal close={close} label={pane === 'accessories' ? 'アクセサリー' : 'チャット設定'}>
           <button className="icon close" aria-label="閉じる" onClick={close}>
             <X />
           </button>
+          {pane === 'accessories' && (
+            <Accessories
+              current={outfit}
+              save={(next) => {
+                setOutfit(next)
+                write('outfit', next)
+                close()
+              }}
+            />
+          )}
           {pane === 'search' && (
             <>
               <h2>チャットを検索</h2>
@@ -290,10 +319,14 @@ function App() {
                   }}
                 />
               </label>
+              <button className="option" onClick={edit}>
+                アクセサリー
+                <Glasses size={20} />
+              </button>
               <button className="option" onClick={() => open('mode')}>
                 応答モード<span>{online ? model : 'デモモード'}</span>
               </button>
-              <p>会話履歴と表示名はこのブラウザに保存されます。</p>
+              <p>会話履歴、表示名、アクセサリーはこのブラウザに保存されます。</p>
               <button className="save" onClick={close}>
                 完了
               </button>

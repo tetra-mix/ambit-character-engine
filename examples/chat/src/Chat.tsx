@@ -22,9 +22,12 @@ import {
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { adapter, prompts, text, type Chat, type Line } from './replies'
+import type { Outfit } from './outfit'
 import { Haru } from './Haru'
 
 type Props = {
+  outfit: Outfit
+  edit: () => void
   online: boolean
   initial: Chat
   store: (lines: Line[]) => void
@@ -47,7 +50,7 @@ export function Conversation(props: Props) {
   )
 }
 
-function ChatView({ thread, store, online }: Props & { thread: ThreadRuntime }) {
+function ChatView({ thread, store, online, outfit, edit }: Props & { thread: ThreadRuntime }) {
   const messages = useAuiState((s) => s.thread.messages)
   const busy = useAuiState((s) => s.thread.isRunning)
   const active = messages.length > 0
@@ -72,7 +75,15 @@ function ChatView({ thread, store, online }: Props & { thread: ThreadRuntime }) 
   return (
     <Thread.Root className={'conversation ' + (active ? 'started' : 'empty')}>
       <div className={active ? 'partner' : 'welcome'}>
-        <Haru activity={busy ? (streaming ? 'Working' : 'Thinking') : 'None'} />
+        <button
+          type="button"
+          className="edit-face"
+          onClick={edit}
+          title="アクセサリーを変更"
+          aria-label="アクセサリーを変更"
+        >
+          <Haru outfit={outfit} activity={busy ? (streaming ? 'Working' : 'Thinking') : 'None'} />
+        </button>
         {active ? (
           <div className="status" role="status">
             ハル{busy && <span>{streaming ? '回答中' : '考え中'}…</span>}

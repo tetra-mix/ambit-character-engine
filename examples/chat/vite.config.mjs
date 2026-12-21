@@ -25,5 +25,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: { exclude: ['ambit-character'] },
-  server: { fs: { allow: ['.', '../../runtime/dist', '../../3Dmodels/boy'] } },
+  server: {
+    fs: { allow: ['.', '../../runtime/dist', '../../3Dmodels/boy', '../../3Dmodels/accessories'] },
+  },
 })

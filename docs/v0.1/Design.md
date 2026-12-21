@@ -26,32 +26,32 @@ Web アプリ開発者が、Canvas と GLB を渡して使う npm ライブラ�
 import { Character } from "@character/runtime"
 
 const canvas = document.querySelector<HTMLCanvasElement>("#assistant")!
-const cat = await Character.create({
-  canvas, model: "/cat.glb", config: "/cat.json"
+const boy = await Character.create({
+  canvas, model: "/3Dmodels/boy/model.glb", config: "/docs/v0.1/boy.json"
 })
-cat.on(event => {
+boy.on(event => {
   if (event.type === "warning") console.warn(event.code, event.message)
 })
 
 async function respond(run: () => Promise<void>) {
-  cat.setActivity("Thinking")
+  boy.setActivity("Thinking")
   try {
     await run()
-    cat.setActivity("Ready") // 入場時に一度だけ跳ねる
+    boy.setActivity("Ready") // 入場時に一度だけ跳ねる
   } catch (error) {
-    cat.setActivity("Error")
+    boy.setActivity("Error")
     throw error
   }
 }
 
-canvas.onclick = () => { cat.play("Wink") }
-// コンポーネントを外すときに canvas.onclick = null と cat.destroy() を実行
+canvas.onclick = () => { boy.play("Wink") }
+// コンポーネントを外すときに canvas.onclick = null と boy.destroy() を実行
 ```
 
 ### 範囲と前提
 
 - **合意した方針**　活動状態・単発動作・表情・自律動作を提供する。TypeScript を窓口とし、C++20 を Emscripten で Wasm 化する。描画は WebGL2 を直接使う。
-- **初版の範囲**　CSV の全 11 状態を受け付け、36 動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫と、モーフを持たない簡単な別モデルで成立させる。
+- **初版の範囲**　CSV の全 11 状態を受け付け、36 動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。男の子と、モーフを持たない簡単な別モデルで成立させる。
 - **後続候補**　複合感情、視線追従、耳用ボーン、モデル内クリップ、外部モーション JSON。LLM、エディタ、アクセサリー、Worker、独自モデル形式は初版に含めない。
 - **根拠**　動作と状態の一覧は [coverage.csv](coverage.csv)。動作の時間と形は §2 の数値を正とする。Orbit の内部構造や動作仕様は参照していない。この文書は独自実装の仕様とする。
 
@@ -205,7 +205,7 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 
 ## 4. モデル作者との取り決め
 
-**必須は全体の移動・回転・伸縮だけ。** GLB 単体でも 9 動作が使える。目のモーフを設定で割り当てたモデルに表情を追加する。猫固有のノード名は設定ファイルに閉じ込める。
+**必須は全体の移動・回転・伸縮だけ。** GLB 単体でも 9 動作が使える。目のモーフを設定で割り当てたモデルに表情を追加する。モデル固有のノード名は設定ファイルに閉じ込める。
 
 ```json
 {
@@ -235,8 +235,8 @@ Renderer    仮想ルートに姿勢、目のモーフに閉眼率を渡し、We
 - GLB 2.0、内蔵バッファ 1 つ、256 MB まで。256 MB の判定は Wasm へ渡す前に行う。scene が指定されていればそのシーン、なければ先頭のシーンを使う。
 - プリミティブは三角形だけ。インデックスは 8・16・32 ビット、またはインデックスなし。
 - POSITION と NORMAL は float の VEC3 で必須。COLOR_0 は任意で、float または正規化整数の VEC3・VEC4。他の属性は読み飛ばす。
-- 材質は基本色の係数だけを使い、頂点色と掛ける。材質がテクスチャを参照する場合、スキン、疎アクセサ、外部リソース、extensionsRequired の拡張は UNSUPPORTED_MODEL。任意の拡張（猫の KHR_materials_specular など）は無視して標準の光沢を使う。
-- モーフはモーフ名を mesh.extras.targetNames から解決する。設定で割り当てたモーフの POSITION と NORMAL の差分だけを GPU に送り、1 プリミティブ 4 個まで。割り当てないモーフは既定の重み（node.weights、なければ mesh.weights）で読み込み時に形状へ焼き込む。アニメーション（猫の Blink クリップなど）は読み飛ばし、モーフを直接制御する。
+- 材質は基本色の係数だけを使い、頂点色と掛ける。材質がテクスチャを参照する場合、スキン、疎アクセサ、外部リソース、extensionsRequired の拡張は UNSUPPORTED_MODEL。任意の拡張（KHR_materials_specular など）は無視して標準の光沢を使う。
+- モーフはモーフ名を mesh.extras.targetNames から解決する。設定で割り当てたモーフの POSITION と NORMAL の差分だけを GPU に送り、1 プリミティブ 4 個まで。割り当てないモーフは既定の重み（node.weights、なければ mesh.weights）で読み込み時に形状へ焼き込む。アニメーション（男の子の Blink クリップなど）は読み飛ばし、モーフを直接制御する。
 - 参照範囲と個数は cgltf の検査を通してから使う。壊れた GLB は INVALID_MODEL。
 
 ### 座標と枠
@@ -276,10 +276,10 @@ SDK が経過時間を渡す → C++ が停止理由を確認 → 予約した�
 
 | 段階 | 実装と合格条件 |
 |---|---|
-| 1　表示 | npm のパッケージを空の TypeScript アプリに導入。Three.js なしで猫の正面・側面に目と反射が表示され、背景が透過する |
+| 1　表示 | npm のパッケージを空の TypeScript アプリに導入。Three.js なしで男の子の正面・側面に目と反射が表示され、背景が透過する |
 | 2　動作 | 固定時計で 36 動作の開始・極値・終了と、終了後の中立・枠内を検査。ジャンプの頂点は設定高、着地後に変形が残らない。Wink 中は左目と左反射だけが変形する |
 | 3　振る舞い | 全 11 状態を順に切り替える。Thinking → Wink → Ready の重なり、Ready の重複、同一チャンネルの割り込み、終了通知の回数、Throttled 切り替えで姿勢が跳ばないことを検査 |
-| 4　モデル交換 | 猫 → モーフのない球体 → 猫で 36 → 30 → 36 動作。球体で Wink は unsupported。交換失敗時は直前のモデルを操作可能 |
+| 4　モデル交換 | 男の子 → モーフのない球体 → 男の子で 36 → 30 → 36 動作。球体で Wink は unsupported。交換失敗時は直前のモデルを操作可能 |
 | 5　安定性 | pause と非表示を重ねてから復帰。停止時間の早送りなし。2 体の状態が独立。破棄後に描画やイベントが残らない |
 | 6　配布 | ESM、型定義、Wasm、サンプル、依存ライセンスを同梱。Chrome・Safari・Firefox・Edge と iOS Safari・Android Chrome の検証結果を記録 |
 

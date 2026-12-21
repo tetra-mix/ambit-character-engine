@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parseConfig } from '../../dist/config.js'
 
-const cat = JSON.parse(readFileSync(new URL('../../../docs/v0.1/cat.json', import.meta.url)))
+const boy = JSON.parse(readFileSync(new URL('../../../docs/v0.1/boy.json', import.meta.url)))
 
-test('the cat config binds both eyes and keeps the motion values', () => {
-  assert.deepEqual(parseConfig(cat), {
+test('the boy config binds both eyes and keeps the motion values', () => {
+  assert.deepEqual(parseConfig(boy), {
     jumpHeight: 0.15,
     tiltDegrees: 16,
     bindings: [
@@ -36,8 +36,8 @@ test('a version 2 config adds anchors from a node or from the scene', () => {
   ])
 })
 
-test('the v0.2 cat config resolves seven anchors on the head', () => {
-  const v2 = JSON.parse(readFileSync(new URL('../../../docs/v0.2/cat.json', import.meta.url)))
+test('the v0.2 boy config resolves seven anchors on the head', () => {
+  const v2 = JSON.parse(readFileSync(new URL('../../../docs/v0.2/boy.json', import.meta.url)))
   assert.deepEqual(parseConfig(v2).anchors.map(a => a.name), ['head', 'face', 'neck', 'leftEar', 'rightEar', 'front', 'back'])
 })
 

@@ -5,7 +5,7 @@
 ```tsx
 import { AmbitCharacter } from "ambit-character-react"
 
-<AmbitCharacter package="/characters/cat/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
+<AmbitCharacter package="/3Dmodels/boy/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
 ```
 
 ## ビルドとテスト

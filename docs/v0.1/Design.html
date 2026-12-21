@@ -311,33 +311,33 @@ href="Review.md">Review.md</a> にまとめた。</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { Character } <span class="im">from</span> <span class="st">&quot;@character/runtime&quot;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> canvas <span class="op">=</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span><span class="op">&lt;</span><span class="bu">HTMLCanvasElement</span><span class="op">&gt;</span>(<span class="st">&quot;#assistant&quot;</span>)<span class="op">!</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> cat <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/cat.glb&quot;</span><span class="op">,</span> config<span class="op">:</span> <span class="st">&quot;/cat.json&quot;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> boy <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/3Dmodels/boy/model.glb&quot;</span><span class="op">,</span> config<span class="op">:</span> <span class="st">&quot;/docs/v0.1/boy.json&quot;</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>cat<span class="op">.</span><span class="fu">on</span>(<span class="bu">event</span> <span class="kw">=&gt;</span> {</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>boy<span class="op">.</span><span class="fu">on</span>(<span class="bu">event</span> <span class="kw">=&gt;</span> {</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="bu">event</span><span class="op">.</span><span class="at">type</span> <span class="op">===</span> <span class="st">&quot;warning&quot;</span>) <span class="bu">console</span><span class="op">.</span><span class="fu">warn</span>(<span class="bu">event</span><span class="op">.</span><span class="at">code</span><span class="op">,</span> <span class="bu">event</span><span class="op">.</span><span class="at">message</span>)</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">async</span> <span class="kw">function</span> <span class="fu">respond</span>(run<span class="op">:</span> () <span class="kw">=&gt;</span> <span class="bu">Promise</span><span class="op">&lt;</span><span class="dt">void</span><span class="op">&gt;</span>) {</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Thinking&quot;</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  boy<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Thinking&quot;</span>)</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="cf">try</span> {</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> <span class="fu">run</span>()</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Ready&quot;</span>) <span class="co">// 入場時に一度だけ跳ねる</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    boy<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Ready&quot;</span>) <span class="co">// 入場時に一度だけ跳ねる</span></span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">catch</span> (error) {</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    cat<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Error&quot;</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    boy<span class="op">.</span><span class="fu">setActivity</span>(<span class="st">&quot;Error&quot;</span>)</span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">throw</span> error</span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  }</span>
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>canvas<span class="op">.</span><span class="at">onclick</span> <span class="op">=</span> () <span class="kw">=&gt;</span> { cat<span class="op">.</span><span class="fu">play</span>(<span class="st">&quot;Wink&quot;</span>) }</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co">// コンポーネントを外すときに canvas.onclick = null と cat.destroy() を実行</span></span></code></pre></div>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>canvas<span class="op">.</span><span class="at">onclick</span> <span class="op">=</span> () <span class="kw">=&gt;</span> { boy<span class="op">.</span><span class="fu">play</span>(<span class="st">&quot;Wink&quot;</span>) }</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co">// コンポーネントを外すときに canvas.onclick = null と boy.destroy() を実行</span></span></code></pre></div>
 <h3 id="範囲と前提">範囲と前提</h3>
 <ul>
 <li><strong>合意した方針</strong>　活動状態・単発動作・表情・自律動作を提供する。TypeScript
 を窓口とし、C++20 を Emscripten で Wasm 化する。描画は WebGL2
 を直接使う。</li>
 <li><strong>初版の範囲</strong>　CSV の全 11 状態を受け付け、36
-動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。猫と、モーフを持たない簡単な別モデルで成立させる。</li>
+動作を共用する。状態ごとの演技、時間、優先順位は調整可能な初期値。男の子と、モーフを持たない簡単な別モデルで成立させる。</li>
 <li><strong>後続候補</strong>　複合感情、視線追従、耳用ボーン、モデル内クリップ、外部モーション
 JSON。LLM、エディタ、アクセサリー、Worker、独自モデル形式は初版に含めない。</li>
 <li><strong>根拠</strong>　動作と状態の一覧は <a
@@ -896,7 +896,7 @@ cancelled の end を新しい start より先に送る。create と loadModel
 の途中で出た警告は、Promise の解決後の最初の配信で届く。</p>
 <h2 id="4-モデル作者との取り決め">4. モデル作者との取り決め</h2>
 <p><strong>必須は全体の移動・回転・伸縮だけ。</strong> GLB 単体でも 9
-動作が使える。目のモーフを設定で割り当てたモデルに表情を追加する。猫固有のノード名は設定ファイルに閉じ込める。</p>
+動作が使える。目のモーフを設定で割り当てたモデルに表情を追加する。モデル固有のノード名は設定ファイルに閉じ込める。</p>
 <div class="sourceCode" id="cb3"><pre
 class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
@@ -933,13 +933,13 @@ INVALID_CONFIG。設定ファイルは動作コードを含まない。</li>
 <li>POSITION と NORMAL は float の VEC3 で必須。COLOR_0 は任意で、float
 または正規化整数の VEC3・VEC4。他の属性は読み飛ばす。</li>
 <li>材質は基本色の係数だけを使い、頂点色と掛ける。材質がテクスチャを参照する場合、スキン、疎アクセサ、外部リソース、extensionsRequired
-の拡張は UNSUPPORTED_MODEL。任意の拡張（猫の KHR_materials_specular
+の拡張は UNSUPPORTED_MODEL。任意の拡張（KHR_materials_specular
 など）は無視して標準の光沢を使う。</li>
 <li>モーフはモーフ名を mesh.extras.targetNames
 から解決する。設定で割り当てたモーフの POSITION と NORMAL の差分だけを
 GPU に送り、1 プリミティブ 4
 個まで。割り当てないモーフは既定の重み（node.weights、なければ
-mesh.weights）で読み込み時に形状へ焼き込む。アニメーション（猫の Blink
+mesh.weights）で読み込み時に形状へ焼き込む。アニメーション（男の子の Blink
 クリップなど）は読み飛ばし、モーフを直接制御する。</li>
 <li>参照範囲と個数は cgltf の検査を通してから使う。壊れた GLB は
 INVALID_MODEL。</li>
@@ -1041,7 +1041,7 @@ GPU 資源を作り直す。作り直しに失敗したら CONTEXT_LOST
 <tr class="odd">
 <td>1　表示</td>
 <td>npm のパッケージを空の TypeScript アプリに導入。Three.js
-なしで猫の正面・側面に目と反射が表示され、背景が透過する</td>
+なしで男の子の正面・側面に目と反射が表示され、背景が透過する</td>
 </tr>
 <tr class="even">
 <td>2　動作</td>
@@ -1057,7 +1057,7 @@ GPU 資源を作り直す。作り直しに失敗したら CONTEXT_LOST
 </tr>
 <tr class="even">
 <td>4　モデル交換</td>
-<td>猫 → モーフのない球体 → 猫で 36 → 30 → 36 動作。球体で Wink は
+<td>男の子 → モーフのない球体 → 男の子で 36 → 30 → 36 動作。球体で Wink は
 unsupported。交換失敗時は直前のモデルを操作可能</td>
 </tr>
 <tr class="odd">

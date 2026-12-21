@@ -15,8 +15,8 @@ v0.1（[../v0.1/Design.md](../v0.1/Design.md)）と v0.2（[../v0.2/Design.md](.
 | キャラクターの個性を変える | `setProfile({ animationSpeed: 0.8 })` | 以後の動作がゆっくりになる。呼吸は 0.5 秒かけて追従する |
 | クリックに反応させる | `interactions.configure({ enabled: true })` | クリックで小さく跳ね、ダブルクリックでまばたきする |
 | マウスを目で追わせる | `interactions.configure({ enabled: true, followPointer: true })` | ポインターの方へ少し向く |
-| キャラクターを配布形式で読む | `Character.create({ canvas, package: "/cat/character.json" })` | manifest に書いたモデル・設定・個性で表示する |
-| React で使う | `<AmbitCharacter package="/cat/character.json" activity={status} />` | 状態の変更で Wasm を作り直さずに動きが変わる |
+| キャラクターを配布形式で読む | `Character.create({ canvas, package: "/3Dmodels/boy/character.json" })` | manifest に書いたモデル・設定・個性で表示する |
+| React で使う | `<AmbitCharacter package="/3Dmodels/boy/character.json" activity={status} />` | 状態の変更で Wasm を作り直さずに動きが変わる |
 
 ### 組み込み例
 
@@ -25,7 +25,7 @@ import { Character } from "ambit-character"
 
 const character = await Character.create({
   canvas: document.querySelector("canvas")!,
-  package: "/characters/cat/character.json",
+  package: "/3Dmodels/boy/character.json",
   profile: { idleFrequency: 1.5 },
 })
 await character.accessories.preload("/accessories/glasses/accessory.json")
@@ -274,14 +274,14 @@ Canvas をアプリの操作の唯一の手段にしない。React の `onClick`
 配布の単位は「manifest と GLB を置いたディレクトリ」。独自アーカイブ、レジストリ、モデル制作の機能は持たない。URL の直接指定（v0.2 の `model` + `config`）と併用できる。
 
 ```
-cat/character.json      cat/model.glb      cat/thumbnail.png（任意）  cat/LICENSE（任意）
+example/character.json  example/model.glb  example/thumbnail.png（任意）  example/LICENSE（任意）
 glasses/accessory.json  glasses/model.glb  glasses/LICENSE（任意）
 ```
 
 ```json
 {
   "packageVersion": 1, "kind": "character",
-  "id": "cat", "name": "Cat", "model": "./model.glb",
+  "id": "example", "name": "Example", "model": "./model.glb",
   "license": "CC-BY-4.0", "licenseFile": "./LICENSE", "thumbnail": "./thumbnail.png",
   "config": { "version": 3, "profile": { "animationSpeed": 0.8 },
               "anchors": { "face": { "node": "Head", "position": [0, 12, 395] } } }
@@ -308,7 +308,7 @@ glasses/accessory.json  glasses/model.glb  glasses/LICENSE（任意）
 ## 10. Package の読み込み
 
 ```ts
-Character.create({ canvas, package: "/cat/character.json" })
+Character.create({ canvas, package: "/3Dmodels/boy/character.json" })
 await character.loadPackage("/dog/character.json")
 await character.accessories.preload("/glasses/accessory.json")   // v0.2 の preload が manifest も受ける
 ```
@@ -353,7 +353,7 @@ interface AmbitCharacterProps {
 }
 const AmbitCharacter: React.ForwardRefExoticComponent<AmbitCharacterProps & React.RefAttributes<Character | null>>
 
-<AmbitCharacter package="/cat/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
+<AmbitCharacter package="/3Dmodels/boy/character.json" activity={status} profile={{ animationSpeed: 0.8 }} />
 ```
 
 - 描画時は `<canvas>` を返すだけで、`window`・`document` に触れない。`ambit-character` も effect の中で動的 import するので、SSR でそのまま読み込める。
@@ -407,7 +407,7 @@ v0.2 の `ErrorCode` に `INVALID_PACKAGE` を足す。Interaction の `actions`
 | 球体 | 205 ms | 1,801 | 16.7 ms | 16.8 ms | 1.3 → 2.2 MB |
 | 猫（95 万三角形） | 1,242 ms | 97 | 299.9 ms | 400 ms | 30.8 → 30.9 MB |
 
-球体は 60 fps の上限で描けている。猫は CPU 描画で約 3 fps で、GPU のある端末の値の目安にはならない。球体のヒープ増加は最初の交換で JIT とキャッシュが温まる分で、50 回ごとに測ると 3.51 → 3.52 → 3.53 → 3.53 MB と増え続けない。Wasm のメモリは JS ヒープに入らないので、この表には含まない。2〜5 万三角形の評価用モデルはリポジトリにないため測っていない。
+球体は 60 fps の上限で描けている。猫は CPU 描画で約 3 fps で、GPU のある端末の値の目安にはならない。球体のヒープ増加は最初の交換で JIT とキャッシュが温まる分で、50 回ごとに測ると 3.51 → 3.52 → 3.53 → 3.53 MB と増え続けない。Wasm のメモリは JS ヒープに入らないので、この表には含まない。計測当時は 2〜5 万三角形の評価用モデルを収録していなかった。
 
 ## 15. 実装の配置
 

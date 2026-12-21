@@ -1,0 +1,116 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "soft-boy",
+  "name": "Soft Boy",
+  "model": "./model.glb",
+  "config": {
+    "version": 4,
+    "expressions": {
+      "blinkRight": [
+        {
+          "node": "Eye.R",
+          "target": "Blink"
+        },
+        {
+          "node": "Glint.R",
+          "target": "Blink"
+        }
+      ],
+      "blinkLeft": [
+        {
+          "node": "Eye.L",
+          "target": "Blink"
+        },
+        {
+          "node": "Glint.L",
+          "target": "Blink"
+        }
+      ]
+    },
+    "anchors": {
+      "head": {
+        "node": "Head",
+        "position": [
+          0.0,
+          449.4311,
+          9.3837
+        ]
+      },
+      "face": {
+        "node": "Head",
+        "position": [
+          0.0,
+          -175.9449,
+          487.4598
+        ]
+      },
+      "ear.left": {
+        "node": "Head",
+        "position": [
+          491.4109,
+          -225.3329,
+          126.4334
+        ]
+      },
+      "ear.right": {
+        "node": "Head",
+        "position": [
+          -491.4109,
+          -225.3329,
+          126.4334
+        ]
+      },
+      "neck": {
+        "node": "Head",
+        "position": [
+          0.0,
+          -481.5333,
+          88.8985
+        ]
+      },
+      "front": {
+        "node": "Head",
+        "position": [
+          0.0,
+          -340.7774,
+          434.6147
+        ]
+      },
+      "back": {
+        "node": "Head",
+        "position": [
+          0.0,
+          0.0,
+          -533.3907
+        ]
+      }
+    },
+    "measurements": {
+      "eyeDistance": 0.372725,
+      "headWidth": 1.175094,
+      "headDepth": 1.137804
+    },
+    "accessoryOverrides": {
+      "hat": {
+        "scale": [
+          0.78,
+          0.78,
+          0.78
+        ]
+      },
+      "headphones": {
+        "position": [
+          0,
+          -0.27,
+          0.11
+        ],
+        "scale": [
+          0.62,
+          0.9,
+          0.77
+        ]
+      }
+    }
+  }
+}

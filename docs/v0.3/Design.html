@@ -351,12 +351,12 @@ RFC へのレビューと直した箇所は <a href="Review.md">Review.md</a>
 </tr>
 <tr class="even">
 <td>キャラクターを配布形式で読む</td>
-<td><code>Character.create({ canvas, package: "/cat/character.json" })</code></td>
+<td><code>Character.create({ canvas, package: "/3Dmodels/boy/character.json" })</code></td>
 <td>manifest に書いたモデル・設定・個性で表示する</td>
 </tr>
 <tr class="odd">
 <td>React で使う</td>
-<td><code>&lt;AmbitCharacter package="/cat/character.json" activity={status} /&gt;</code></td>
+<td><code>&lt;AmbitCharacter package="/3Dmodels/boy/character.json" activity={status} /&gt;</code></td>
 <td>状態の変更で Wasm を作り直さずに動きが変わる</td>
 </tr>
 </tbody>
@@ -366,7 +366,7 @@ RFC へのレビューと直した箇所は <a href="Review.md">Review.md</a>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> character <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span>(<span class="st">&quot;canvas&quot;</span>)<span class="op">!,</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  package<span class="op">:</span> <span class="st">&quot;/characters/cat/character.json&quot;</span><span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  package<span class="op">:</span> <span class="st">&quot;/3Dmodels/boy/character.json&quot;</span><span class="op">,</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  profile<span class="op">:</span> { idleFrequency<span class="op">:</span> <span class="fl">1.5</span> }<span class="op">,</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">preload</span>(<span class="st">&quot;/accessories/glasses/accessory.json&quot;</span>)</span>
@@ -912,12 +912,12 @@ motion では追従とドラッグの傾きを止め、単発反応の身体の�
 を置いたディレクトリ」。独自アーカイブ、レジストリ、モデル制作の機能は持たない。URL
 の直接指定（v0.2 の <code>model</code> +
 <code>config</code>）と併用できる。</p>
-<pre><code>cat/character.json      cat/model.glb      cat/thumbnail.png（任意）  cat/LICENSE（任意）
+<pre><code>example/character.json  example/model.glb  example/thumbnail.png（任意）  example/LICENSE（任意）
 glasses/accessory.json  glasses/model.glb  glasses/LICENSE（任意）</code></pre>
 <div class="sourceCode" id="cb9"><pre
 class="sourceCode json"><code class="sourceCode json"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;packageVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;kind&quot;</span><span class="fu">:</span> <span class="st">&quot;character&quot;</span><span class="fu">,</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;cat&quot;</span><span class="fu">,</span> <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Cat&quot;</span><span class="fu">,</span> <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;./model.glb&quot;</span><span class="fu">,</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;example&quot;</span><span class="fu">,</span> <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Example&quot;</span><span class="fu">,</span> <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;./model.glb&quot;</span><span class="fu">,</span></span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;license&quot;</span><span class="fu">:</span> <span class="st">&quot;CC-BY-4.0&quot;</span><span class="fu">,</span> <span class="dt">&quot;licenseFile&quot;</span><span class="fu">:</span> <span class="st">&quot;./LICENSE&quot;</span><span class="fu">,</span> <span class="dt">&quot;thumbnail&quot;</span><span class="fu">:</span> <span class="st">&quot;./thumbnail.png&quot;</span><span class="fu">,</span></span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;config&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">&quot;profile&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;animationSpeed&quot;</span><span class="fu">:</span> <span class="fl">0.8</span> <span class="fu">},</span></span>
 <span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>              <span class="dt">&quot;anchors&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;face&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;node&quot;</span><span class="fu">:</span> <span class="st">&quot;Head&quot;</span><span class="fu">,</span> <span class="dt">&quot;position&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">0</span><span class="ot">,</span> <span class="dv">12</span><span class="ot">,</span> <span class="dv">395</span><span class="ot">]</span> <span class="fu">}</span> <span class="fu">}</span> <span class="fu">}</span></span>
@@ -950,7 +950,7 @@ class="sourceCode json"><code class="sourceCode json"><span id="cb10-1"><a href=
 </ul>
 <h2 id="package-の読み込み">10. Package の読み込み</h2>
 <div class="sourceCode" id="cb11"><pre
-class="sourceCode ts"><code class="sourceCode typescript"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Character<span class="op">.</span><span class="fu">create</span>({ canvas<span class="op">,</span> package<span class="op">:</span> <span class="st">&quot;/cat/character.json&quot;</span> })</span>
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Character<span class="op">.</span><span class="fu">create</span>({ canvas<span class="op">,</span> package<span class="op">:</span> <span class="st">&quot;/3Dmodels/boy/character.json&quot;</span> })</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="fu">loadPackage</span>(<span class="st">&quot;/dog/character.json&quot;</span>)</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> character<span class="op">.</span><span class="at">accessories</span><span class="op">.</span><span class="fu">preload</span>(<span class="st">&quot;/glasses/accessory.json&quot;</span>)   <span class="co">// v0.2 の preload が manifest も受ける</span></span></code></pre></div>
 <ul>
@@ -1039,7 +1039,7 @@ v0.2 の <code>loadModel</code> と同じ（同じ名前の Anchor に移す）�
 }
 const AmbitCharacter: React.ForwardRefExoticComponent&lt;AmbitCharacterProps &amp; React.RefAttributes&lt;Character | null&gt;&gt;
 
-&lt;AmbitCharacter package=&quot;/cat/character.json&quot; activity={status} profile={{ animationSpeed: 0.8 }} /&gt;</code></pre>
+&lt;AmbitCharacter package=&quot;/3Dmodels/boy/character.json&quot; activity={status} profile={{ animationSpeed: 0.8 }} /&gt;</code></pre>
 <ul>
 <li>描画時は <code>&lt;canvas&gt;</code>
 を返すだけで、<code>window</code>・<code>document</code>
@@ -1239,8 +1239,8 @@ Safari・Android Chrome
 のある端末の値の目安にはならない。球体のヒープ増加は最初の交換で JIT
 とキャッシュが温まる分で、50 回ごとに測ると 3.51 → 3.52 → 3.53 → 3.53 MB
 と増え続けない。Wasm のメモリは JS
-ヒープに入らないので、この表には含まない。2〜5
-万三角形の評価用モデルはリポジトリにないため測っていない。</p>
+ヒープに入らないので、この表には含まない。計測当時は 2〜5
+万三角形の評価用モデルを収録していなかった。</p>
 <h2 id="実装の配置">15. 実装の配置</h2>
 <table>
 <colgroup>

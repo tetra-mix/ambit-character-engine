@@ -1,7 +1,7 @@
 """Write the simple accessory GLBs used by the tests and the accessories example.
 
-They are sized for the cat model (968.946 units tall in the space of its Head node) and placed
-so that the GLB origin sits on the anchor named in docs/v0.2/cat.json. Parts that share a
+The reference height is 968.946 accessory units. Each GLB origin sits on the anchor
+named in its manifest (see docs/v0.2/boy.json for legacy anchors). Parts that share a
 material name share one glTF material, so a material override recolours all of them.
 """
 

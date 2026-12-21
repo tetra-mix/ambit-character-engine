@@ -1,8 +1,0 @@
-/deps/
-/cat
-*.obj
-*.glb
-*.blend*
-*.png
-*.log
-__pycache__/

@@ -26,11 +26,10 @@
 
     const activities = ['None', 'Working', 'Searching', 'Creating', 'Payment', 'Thinking', 'NeedsInput', 'Ready', 'Paused', 'Error', 'Throttled']
     const params = new URLSearchParams(location.search)
-    const character = await Character.create({
-      canvas: document.querySelector('#character'),
-      model: params.get('model') ?? '/3Dmodels/cat/SoftCat.glb',
-      config: params.get('config') ?? '/docs/v0.1/cat.json',
-    })
+    const source = params.has('model') || params.has('config')
+      ? { model: params.get('model') ?? '/3Dmodels/boy/model.glb', config: params.get('config') ?? '/docs/v0.1/boy.json' }
+      : { package: '/3Dmodels/boy/character.json' }
+    const character = await Character.create({ canvas: document.querySelector('#character'), ...source })
     window.character = character
 
     const log = document.querySelector('#log')

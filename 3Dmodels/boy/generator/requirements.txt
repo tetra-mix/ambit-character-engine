@@ -1,0 +1,8 @@
+numpy==2.5.5
+scipy==1.18.1
+trimesh==5.2.5
+fast-simplification==0.2.0
+embreex==4.4.0.post1
+Pillow==13.0.0
+oidn==0.2.1
+networkx==3.7

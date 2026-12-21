@@ -32,7 +32,7 @@ Behavior のカスタマイズ（状態ごとの動きの上書き）と、ア�
 - [設計書](docs/v0.2/Design.md)
 - [セルフレビューの指摘と反映箇所](docs/v0.2/Review.md)
 - [TypeScript 公開 API](docs/v0.2/index.d.ts)
-- [猫モデルの Anchor 設定例](docs/v0.2/cat.json)
+- [Soft Boy の Anchor 設定例](docs/v0.2/boy.json)
 - [オフライン閲覧用 HTML](docs/v0.2/Design.html)
 
 ## v0.1 設計資料
@@ -40,7 +40,7 @@ Behavior のカスタマイズ（状態ごとの動きの上書き）と、ア�
 - [設計書](docs/v0.1/Design.md)
 - [セルフレビューの指摘と反映箇所](docs/v0.1/Review.md)
 - [TypeScript 公開 API](docs/v0.1/index.d.ts)
-- [猫モデルの表情設定例](docs/v0.1/cat.json)
+- [Soft Boy の表情設定例](docs/v0.1/boy.json)
 - [全 55 動作・11 活動状態の対応計画](docs/v0.1/coverage.csv)
 - [オフライン閲覧用 HTML](docs/v0.1/Design.html)（ダウンロードしてブラウザで開けます）
 
@@ -48,6 +48,8 @@ Behavior のカスタマイズ（状態ごとの動きの上書き）と、ア�
 
 ## 3D モデル
 
-[猫のアバターと生成コード](3Dmodels/cat/)を収録しています。設計書の表情設定例に対応するモデルです。
+[Soft Boy](3Dmodels/boy/) は黒髪の男の子のアバターです。ランタイムの全サンプルで使用しています。[キャラクター設定](3Dmodels/boy/character.json) と [GLB](3Dmodels/boy/model.glb) を同じディレクトリに置いて読み込めます。
 
-![猫の正面・斜め・右側面](3Dmodels/cat/Preview.png)
+![Soft Boy の正面・斜め・右側面](3Dmodels/boy/Preview.png)
+
+[Blender ファイル](3Dmodels/boy/SoftBoy.blend) · [生成コード](3Dmodels/boy/generator/) · [アクセサリー](3Dmodels/accessories/)

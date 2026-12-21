@@ -15,12 +15,12 @@ std::vector<uint8_t> readFile(const std::string& path) {
   return {std::istreambuf_iterator<char>(f), {}};
 }
 
-const std::vector<uint8_t>& cat() {
-  static std::vector<uint8_t> bytes = readFile(ACE_REPO_ROOT "/3Dmodels/cat/SoftCat.glb");
+const std::vector<uint8_t>& boy() {
+  static std::vector<uint8_t> bytes = readFile(ACE_REPO_ROOT "/3Dmodels/boy/model.glb");
   return bytes;
 }
 
-const std::vector<Binding> kCatBindings = {
+const std::vector<Binding> kBoyBindings = {
     {0, "Eye.L", "Blink"}, {0, "Glint.L", "Blink"}, {1, "Eye.R", "Blink"}, {1, "Glint.R", "Blink"}};
 
 size_t morphCount(const ModelData& m) {
@@ -31,23 +31,23 @@ size_t morphCount(const ModelData& m) {
 
 }
 
-TEST("the cat loads with both eyes bound") {
+TEST("the boy loads with both eyes bound") {
   ModelData m;
-  LoadResult r = loadModel(cat().data(), cat().size(), kCatBindings, m);
+  LoadResult r = loadModel(boy().data(), boy().size(), kBoyBindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.empty());
   CHECK(m.caps.face[0] && m.caps.face[1]);
-  CHECK(m.primitives.size() == 26);
+  CHECK(m.primitives.size() == 12);
   CHECK(morphCount(m) == 4);
   CHECK(m.frame.height > 0);
   CHECK(m.frame.radius >= m.frame.height * 0.5f);
 }
 
 TEST("a missing binding disables only that side and warns") {
-  std::vector<Binding> bindings = kCatBindings;
+  std::vector<Binding> bindings = kBoyBindings;
   bindings[1].node = "Glint.X";
   ModelData m;
-  LoadResult r = loadModel(cat().data(), cat().size(), bindings, m);
+  LoadResult r = loadModel(boy().data(), boy().size(), bindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 1);
   CHECK(!m.caps.face[0]);
@@ -58,7 +58,7 @@ TEST("a missing binding disables only that side and warns") {
 TEST("the sphere loads without expressions") {
   std::vector<uint8_t> bytes = readFile(ACE_REPO_ROOT "/runtime/test/fixtures/sphere.glb");
   ModelData m;
-  LoadResult r = loadModel(bytes.data(), bytes.size(), kCatBindings, m);
+  LoadResult r = loadModel(bytes.data(), bytes.size(), kBoyBindings, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 4);
   CHECK(!m.caps.face[0] && !m.caps.face[1]);
@@ -70,12 +70,12 @@ TEST("broken input is rejected as an invalid model") {
   ModelData m;
   const uint8_t junk[16] = {'n', 'o', 'p', 'e'};
   CHECK(loadModel(junk, sizeof junk, {}, m).status == LoadStatus::InvalidModel);
-  CHECK(loadModel(cat().data(), cat().size() / 2, {}, m).status == LoadStatus::InvalidModel);
+  CHECK(loadModel(boy().data(), boy().size() / 2, {}, m).status == LoadStatus::InvalidModel);
 }
 
 TEST("binding one morph to both eyes keeps the first eye and warns") {
   ModelData m;
-  LoadResult r = loadModel(cat().data(), cat().size(), {{0, "Eye.L", "Blink"}, {1, "Eye.L", "Blink"}}, m);
+  LoadResult r = loadModel(boy().data(), boy().size(), {{0, "Eye.L", "Blink"}, {1, "Eye.L", "Blink"}}, m);
   CHECK(r.status == LoadStatus::Ok);
   CHECK(r.warnings.size() == 1);
   CHECK(m.caps.face[0] && !m.caps.face[1]);
@@ -84,7 +84,7 @@ TEST("binding one morph to both eyes keeps the first eye and warns") {
 TEST("anchors resolve from a node, from the scene, and warn when the node is missing") {
   ModelData m;
   glm::quat quarter = glm::angleAxis(glm::radians(90.0f), glm::vec3(0, 1, 0));
-  LoadResult r = loadModel(cat().data(), cat().size(), kCatBindings, m,
+  LoadResult r = loadModel(boy().data(), boy().size(), kBoyBindings, m,
                            {{"face", "Head", {0, 12, 420}, {1, 0, 0, 0}},
                             {"side", "", {5, 6, 7}, quarter},
                             {"tail", "Tail", {}, {1, 0, 0, 0}}});
@@ -93,8 +93,9 @@ TEST("anchors resolve from a node, from the scene, and warn when the node is mis
   CHECK(r.warnings[0].code == WarningCode::AnchorMissing);
   CHECK(m.anchors.size() == 2);
   CHECK(m.anchors[0].name == "face");
-  CHECK_NEAR(m.anchors[0].matrix[3].z, 420 * 0.002, 1e-4);
-  CHECK_NEAR(m.anchors[0].matrix[0].x, 0.002, 1e-6);
+  const float unit = m.frame.height / 968.946f;
+  CHECK_NEAR(m.anchors[0].matrix[3].z, 420 * unit, 1e-4);
+  CHECK_NEAR(m.anchors[0].matrix[0].x, unit, 1e-6);
   CHECK_NEAR(m.anchors[1].matrix[3].x, 5, 1e-5);
   CHECK_NEAR(m.anchors[1].matrix[2].x, 1, 1e-5);
 }

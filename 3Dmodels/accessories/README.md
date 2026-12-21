@@ -1,6 +1,6 @@
 # アクセサリー
 
-猫のモデル（[SoftCat.glb](../cat/SoftCat.glb)）を基準に作ったアクセサリーです。フォルダごとに [v0.4 の Package v2](../../docs/v0.4/Design.md#62-package-v2) の形（`accessory.json` と `model.glb`）になっています。`fit` があるので、ほかのキャラクターにも寸法に合わせた大きさで付きます。
+[Soft Boy](../boy/) などに装着できるアクセサリーです。フォルダごとに [v0.4 の Package v2](../../docs/v0.4/Design.md#62-package-v2) の形（`accessory.json` と `model.glb`）になっています。`fit` があるので、ほかのキャラクターにも寸法に合わせた大きさで付きます。
 
 | フォルダ | アンカー | スロット | Fitting の寸法 | Material |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@
 | hat | head | headwear | headWidth | Hat・Band |
 | headphones | head | headwear | headWidth | Band・Cup |
 
-基準の値は猫の Head ノードの空間で測ったものです（高さ 968.946、目の間 342、頭の幅 800）。各 GLB の原点は [cat.json](../../docs/v0.2/cat.json) のアンカーに重なる位置にあります。
+アクセサリーの基準寸法は高さ 968.946、目の間 342、頭の幅 800 です。Soft Boy は [character.json](../boy/character.json) で高さに対する寸法の比と、帽子・ヘッドホン用の補正を指定しています。v0.2 の [boy.json](../../docs/v0.2/boy.json) は `Head` ノードの座標系を使います。
 
 [round-glasses.json](round-glasses.json) は v0.2 形式の設定ファイルの例です（glasses/model.glb を使う）。
 

@@ -3,10 +3,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { serve } from './serve.mjs'
 
-const CAT = '/3Dmodels/cat/SoftCat.glb'
-const CAT_CONFIG = '/docs/v0.1/cat.json'
+const BOY_PACKAGE = '/3Dmodels/boy/character.json'
+const BOY = '/3Dmodels/boy/model.glb'
+const BOY_CONFIG = '/docs/v0.1/boy.json'
 const SPHERE = '/runtime/test/fixtures/sphere.glb'
-const CAT_V2 = '/docs/v0.2/cat.json'
+const BOY_V2 = '/docs/v0.2/boy.json'
 const ACC = '/3Dmodels/accessories/'
 const output = new URL('./output/', import.meta.url)
 mkdirSync(output, { recursive: true })
@@ -67,15 +68,18 @@ async function analyze(page, first, second) {
     }
     if (second) {
       const b = await decode(second)
+      let changedMask = 0
       result.changedLeft = 0
       result.changedRight = 0
       for (let y = 0; y < a.height; y++) {
         for (let x = 0; x < a.width; x++) {
           const i = (y * a.width + x) * 4
+          if ((a.data[i + 3] > 0) !== (b.data[i + 3] > 0)) changedMask++
           const d = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2])
           if (d > 24) x < a.width / 2 ? result.changedLeft++ : result.changedRight++
         }
       }
+      result.silhouetteDiff = changedMask / (a.width * a.height)
     }
     return result
   }, first, second)
@@ -84,31 +88,36 @@ async function analyze(page, first, second) {
 const tests = []
 const test = (name, fn) => tests.push({ name, fn })
 
-test('stage 1: the cat appears front and side with a transparent background', async page => {
+test('stage 1: the boy appears front and side with a transparent background', async page => {
   const started = Date.now()
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 54)
+  assert.equal(await page.evaluate(pkg => make('a', { package: pkg }), BOY_PACKAGE), 54)
+  assert.deepEqual(await page.evaluate(() => a.getAnchors().sort()),
+    ['back', 'ear.left', 'ear.right', 'face', 'front', 'head', 'neck'])
   const createMs = Date.now() - started
   await sleep(300)
-  const front = await analyze(page, await shot(page, 'cat-front'))
+  const frontImage = await shot(page, 'boy-front')
+  const front = await analyze(page, frontImage)
   assert.equal(front.corner, 0)
   assert.equal(front.center, 255)
   assert.ok(front.coverage > 0.2 && front.coverage < 0.9, `coverage ${front.coverage}`)
   await page.evaluate(() => a.play('TurnToProfile'))
   await sleep(1000)
-  const side = await analyze(page, await shot(page, 'cat-side'))
+  // Two poses can cover the same area with different outlines. Compare the masks.
+  const side = await analyze(page, await shot(page, 'boy-side'), frontImage)
   assert.equal(side.center, 255)
-  assert.ok(Math.abs(side.coverage - front.coverage) > 0.02, 'the profile silhouette differs from the front')
+  assert.equal(side.corner, 0)
+  assert.ok(side.silhouetteDiff > 0.02, `profile silhouette change: ${side.silhouetteDiff}`)
   return `create ${createMs} ms`
 })
 
 test('stage 2: blinkLeft closes the eye on the character\'s left only', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(pkg => make('a', { package: pkg }), BOY_PACKAGE)
   await page.evaluate(() => a.pause())
   await sleep(100)
   const open = await shot(page)
   assert.equal(await page.evaluate(() => a.setExpression('blinkLeft', 1)), true)
   await sleep(100)
-  const left = await shot(page, 'cat-blink-left')
+  const left = await shot(page, 'boy-blink-left')
   const diff = await analyze(page, open, left)
   assert.equal(diff.changedLeft, 0)
   assert.ok(diff.changedRight > 100, `changed ${diff.changedRight}`)
@@ -120,7 +129,7 @@ test('stage 2: blinkLeft closes the eye on the character\'s left only', async pa
 })
 
 test('stage 2: play reports one start and one end', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   assert.equal(await page.evaluate(() => a.play('Wink')), 'started')
   await page.waitForFunction(() => events.a.length >= 2, { timeout: 20000 })
   assert.deepEqual(await page.evaluate(() => events.a), [
@@ -129,9 +138,9 @@ test('stage 2: play reports one start and one end', async page => {
   ])
 })
 
-test('stage 4: cat → sphere → cat changes the available motions', async page => {
-  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG]), 54)
-  await page.evaluate((s, c) => a.loadModel(s, c), SPHERE, CAT_CONFIG)
+test('stage 4: boy → sphere → boy changes the available motions', async page => {
+  assert.equal(await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG]), 54)
+  await page.evaluate((s, c) => a.loadModel(s, c), SPHERE, BOY_CONFIG)
   assert.equal(await page.evaluate(() => a.getAnimations().length), 48)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'unsupported')
   assert.equal(await page.evaluate(() => a.setExpression('blinkLeft', 1)), false)
@@ -139,19 +148,19 @@ test('stage 4: cat → sphere → cat changes the available motions', async page
   await sleep(200)
   const sphere = await analyze(page, await shot(page, 'sphere'))
   assert.equal(sphere.center, 255)
-  await page.evaluate((m, c) => a.loadModel(m, c), CAT, CAT_CONFIG)
+  await page.evaluate((m, c) => a.loadModel(m, c), BOY, BOY_CONFIG)
   assert.equal(await page.evaluate(() => a.getAnimations().length), 54)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'started')
 })
 
 test('stage 4: a failed swap keeps the previous model usable', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   const codes = await page.evaluate(async () => {
     const out = []
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/cat/SoftCat.glb', { version: 5 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/boy/model.glb', { version: 5 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
@@ -160,12 +169,12 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
 })
 
 test('stage 4: a newer loadModel aborts the older one', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
-  const result = await page.evaluate(async (sphere, cat, config) => {
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
+  const result = await page.evaluate(async (sphere, boy, config) => {
     const older = a.loadModel(sphere).then(() => 'resolved', e => e.name)
-    const newer = a.loadModel(cat, config).then(() => 'resolved', e => e.name)
+    const newer = a.loadModel(boy, config).then(() => 'resolved', e => e.name)
     return [await older, await newer, a.getAnimations().length]
-  }, SPHERE, CAT, CAT_CONFIG)
+  }, SPHERE, BOY, BOY_CONFIG)
   assert.deepEqual(result, ['AbortError', 'resolved', 54])
 })
 
@@ -194,7 +203,7 @@ test('stage 5: overlapping pause and hidden tab do not fast-forward', async page
 })
 
 test('stage 5: two characters are independent', async page => {
-  await page.evaluate(m => Promise.all([make('a', { model: m[0], config: m[1] }), make('b', { model: m[0], config: m[1] })]), [CAT, CAT_CONFIG])
+  await page.evaluate(m => Promise.all([make('a', { model: m[0], config: m[1] }), make('b', { model: m[0], config: m[1] })]), [BOY, BOY_CONFIG])
   await page.evaluate(() => { a.pause(); a.play('Wink'); b.play('Wink') })
   await page.waitForFunction(() => events.b.length >= 2, { timeout: 30000 })
   const result = await page.evaluate(() => [events.a.length, events.b.length])
@@ -202,7 +211,7 @@ test('stage 5: two characters are independent', async page => {
 })
 
 test('stage 5: destroy cancels, releases and blocks further calls', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   const result = await page.evaluate(async () => {
     a.play('TurnToProfile')
     await new Promise(r => setTimeout(r, 100))
@@ -241,8 +250,8 @@ test('stage 5: calling destroy, stop or loadModel from a listener is safe', asyn
   assert.deepEqual(result, ['start', 'cancelled', 'InvalidStateError', 'InvalidStateError'])
 })
 
-test('stage 5: the cat comes back after the WebGL context is lost and restored', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+test('stage 5: the boy comes back after the WebGL context is lost and restored', async page => {
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   await page.evaluate(async () => {
     const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
     ext.loseContext()
@@ -257,7 +266,7 @@ test('stage 5: the cat comes back after the WebGL context is lost and restored',
 })
 
 test('contract: invalid arguments throw without breaking the character', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   const names = await page.evaluate(() => {
     const out = []
     const attempt = fn => { try { fn(); out.push('ok') } catch (e) { out.push(e.name) } }
@@ -273,7 +282,7 @@ test('contract: invalid arguments throw without breaking the character', async p
 })
 
 test('contract: autoPlay false starts stopped with the neutral pose drawn', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1], autoPlay: false }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1], autoPlay: false }), [BOY, BOY_CONFIG])
   await sleep(200)
   assert.equal((await analyze(page, await shot(page))).center, 255)
   assert.equal(await page.evaluate(() => a.play('Wink')), 'blocked')
@@ -282,7 +291,7 @@ test('contract: autoPlay false starts stopped with the neutral pose drawn', asyn
 })
 
 test('contract: stop cancels synchronously and draws the neutral pose', async page => {
-  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [CAT, CAT_CONFIG])
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   await sleep(200)
   const front = await analyze(page, await shot(page))
   await page.evaluate(() => a.play('TurnToProfile'))
@@ -303,7 +312,7 @@ test('contract: binding warnings reach listeners registered after create', async
     await make('a', { model, config })
     await new Promise(r => setTimeout(r, 100))
     return { warnings: events.a.map(e => e.code), expressions: a.getExpressions() }
-  }, CAT)
+  }, BOY)
   assert.deepEqual(result, { warnings: ['BINDING_MISSING'], expressions: ['blinkRight'] })
 })
 
@@ -321,7 +330,7 @@ async function topCoverage(page, b64) {
 }
 
 const withAssets = (extra = {}) => ({
-  model: CAT, config: CAT_V2, autoPlay: false,
+  model: BOY, config: BOY_V2, autoPlay: false,
   assets: [
     { id: 'hat', model: `${ACC}hat/model.glb`, anchor: 'head', slot: 'headwear' },
     { id: 'glasses', model: `${ACC}glasses/model.glb`, anchor: 'face', slot: 'eyewear' },
@@ -338,7 +347,7 @@ test('v0.2: a hat and glasses are drawn together and follow the anchors', async 
     await a.accessories.equip('eyewear', { asset: 'glasses' }),
   ])
   await sleep(300)
-  const dressed = await topCoverage(page, await shot(page, 'cat-hat-glasses'))
+  const dressed = await topCoverage(page, await shot(page, 'boy-hat-glasses'))
   assert.ok(dressed > bare * 1.3, `top coverage ${bare} → ${dressed}`)
   assert.deepEqual(await page.evaluate(() => a.accessories.list().map(i => [i.id, i.asset, i.slot, i.shown])),
     [[ids[0], 'hat', 'headwear', true], [ids[1], 'glasses', 'eyewear', true]])
@@ -396,7 +405,7 @@ test('v0.2: the last equip on a slot wins and the earlier one is aborted', async
   assert.deepEqual(result, { outcome: 'AbortError', list: ['glasses'] })
 })
 
-test('v0.2: a model without the anchor hides the accessory and the cat brings it back', async page => {
+test('v0.2: a model without the anchor hides the accessory and the boy brings it back', async page => {
   await page.evaluate(o => make('a', o), withAssets())
   const result = await page.evaluate(async m => {
     await a.accessories.equip('eyewear', { asset: 'glasses' })
@@ -404,9 +413,9 @@ test('v0.2: a model without the anchor hides the accessory and the cat brings it
     await new Promise(r => setTimeout(r, 50))
     const hidden = a.accessories.list()[0].shown
     const warnings = events.a.filter(e => e.type === 'warning').map(e => e.code)
-    await a.loadModel(m.cat, m.config)
+    await a.loadModel(m.boy, m.config)
     return { hidden, warnings, shown: a.accessories.list()[0].shown }
-  }, { sphere: SPHERE, cat: CAT, config: CAT_V2 })
+  }, { sphere: SPHERE, boy: BOY, config: BOY_V2 })
   assert.deepEqual(result, { hidden: false, warnings: ['ANCHOR_MISSING'], shown: true })
 })
 
@@ -722,15 +731,15 @@ test('v0.4: compatibility reports a missing measurement or anchor, and v4 config
 })
 
 test('v0.4: a fitted package on a character without measurements draws where v0.3 did', async page => {
-  const warnings = await page.evaluate(async (cat, config, acc) => {
-    await make('a', { model: cat, config, autoPlay: false, assets: [{ id: 'hat', model: acc + 'hat/model.glb', anchor: 'head' }] })
-    await make('b', { model: cat, config, autoPlay: false, assets: [acc + 'hat/accessory.json'] })
+  const warnings = await page.evaluate(async (boy, config, acc) => {
+    await make('a', { model: boy, config, autoPlay: false, assets: [{ id: 'hat', model: acc + 'hat/model.glb', anchor: 'head' }] })
+    await make('b', { model: boy, config, autoPlay: false, assets: [acc + 'hat/accessory.json'] })
     await a.accessories.equip('headwear', { asset: 'hat' })
     await b.accessories.equip('headwear', { asset: 'hat' })
     return events.b.map(e => e.code)
-  }, CAT, CAT_V2, ACC)
+  }, BOY, BOY_V2, ACC)
   await sleep(100)
-  const diff = await analyze(page, await shot(page, 'v04-cat-legacy-hat', 'a'), await shot(page, 'v04-cat-fitted-hat', 'b'))
+  const diff = await analyze(page, await shot(page, 'v04-boy-legacy-hat', 'a'), await shot(page, 'v04-boy-fitted-hat', 'b'))
   assert.deepEqual(warnings, ['MEASUREMENT_MISSING'])
   assert.ok(diff.changedLeft + diff.changedRight < 50, `changed ${diff.changedLeft + diff.changedRight} pixels`)
 })

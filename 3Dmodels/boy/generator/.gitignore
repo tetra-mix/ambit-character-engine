@@ -1,0 +1,7 @@
+/deps
+/boy/
+/sculpt
+*.obj
+*.o
+__pycache__/
+.venv/

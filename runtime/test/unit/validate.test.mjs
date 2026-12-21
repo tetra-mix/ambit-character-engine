@@ -58,6 +58,15 @@ test('the shipped accessories fit both test characters', async () => {
   }
 })
 
+test('the Soft Boy package loads and fits all four shipped accessories', async () => {
+  const boy = `${MODELS}boy/character.json`
+  assert.deepEqual(await validate(boy), { code: 0, lines: [] })
+  for (const name of ['hat', 'glasses', 'sunglasses', 'headphones']) {
+    assert.deepEqual(await validate(`${MODELS}accessories/${name}/accessory.json`, '--against', boy),
+      { code: 0, lines: [] })
+  }
+})
+
 test('every problem is reported, with errors failing the command and warnings not', async () => {
   const bad = await accessory({ anchor: 'tail', dynamics: { frequency: 99 } }, ['Frame', 'Frame'])
   const result = await validate(bad)

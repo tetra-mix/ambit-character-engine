@@ -5,7 +5,7 @@ import { serve } from './serve.mjs'
 const SECONDS = Number(process.env.SECONDS ?? 30)
 const MODELS = {
   sphere: { model: '/runtime/test/fixtures/sphere.glb' },
-  cat: { model: '/3Dmodels/cat/SoftCat.glb', config: '/docs/v0.1/cat.json' },
+  boy: { model: '/3Dmodels/boy/model.glb', config: '/docs/v0.1/boy.json' },
 }
 
 const server = await serve()

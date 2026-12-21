@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkFinalUrl, insidePackage, parseAccessoryManifest, parseCharacterManifest } from '../../dist/package.js'
 
-const manifest = new URL('https://cdn.example.com/characters/cat/character.json')
-const character = extra => ({ packageVersion: 1, kind: 'character', id: 'cat', model: './model.glb', ...extra })
+const manifest = new URL('https://cdn.example.com/characters/boy/character.json')
+const character = extra => ({ packageVersion: 1, kind: 'character', id: 'boy', model: './model.glb', ...extra })
 
 test('references resolve against the manifest and stay in its directory', () => {
   assert.deepEqual(parseCharacterManifest(character({ config: './config.json' }), manifest), {
-    model: 'https://cdn.example.com/characters/cat/model.glb',
-    config: 'https://cdn.example.com/characters/cat/config.json',
+    model: 'https://cdn.example.com/characters/boy/model.glb',
+    config: 'https://cdn.example.com/characters/boy/config.json',
   })
   assert.equal(parseCharacterManifest(character({ model: 'parts/body.glb?v=2' }), manifest).model,
-    'https://cdn.example.com/characters/cat/parts/body.glb?v=2')
-  assert.equal(insidePackage('https://cdn.example.com/characters/cat-evil/model.glb', manifest), false)
-  assert.equal(insidePackage('https://cdn.example.com/characters/cat/x/../model.glb', manifest), true)
+    'https://cdn.example.com/characters/boy/parts/body.glb?v=2')
+  assert.equal(insidePackage('https://cdn.example.com/characters/boy-evil/model.glb', manifest), false)
+  assert.equal(insidePackage('https://cdn.example.com/characters/boy/x/../model.glb', manifest), true)
 })
 
 const rejected = {
@@ -22,7 +22,7 @@ const rejected = {
   'another origin': character({ model: 'https://evil.example.com/model.glb' }),
   'a protocol-relative URL': character({ model: '//evil.example.com/model.glb' }),
   'a data URL': character({ model: 'data:model/gltf-binary;base64,AAAA' }),
-  'a sibling directory with the same prefix': character({ model: '../cat-evil/model.glb' }),
+  'a sibling directory with the same prefix': character({ model: '../boy-evil/model.glb' }),
   'a license file outside': character({ licenseFile: '../../LICENSE' }),
   'a missing model': character({ model: undefined }),
   'an unknown key': character({ scripts: [] }),
@@ -49,7 +49,7 @@ test('an accessory manifest becomes v0.2 asset options', () => {
 })
 
 test('a redirect out of the package directory is rejected', () => {
-  checkFinalUrl('https://cdn.example.com/characters/cat/model.glb', manifest)
+  checkFinalUrl('https://cdn.example.com/characters/boy/model.glb', manifest)
   checkFinalUrl('', manifest)
   assert.throws(() => checkFinalUrl('https://other.example.com/model.glb', manifest), { code: 'INVALID_PACKAGE' })
 })

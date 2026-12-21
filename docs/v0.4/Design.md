@@ -516,7 +516,7 @@ npx ambit-character-validate path/to/accessory.json --against path/to/character.
 | `headWidth` | 0.62 | 0.98 |
 | アンカー | `head`・`face`・`ear.left`・`ear.right` | `head`・`face`・`neck` |
 
-アクセサリーは `3Dmodels/accessories/` を Package v2 にし、Material に名前（`Frame`・`Lens` など）を付ける。猫は内部のテストと例にだけ使う。
+アクセサリーは `3Dmodels/accessories/` を Package v2 にし、Material に名前（`Frame`・`Lens` など）を付ける。Soft Boy は内部のテストと例に使い、npm パッケージには含めない。
 
 ## 18. 受け入れ基準
 

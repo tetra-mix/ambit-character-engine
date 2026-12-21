@@ -333,12 +333,12 @@ href="../v0.1/Design.md">../v0.1/Design.md</a>）のうち、ここで変えな�
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> character <span class="op">=</span> <span class="cf">await</span> Character<span class="op">.</span><span class="fu">create</span>({</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  canvas<span class="op">:</span> <span class="bu">document</span><span class="op">.</span><span class="fu">querySelector</span>(<span class="st">&quot;canvas&quot;</span>)<span class="op">!,</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  model<span class="op">:</span> <span class="st">&quot;/characters/cat.glb&quot;</span><span class="op">,</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  config<span class="op">:</span> <span class="st">&quot;/characters/cat.json&quot;</span><span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  model<span class="op">:</span> <span class="st">&quot;/3Dmodels/boy/model.glb&quot;</span><span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  config<span class="op">:</span> <span class="st">&quot;/docs/v0.2/boy.json&quot;</span><span class="op">,</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  assets<span class="op">:</span> [</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;glasses&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/accessories/glasses.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;face&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;eyewear&quot;</span> }<span class="op">,</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;headphones&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/accessories/headphones.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;head&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;headwear&quot;</span> }<span class="op">,</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;hat&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/accessories/hat.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;head&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;headwear&quot;</span> }<span class="op">,</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;glasses&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/3Dmodels/accessories/glasses/model.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;face&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;eyewear&quot;</span> }<span class="op">,</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;headphones&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/3Dmodels/accessories/headphones/model.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;head&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;headwear&quot;</span> }<span class="op">,</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    { id<span class="op">:</span> <span class="st">&quot;hat&quot;</span><span class="op">,</span> model<span class="op">:</span> <span class="st">&quot;/3Dmodels/accessories/hat/model.glb&quot;</span><span class="op">,</span> anchor<span class="op">:</span> <span class="st">&quot;head&quot;</span><span class="op">,</span> slot<span class="op">:</span> <span class="st">&quot;headwear&quot;</span> }<span class="op">,</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  ]<span class="op">,</span></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  behaviors<span class="op">:</span> {</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    Searching<span class="op">:</span> {</span>
@@ -910,9 +910,7 @@ class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="
 <code>rotation</code>（xyzw、既定 [0,0,0,1]）は、<code>node</code>
 があればそのノードの座標系での位置と向き、なければシーンの座標系での位置と向き。GLB
 を編集せずに設定だけで Anchor を足せる。ノードの拡大縮小も Anchor
-に掛かるので、アクセサリーはそのノードの単位で作る（猫の Head ノードは
-0.002 倍なので、アクセサリーは頭のメッシュと同じ約 1000
-単位で作る）。猫の設定例は <a href="cat.json">cat.json</a>。</li>
+に掛かるので、アクセサリーはそのノードの単位で作る。Soft Boy の Head ノードはアクセサリーの基準の高さ 968.946 に合わせてある。設定例は <a href="boy.json">boy.json</a>。</li>
 <li><code>node</code> と <code>position</code> のどちらもない
 Anchor、名前が 1〜64 文字でない Anchor、33 個目以降は
 <code>INVALID_CONFIG</code>。<code>rotation</code> は長さ 0 なら
@@ -1359,7 +1357,7 @@ runtime/test/                              native・unit・browser</code></pre>
 </tr>
 <tr class="even">
 <td>モデル交換</td>
-<td>Anchor のない球体で隠れて警告、猫に戻すと再表示</td>
+<td>Anchor のない球体で隠れて警告、男の子に戻すと再表示</td>
 <td>browser</td>
 </tr>
 <tr class="odd">

@@ -5,7 +5,7 @@ import { serve } from '../../runtime/test/browser/serve.mjs'
 
 const puppeteer = createRequire(new URL('../../runtime/package.json', import.meta.url))('puppeteer-core')
 const PKG = '/runtime/test/fixtures/packages/'
-const CAT = { model: '/3Dmodels/cat/SoftCat.glb', config: '/docs/v0.2/cat.json' }
+const BOY = { model: '/3Dmodels/boy/model.glb', config: '/docs/v0.2/boy.json' }
 const GLASSES = { model: '/3Dmodels/accessories/glasses/model.glb', anchor: 'face' }
 
 await build({
@@ -106,17 +106,17 @@ await step('a new package loads in place and a bad one reports through onError',
 })
 
 await step('behaviors and accessories are applied by difference', async () => {
-  await page.evaluate(cat => render({ ...cat }), CAT)
-  await until('window.ref.current?.getAnchors().length === 7', 'the cat loads')
+  await page.evaluate(boy => render({ ...boy }), BOY)
+  await until('window.ref.current?.getAnchors().length === 7', 'the boy loads')
   const definition = { posture: 'attentive', idle: { selection: 'random', interval: [1000, 2000], animations: [{ animation: 'Wave' }] } }
-  await page.evaluate((cat, d, g) => render({ ...cat, behaviors: { Working: d }, accessories: { eyewear: g } }), CAT, definition, GLASSES)
+  await page.evaluate((boy, d, g) => render({ ...boy, behaviors: { Working: d }, accessories: { eyewear: g } }), BOY, definition, GLASSES)
   await until('window.ref.current.accessories.list().length === 1', 'the glasses are equipped')
   const applied = await page.evaluate(() => window.ref.current.behaviors.get('Working'))
   assert.deepEqual(applied, definition)
-  await page.evaluate((cat, d, g) => render({ ...cat, behaviors: { Working: d }, accessories: { eyewear: g } }), CAT, definition, GLASSES)
+  await page.evaluate((boy, d, g) => render({ ...boy, behaviors: { Working: d }, accessories: { eyewear: g } }), BOY, definition, GLASSES)
   await sleep(200)
   const first = await page.evaluate(() => window.ref.current.accessories.list()[0].id)
-  await page.evaluate(cat => render({ ...cat, accessories: { eyewear: null } }), CAT)
+  await page.evaluate(boy => render({ ...boy, accessories: { eyewear: null } }), BOY)
   await until('window.ref.current.accessories.list().length === 0', 'the glasses are removed')
   const after = await page.evaluate(() => ({
     list: window.ref.current.accessories.list().length,
@@ -136,7 +136,9 @@ await step('assets, behavior patches and accessories go in order, failures are r
   const green = { asset: 'hat', materials: { Hat: { color: '#00FF00' } } }
   await page.evaluate(() => { window.errors.length = 0 })
   await page.evaluate(r => render(r), ROUND)
-  await until("window.ref.current?.getAnchors().includes('head')", 'the round character loads')
+  // Both models have a head anchor. Wait until the previous model has been replaced.
+  await until("window.ref.current?.getAnchors().includes('head') && window.ref.current.getAnchors().length === 4",
+    'the round character loads')
   await page.evaluate(r => render({ ...r, accessories: { eyewear: { asset: 'glasses' } } }), ROUND)
   await until("window.errors.includes('UNKNOWN_ASSET')", 'the missing asset is reported')
 

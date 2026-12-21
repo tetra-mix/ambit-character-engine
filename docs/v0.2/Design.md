@@ -23,12 +23,12 @@ import { Character } from "@character/runtime"
 
 const character = await Character.create({
   canvas: document.querySelector("canvas")!,
-  model: "/characters/cat.glb",
-  config: "/characters/cat.json",
+  model: "/3Dmodels/boy/model.glb",
+  config: "/docs/v0.2/boy.json",
   assets: [
-    { id: "glasses", model: "/accessories/glasses.glb", anchor: "face", slot: "eyewear" },
-    { id: "headphones", model: "/accessories/headphones.glb", anchor: "head", slot: "headwear" },
-    { id: "hat", model: "/accessories/hat.glb", anchor: "head", slot: "headwear" },
+    { id: "glasses", model: "/3Dmodels/accessories/glasses/model.glb", anchor: "face", slot: "eyewear" },
+    { id: "headphones", model: "/3Dmodels/accessories/headphones/model.glb", anchor: "head", slot: "headwear" },
+    { id: "hat", model: "/3Dmodels/accessories/hat/model.glb", anchor: "head", slot: "headwear" },
   ],
   behaviors: {
     Searching: {
@@ -262,7 +262,7 @@ v0.1 の設定（version 1）はそのまま読める。version 2 は `anchors` 
 ```
 
 - `node` は GLB のノード名。Anchor は場所だけを表すので、メッシュのない空のノードでも、メッシュのあるノードでもよい。独自拡張は使わない。
-- `position`（既定 [0,0,0]）と `rotation`（xyzw、既定 [0,0,0,1]）は、`node` があればそのノードの座標系での位置と向き、なければシーンの座標系での位置と向き。GLB を編集せずに設定だけで Anchor を足せる。ノードの拡大縮小も Anchor に掛かるので、アクセサリーはそのノードの単位で作る（猫の Head ノードは 0.002 倍なので、アクセサリーは頭のメッシュと同じ約 1000 単位で作る）。猫の設定例は [cat.json](cat.json)。
+- `position`（既定 [0,0,0]）と `rotation`（xyzw、既定 [0,0,0,1]）は、`node` があればそのノードの座標系での位置と向き、なければシーンの座標系での位置と向き。GLB を編集せずに設定だけで Anchor を足せる。ノードの拡大縮小も Anchor に掛かるので、アクセサリーはそのノードの単位で作る。Soft Boy の Head ノードはアクセサリーの基準の高さ 968.946 に合わせてある。設定例は [boy.json](boy.json)。
 - `node` と `position` のどちらもない Anchor、名前が 1〜64 文字でない Anchor、33 個目以降は `INVALID_CONFIG`。`rotation` は長さ 0 なら `INVALID_CONFIG`、それ以外は正規化する。
 - `node` が見つからない、または同名が複数あれば、その Anchor だけを無効にして警告 `ANCHOR_MISSING` を出す（読み込みは成功する）。
 
@@ -457,7 +457,7 @@ runtime/test/                              native・unit・browser
 | Preload | 事前読み込み後の装着で fetch が起きない | browser |
 | 交換失敗 | 取得失敗・不正な GLB で前の装着が残る | browser |
 | 非同期競合 | 同じ Slot への連続 equip で最後だけが残り、前は AbortError | browser |
-| モデル交換 | Anchor のない球体で隠れて警告、猫に戻すと再表示 | browser |
+| モデル交換 | Anchor のない球体で隠れて警告、男の子に戻すと再表示 | browser |
 | GPU 共有・解放 | 同じ Asset の 2 装着で GPU 転送は 1 回。全参照がなくなると解放 | native |
 | コンテキスト復旧 | 復旧後もアクセサリーが描かれる | browser |
 | Activity 連動 | Searching でメガネ、抜けると Base に戻る | native・browser |

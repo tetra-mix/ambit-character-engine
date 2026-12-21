@@ -8,7 +8,7 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 ## チャットのサンプル
 
-[Ambit Chat](examples/chat/) は assistant-ui と Ambit を組み合わせた React アプリです。9 種類の 3D キャラクターを着せ替えて、応答待ちや回答中の動きを試せます。API キーなしで動くデモと、OpenAI 互換 API に接続するモードがあります。
+[Ambit Chat](examples/chat/) は assistant-ui と Ambit を組み合わせた React アプリです。男の子のモデル Soft Boy が、応答待ちや回答中に動きます。API キーなしで動くデモと、OpenAI 互換 API に接続するモードがあります。
 
 ## v0.4 設計資料
 

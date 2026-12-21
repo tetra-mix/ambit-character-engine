@@ -11,7 +11,7 @@ export const prompts = [
   ['旅行を計画', '京都を半日で楽しむ散歩コースを考えて'],
   ['コードを書く', 'JavaScriptで配列の重複を取り除く方法を教えて'],
 ]
-function demo(q: string, name: string) {
+function demo(q: string) {
   if (/京都|旅行|旅先|観光/.test(q))
     return '京都なら、**朝の東山から鴨川へ**、下り坂を中心に歩く半日コースはいかがですか？\n\n1. **8:00 清水寺**　朝の空気を楽しみながら境内を散策。\n2. **9:30 二年坂**　町家のカフェでひと休み。\n3. **10:30 高台寺から祇園へ**　石塀小路を通って八坂神社に向かいます。\n4. **12:00 鴨川**　川沿いを歩いて、四条周辺でランチ。\n\n歩きやすい靴と、寄り道する時間を少し用意しておくのがおすすめです。'
   if (/趣味|週末|アイデア/.test(q))
@@ -20,15 +20,11 @@ function demo(q: string, name: string) {
     return 'JavaScript では **Set** を使うと、最初に出てきた順序を保って重複を取り除けます。\n\n```js\nconst values = [3, 2, 3, 1, 2]\nconst unique = [...new Set(values)]\nconsole.log(unique) // [3, 2, 1]\n```\n\nオブジェクトの場合は、同じ内容でも別の参照なら区別される点に注意してください。'
   if (/丁寧|打ち合わせ|メール/.test(q))
     return '到着予定を添えると、相手が予定を調整しやすくなります。\n\n> 明日の打ち合わせですが、開始時刻に10分ほど遅れて到着する見込みです。ご迷惑をおかけして申し訳ありません。恐れ入りますが、先に始めていただけますと幸いです。\n\n「10分」の部分は実際の見込みに合わせて変えてください。'
-  if (/キャラ|着せ替え|使い方|Ambit/i.test(q))
-    return '**キャラクター**を開くと、好きな相手を選べます。選択中の鉛筆を押すと、メガネやアクセサリー、質感を変えられます。\n\n「保存」を押すと、自分だけのキャラクターがこのブラウザに残ります。'
+  if (/使い方|Ambit/i.test(q))
+    return 'メッセージを入力して送信するか、最初の画面で話題を選んでください。以前の会話は「チャットを検索」から開けます。'
   if (/ありがとう|助かった/.test(q)) return 'どういたしまして！ またいつでも声をかけてくださいね。'
   if (/こんにちは|おはよう|名前|こんばんは|はじめまして|hello/i.test(q))
-    return (
-      'こんにちは、**' +
-      name +
-      '** です！ 今日はどんなお話をしましょうか？ 週末のアイデアや京都の散歩コースなど、気になることを聞いてください。'
-    )
+    return 'こんにちは、**ハル** です！ 今日はどんなお話をしましょうか？ 週末のアイデアや京都の散歩コースなど、気になることを聞いてください。'
   return (
     '「' +
     q.slice(0, 58) +
@@ -47,7 +43,7 @@ export const samples = [
     title,
     messages: [
       { role: 'user', content: q },
-      { role: 'assistant', content: demo(q, 'roo') },
+      { role: 'assistant', content: demo(q) },
     ],
   }
 })
@@ -84,7 +80,7 @@ async function* stream(messages: Line[], signal: AbortSignal) {
     await reader.cancel()
   }
 }
-export function adapter(name: string, online: boolean): ChatModelAdapter {
+export function adapter(online: boolean): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
       const lines: Line[] = messages.flatMap((m) =>
@@ -93,7 +89,7 @@ export function adapter(name: string, online: boolean): ChatModelAdapter {
       let answer = ''
       const result = () => ({ content: [{ type: 'text' as const, text: answer }] })
       if (!online) {
-        const response = demo(lines.at(-1)?.content ?? '', name)
+        const response = demo(lines.at(-1)?.content ?? '')
         await new Promise((r) => setTimeout(r, 620))
         for (const fragment of response.match(/[\s\S]{1,4}/gu) ?? []) {
           if (abortSignal.aborted) return

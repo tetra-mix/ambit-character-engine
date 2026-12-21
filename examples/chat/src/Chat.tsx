@@ -18,28 +18,19 @@ import {
   Map,
   CodeXml,
   Plus,
-  SlidersHorizontal,
-  Ellipsis,
 } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { adapter, prompts, text, type Chat, type Line } from './replies'
-import { presets, portrait, type Avatar } from './avatars'
-import { Live } from './Studio'
+import { Haru } from './Haru'
 
 type Props = {
-  avatar: Avatar
   online: boolean
   initial: Chat
   store: (lines: Line[]) => void
-  open: (edit?: boolean) => void
-  select: (avatar: Avatar) => void
 }
 export function Conversation(props: Props) {
-  const model = useMemo(
-    () => adapter(props.avatar.name, props.online),
-    [props.avatar.name, props.online],
-  )
+  const model = useMemo(() => adapter(props.online), [props.online])
   const runtime = useLocalRuntime(model, { initialMessages: props.initial.messages })
   useEffect(
     () => () => {
@@ -56,7 +47,7 @@ export function Conversation(props: Props) {
   )
 }
 
-function ChatView({ thread, avatar, open, select, store, online }: Props & { thread: ThreadRuntime }) {
+function ChatView({ thread, store, online }: Props & { thread: ThreadRuntime }) {
   const messages = useAuiState((s) => s.thread.messages)
   const busy = useAuiState((s) => s.thread.isRunning)
   const active = messages.length > 0
@@ -77,108 +68,82 @@ function ChatView({ thread, avatar, open, select, store, online }: Props & { thr
     if (lines.length) recent.current(lines)
     if (!busy) hasRun.current = false
   }, [messages, busy])
-  const row = presets.slice(0, 6)
-  if (!row.some((a) => a.id === avatar.id)) row[5] = avatar
   const icons = [Lightbulb, PenLine, Map, CodeXml]
   return (
     <Thread.Root className={'conversation ' + (active ? 'started' : 'empty')}>
-      {!active ? (
-        <div className="welcome">
-          <button className="hero" aria-label="キャラクターを選ぶ" onClick={() => open()}>
-            <i />
-            <i />
-            <i />
-            <Live avatar={avatar} />
-          </button>
-          <h1>こんにちは、{avatar.name}です</h1>
-          <div className="quick">
-            {row.map((a) => (
-              <button
-                key={a.id}
-                aria-label={a.name}
-                aria-pressed={a.id === avatar.id}
-                title={a.name}
-                onClick={() => (a.id === avatar.id ? open(true) : select(a))}
-              >
-                <img src={portrait(a)} alt="" />
-              </button>
-            ))}
-            <button title="すべて表示" aria-label="すべてのキャラクター" onClick={() => open()}>
-              <Ellipsis />
-            </button>
+      <div className={active ? 'partner' : 'welcome'}>
+        <Haru activity={busy ? (streaming ? 'Working' : 'Thinking') : 'None'} />
+        {active ? (
+          <div className="status" role="status">
+            ハル{busy && <span>{streaming ? '回答中' : '考え中'}…</span>}
           </div>
-        </div>
-      ) : (
-        <>
-          <button className="partner" onClick={() => open()}>
-            <Live avatar={avatar} activity={busy ? (streaming ? 'Working' : 'Thinking') : 'None'} />
-            <b>{avatar.name}</b>
-            {busy && <span>{streaming ? '回答中' : '考え中'}…</span>}
-          </button>
-          <Thread.Viewport className="messages">
-            <div className="column" aria-live="polite">
-              {messages.map((m, i) => {
-                const value = text(m)
-                return m.role === 'user' ? (
-                  <div key={m.id} className="question">
-                    {value}
+        ) : (
+          <h1>こんにちは、ハルです</h1>
+        )}
+      </div>
+      {active && (
+        <Thread.Viewport className="messages">
+          <div className="column" aria-live="polite">
+            {messages.map((m, i) => {
+              const value = text(m)
+              return m.role === 'user' ? (
+                <div key={m.id} className="question">
+                  {value}
+                </div>
+              ) : (
+                <div className="reply" key={m.id}>
+                  <div>
+                    {value ? (
+                      <Markdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          img: () => null,
+                          a: (props) => <a {...props} target="_blank" rel="noreferrer" />,
+                        }}
+                      >
+                        {value}
+                      </Markdown>
+                    ) : busy ? (
+                      <span className="dots">•••</span>
+                    ) : (
+                      <em>応答を停止しました</em>
+                    )}
+                    {(!busy || i !== messages.length - 1) && (
+                      <div className="actions">
+                        {value && (
+                          <button
+                            className="icon"
+                            aria-label="コピー"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(value)
+                                setCopied(m.id)
+                                setTimeout(() => setCopied(''), 1800)
+                              } catch {
+                                setIssue('コピーできませんでした。本文を選択してコピーしてください。')
+                              }
+                            }}
+                          >
+                            {copied === m.id ? <Check /> : <Copy />}
+                          </button>
+                        )}
+                        {!busy && i === messages.length - 1 && (
+                          <button
+                            className="icon"
+                            aria-label="再生成"
+                            onClick={() => thread.getMessageById(m.id).reload()}
+                          >
+                            <RotateCcw />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="reply" key={m.id}>
-                    <img className="sender" src={portrait(avatar)} alt={avatar.name} />
-                    <div>
-                      {value ? (
-                        <Markdown
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            img: () => null,
-                            a: (props) => <a {...props} target="_blank" rel="noreferrer" />,
-                          }}
-                        >
-                          {value}
-                        </Markdown>
-                      ) : busy ? (
-                        <span className="dots">•••</span>
-                      ) : (
-                        <em>応答を停止しました</em>
-                      )}
-                      {(!busy || i !== messages.length - 1) && (
-                        <div className="actions">
-                          {value && (
-                            <button
-                              className="icon"
-                              aria-label="コピー"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(value)
-                                  setCopied(m.id)
-                                  setTimeout(() => setCopied(''), 1800)
-                                } catch {
-                                  setIssue('コピーできませんでした。本文を選択してコピーしてください。')
-                                }
-                              }}
-                            >
-                              {copied === m.id ? <Check /> : <Copy />}
-                            </button>
-                          )}
-                          {!busy && i === messages.length - 1 && (
-                            <button
-                              className="icon"
-                              aria-label="再生成"
-                              onClick={() => thread.getMessageById(m.id).reload()}
-                            >
-                              <RotateCcw />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </Thread.Viewport>
-        </>
+                </div>
+              )
+            })}
+          </div>
+        </Thread.Viewport>
       )}
       <div className="column bottom">
         {issue && (
@@ -221,11 +186,6 @@ function ChatView({ thread, avatar, open, select, store, online }: Props & { thr
               onClick={() => file.current?.click()}
             >
               <Plus />
-            </button>
-            <button className="choose" type="button" onClick={() => open()}>
-              <img src={portrait(avatar)} alt="" />
-              {avatar.name}
-              <SlidersHorizontal size={14} />
             </button>
             {busy ? (
               <Composer.Cancel className="send" aria-label="停止">

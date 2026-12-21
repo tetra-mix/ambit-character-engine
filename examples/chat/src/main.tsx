@@ -1,27 +1,48 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   PanelLeft,
   SquarePen,
   Search,
-  Smile,
   MessageSquare,
   Settings2,
   ChevronDown,
   X,
   Check,
   Trash2,
-  SlidersHorizontal,
   Menu,
   UserRound,
 } from 'lucide-react'
 import { Conversation } from './Chat'
 import { samples, type Chat, type Line } from './replies'
-import { presets, type Avatar } from './avatars'
-import { Studio, Modal } from './Studio'
 import './style.css'
 
-type Pane = 'gallery' | 'edit' | 'search' | 'settings' | 'delete' | 'mode' | null
+function Modal({ close, children, label }: { close: () => void; children: ReactNode; label: string }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      className="popup"
+      ref={ref}
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <div className="inside">{children}</div>
+    </dialog>
+  )
+}
+
+type Pane = 'search' | 'settings' | 'delete' | 'mode' | null
 const blank = (): Chat => ({ id: crypto.randomUUID(), title: '', messages: [] })
 function read<T>(key: string, fallback: T): T {
   try {
@@ -32,10 +53,6 @@ function read<T>(key: string, fallback: T): T {
 }
 function App() {
   const [chats, setChats] = useState<Chat[]>(() => read('chats', []))
-  const [custom, setCustom] = useState<Avatar[]>(() => read('custom', []))
-  const [avatar, setAvatar] = useState(
-    () => [...presets, ...custom].find((a) => a.id === read('choice', '')) ?? presets[0],
-  )
   const [session, setSession] = useState(blank)
   const [collapsed, collapse] = useState(false)
   const [drawer, show] = useState(false)
@@ -79,24 +96,6 @@ function App() {
       window.removeEventListener('pagehide', save)
     }
   }, [chats])
-  function select(a: Avatar) {
-    setAvatar(a)
-    write('choice', a.id)
-  }
-  function save(a: Avatar) {
-    const id = custom.some((x) => x.id === a.id) ? a.id : crypto.randomUUID()
-    const updated = [{ ...a, id }, ...custom.filter((x) => x.id !== id)]
-    setCustom(updated)
-    write('custom', updated)
-    select(updated[0])
-    close()
-  }
-  function remove(a: Avatar) {
-    const next = custom.filter((x) => x.id !== a.id)
-    setCustom(next)
-    write('custom', next)
-    select(presets[0])
-  }
   function go(chat = blank()) {
     setSession(chat)
     show(false)
@@ -128,10 +127,6 @@ function App() {
       </div>
     ))
   }
-  const studio = (edit = false) => {
-    show(false)
-    open(edit ? 'edit' : 'gallery')
-  }
   return (
     <div className={'app ' + (collapsed ? 'collapsed ' : '') + (drawer ? 'drawer' : '')}>
       {drawer && (
@@ -159,10 +154,6 @@ function App() {
         <button className="nav" onClick={() => open('search')}>
           <Search />
           チャットを検索
-        </button>
-        <button className="nav" onClick={() => studio()}>
-          <Smile />
-          キャラクター
         </button>
         <div className="history">
           {chats.length > 0 && (
@@ -194,37 +185,14 @@ function App() {
             {online ? model : 'Ambit Chat'}
             <ChevronDown />
           </button>
-          <button className="customize" onClick={() => studio(true)}>
-            <SlidersHorizontal />
-            カスタマイズ
-          </button>
           <button className="icon mobile" aria-label="新しいチャット" onClick={() => go()}>
             <SquarePen />
           </button>
         </header>
-        <Conversation
-          key={session.id}
-          initial={session}
-          store={store}
-          avatar={avatar}
-          open={studio}
-          select={select}
-          online={online}
-        />
+        <Conversation key={session.id} initial={session} store={store} online={online} />
       </main>
-      {(pane === 'gallery' || pane === 'edit') && (
-        <Studio
-          current={avatar}
-          edit={pane === 'edit'}
-          custom={custom}
-          select={select}
-          save={save}
-          remove={remove}
-          close={close}
-        />
-      )}
-      {pane && pane !== 'gallery' && pane !== 'edit' && (
-        <Modal close={close} label="チャット設定" kind="popup">
+      {pane && (
+        <Modal close={close} label="チャット設定">
           <button className="icon close" aria-label="閉じる" onClick={close}>
             <X />
           </button>
@@ -325,7 +293,7 @@ function App() {
               <button className="option" onClick={() => open('mode')}>
                 応答モード<span>{online ? model : 'デモモード'}</span>
               </button>
-              <p>履歴とキャラクターはこのブラウザに保存されます。</p>
+              <p>会話履歴と表示名はこのブラウザに保存されます。</p>
               <button className="save" onClick={close}>
                 完了
               </button>

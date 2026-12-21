@@ -6,6 +6,10 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 [runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。
 
+## チャットのサンプル
+
+[Ambit Chat](examples/chat/) は assistant-ui と Ambit を組み合わせた React アプリです。男の子のモデル Soft Boy が、応答待ちや回答中に動きます。API キーなしで動くデモと、OpenAI 互換 API に接続するモードがあります。
+
 ## v0.4 設計資料
 
 アクセサリーをキャラクター間で共有できるようにし（寸法に合わせた大きさ、キャラクターごとの補正）、色の変更、揺れ、Behavior の部分変更、装備の保存と復元、検証を追加する版です。

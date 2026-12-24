@@ -126,11 +126,11 @@ TEST("a color goes to the material of that name, on the character and on its par
   d.session.setParts({d.part(1, "parts/hair-cap")});
   d.session.setColors({{"Hair", glm::vec3(1, 0, 0), std::nullopt}, {"Skin", glm::vec3(0, 1, 0), 0.5f}, {"Horn", glm::vec3(1), {}}});
   RenderSnapshot s = d.session.snapshot();
-  CHECK(s.materials->size() == 1 && (*s.materials)[0].color == glm::vec3(0, 1, 0));
-  CHECK(s.parts[0].materials->size() == 1 && (*s.parts[0].materials)[0].color == glm::vec3(1, 0, 0));
+  CHECK(s.materials.size() == 1 && s.materials[0].color == glm::vec3(0, 1, 0));
+  CHECK(s.parts[0].materials.size() == 1 && s.parts[0].materials[0].color == glm::vec3(1, 0, 0));
   d.session.setParts({d.part(2, "parts/hair-tall")});
   s = d.session.snapshot();
-  CHECK(s.parts[0].materials->size() == 1);
+  CHECK(s.parts[0].materials.size() == 1);
 }
 
 TEST("tall hair widens the picture but does not scale the character") {
@@ -211,7 +211,7 @@ TEST("a new model starts without parts and colors") {
   d.session.setColors({{"Skin", glm::vec3(0), {}}});
   d.session.setModel(doll(), {});
   CHECK(d.session.snapshot().parts.empty());
-  CHECK(d.session.snapshot().materials->empty());
+  CHECK(d.session.snapshot().materials.empty());
 }
 
 TEST("a hidden primitive is not drawn") {

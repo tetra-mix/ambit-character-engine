@@ -66,7 +66,7 @@ double footprintMiB() {
 @class Stage;
 
 /** The part of a character that takes clicks. The window that shows the characters lets all of them through. */
-@interface Handle : NSView
+@interface CharacterHandle : NSView
 @property(weak) Stage* stage;
 @property NSUInteger index;
 @end
@@ -90,7 +90,7 @@ double footprintMiB() {
 - (NSMenu*)menuFor:(NSUInteger)index;
 @end
 
-@implementation Handle {
+@implementation CharacterHandle {
   NSPoint _mouse, _origin;
   BOOL _dragging;
 }
@@ -176,7 +176,7 @@ static NSPanel* makePanel(NSRect frame) {
     c.handle = makePanel(NSZeroRect);
     // Said outright, so that also the transparent parts of the handle take clicks.
     c.handle.ignoresMouseEvents = NO;
-    Handle* view = [Handle new];
+    CharacterHandle* view = [CharacterHandle new];
     view.stage = self;
     view.index = i;
     view.accessibilityElement = YES;
@@ -509,7 +509,7 @@ int main(int argc, char** argv) {
   }
   @autoreleasepool {
     NSApplication* app = NSApplication.sharedApplication;
-    app.activationPolicy = NSApplicationActivationPolicyAccessory;
+    [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
     Stage* stage = [[Stage alloc] initWithOptions:options];
     app.delegate = stage;
     [app run];

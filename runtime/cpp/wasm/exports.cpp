@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,15 +36,13 @@ int statusOf(LoadStatus s) {
   return kInvalidModel;
 }
 
-struct Glb {
-  uint8_t* bytes = nullptr;
-  size_t size = 0;
-};
+/** Takes over what the page has allocated. */
+std::shared_ptr<const uint8_t> own(uint8_t* bytes) { return {bytes, free}; }
 
-/** The GPU side of an asset. The bytes stay for when the WebGL context is lost. */
+/** The GPU side of an asset. The file stays for when the WebGL context is lost. */
 struct GpuAsset {
   int handle;
-  Glb glb;
+  ModelAsset asset;
   GpuModel gpu;
   bool uploaded;
 };
@@ -53,7 +52,7 @@ constexpr size_t kMaxParts = 32;
 /** A part that is loaded. It has meshes once it is worn. */
 struct PartAsset {
   int handle;
-  Glb glb;
+  ModelAsset asset;
   PartDescription description;
   std::vector<std::string> targets;
   GpuModel gpu;
@@ -74,17 +73,8 @@ struct Instance {
   explicit Instance(uint32_t seed) : session(seed, [this](int handle) { release(handle); }) {}
   ~Instance() {
     renderer.release(gpu);
-    free(glb.bytes);
-    for (GpuAsset& a : assets) {
-      renderer.release(a.gpu);
-      free(a.glb.bytes);
-    }
-    for (PartAsset& p : parts) dispose(p);
-  }
-
-  void dispose(PartAsset& p) {
-    renderer.release(p.gpu);
-    free(p.glb.bytes);
+    for (GpuAsset& a : assets) renderer.release(a.gpu);
+    for (PartAsset& p : parts) renderer.release(p.gpu);
   }
 
   PartAsset* part(int handle) {
@@ -99,7 +89,7 @@ struct Instance {
   void dropParts(const std::vector<int>& handles, bool listed) {
     std::erase_if(parts, [&](PartAsset& p) {
       if ((std::find(handles.begin(), handles.end(), p.handle) != handles.end()) != listed) return false;
-      dispose(p);
+      renderer.release(p.gpu);
       return true;
     });
   }
@@ -115,14 +105,13 @@ struct Instance {
     GpuAsset* a = asset(handle);
     if (!a) return;
     renderer.release(a->gpu);
-    free(a->glb.bytes);
     assets.erase(assets.begin() + (a - assets.data()));
   }
 
   Session session;
   Renderer renderer;
   GpuModel gpu;
-  Glb glb;
+  ModelAsset model;
   std::vector<GpuAsset> assets;
   std::vector<PartAsset> parts;
   std::vector<std::string> targets;
@@ -141,9 +130,9 @@ struct Instance {
   std::vector<float> encoded;
 };
 
-int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, GpuModel& gpu, ModelData& data,
-             const Shape& shape = {}) {
-  LoadResult r = loadModel(glb.bytes, glb.size, description.bindings, data, description.anchors, shape);
+int uploadModel(Instance* in, const ModelAsset& asset, const ModelDescription& description, const Shape& shape, GpuModel& gpu,
+                ModelData& data) {
+  LoadResult r = bindModel(asset, description.bindings, description.anchors, shape, data);
   in->message = r.message;
   for (Warning& w : r.warnings) in->warnings.push_back(std::move(w));
   if (r.status != LoadStatus::Ok) return statusOf(r.status);
@@ -182,9 +171,9 @@ int commitLook(Instance* in, bool lost) {
     for (Fresh& f : fresh) in->renderer.release(f.gpu);
     return status;
   };
-  auto build = [&](const Glb& glb, const std::vector<Binding>& bindings, const std::vector<AnchorSpec>& anchors, ModelData& data,
+  auto build = [&](const ModelAsset& asset, const std::vector<Binding>& bindings, const std::vector<AnchorSpec>& anchors, ModelData& data,
                    GpuModel& out, bool& uploaded) {
-    LoadResult r = loadModel(glb.bytes, glb.size, bindings, data, anchors, next.shape);
+    LoadResult r = bindModel(asset, bindings, anchors, next.shape, data);
     in->message = r.message;
     if (r.status != LoadStatus::Ok) return statusOf(r.status);
     uploaded = in->renderer.upload(data, out);
@@ -196,7 +185,7 @@ int commitLook(Instance* in, bool lost) {
   if (reshapes(in->targets, in->look.shape, next.shape)) {
     bool uploaded = false;
     const ModelDescription& d = in->session.description();
-    if (int status = build(in->glb, d.bindings, d.anchors, base.emplace(), gpu, uploaded)) return giveUp(status);
+    if (int status = build(in->model, d.bindings, d.anchors, base.emplace(), gpu, uploaded)) return giveUp(status);
   }
   std::vector<Part> parts;
   for (int handle : next.parts) {
@@ -209,7 +198,7 @@ int commitLook(Instance* in, bool lost) {
     fresh.push_back({p, {}, false, {}});
     Fresh& f = fresh.back();
     ModelData data;
-    if (int status = build(p->glb, p->description.bindings, {}, data, f.gpu, f.uploaded)) return giveUp(status);
+    if (int status = build(p->asset, p->description.bindings, {}, data, f.gpu, f.uploaded)) return giveUp(status);
     f.info = makePart(handle, data, p->description, in->session.frame());
     parts.push_back(f.info);
   }
@@ -235,8 +224,7 @@ int commitLook(Instance* in, bool lost) {
 
 bool uploadAsset(Instance* in, GpuAsset& a) {
   ModelData data;
-  if (loadModel(a.glb.bytes, a.glb.size, {}, data).status != LoadStatus::Ok) return false;
-  a.uploaded = in->renderer.upload(data, a.gpu);
+  a.uploaded = bindModel(a.asset, {}, {}, {}, data).status == LoadStatus::Ok && in->renderer.upload(data, a.gpu);
   return a.uploaded;
 }
 
@@ -330,18 +318,17 @@ EMSCRIPTEN_KEEPALIVE void ace_anchor(Instance* in, const char* name, const char*
 
 EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
   in->warnings.clear();
-  Glb glb{bytes, size};
+  ModelAsset asset;
+  LoadResult parsed = parseModel(own(bytes), size, asset);
+  in->message = parsed.message;
+  if (parsed.status != LoadStatus::Ok) return statusOf(parsed.status);
   GpuModel gpu;
   ModelData data;
-  int status = loadInto(in, glb, in->pending, gpu, data);
-  if (status != kOk) {
-    free(bytes);
-    return status;
-  }
+  int status = uploadModel(in, asset, in->pending, {}, gpu, data);
+  if (status != kOk) return status;
   in->renderer.release(in->gpu);
-  free(in->glb.bytes);
   in->gpu = std::move(gpu);
-  in->glb = glb;
+  in->model = std::move(asset);
   // Parts that were loaded for the new model and are not worn yet stay.
   in->dropParts(in->look.parts, true);
   in->look = {};
@@ -363,7 +350,7 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   if (!in->renderer.init()) return kGpuFailed;
   ModelData data;
   in->warnings.clear();
-  int status = loadInto(in, in->glb, in->session.description(), in->gpu, data, in->look.shape);
+  int status = uploadModel(in, in->model, in->session.description(), in->look.shape, in->gpu, data);
   in->warnings.clear();
   if (status != kOk) return status;
   for (GpuAsset& a : in->assets) {
@@ -372,7 +359,7 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   for (int handle : in->look.parts) {
     PartAsset& p = *in->part(handle);
     ModelData part;
-    status = loadInto(in, p.glb, {p.description.bindings, {}, {}, {}}, p.gpu, part, in->look.shape);
+    status = uploadModel(in, p.asset, {p.description.bindings, {}, {}, {}}, in->look.shape, p.gpu, part);
     in->warnings.clear();
     if (status != kOk) return status;
     p.uploaded = true;
@@ -383,10 +370,10 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
 EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t size, const char* key, const char* anchor,
                                         int follow, const float* t, const char* measurement, int held) {
   in->message.clear();
+  ModelAsset asset;
   ModelData data;
-  LoadResult r = loadAccessory(bytes, size, data);
+  LoadResult r = loadAccessory(own(bytes), size, asset, data);
   if (r.status != LoadStatus::Ok) {
-    free(bytes);
     in->message = r.message;
     return -statusOf(r.status);
   }
@@ -394,11 +381,10 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
   if (t[10] != 0.0f) defaults.fit = Fit{measurement, t[11], t[12], t[13], t[14]};
   int handle = in->session.addAsset(std::move(defaults), data, held != 0);
   if (!handle) {
-    free(bytes);
     in->message = "more than 32 assets are alive";
     return -kLimitExceeded;
   }
-  GpuAsset a{handle, {bytes, size}, {}, false};
+  GpuAsset a{handle, std::move(asset), {}, false};
   a.uploaded = in->renderer.upload(data, a.gpu);
   in->assets.push_back(std::move(a));
   return handle;
@@ -420,9 +406,12 @@ EMSCRIPTEN_KEEPALIVE void ace_part_cover(Instance* in, const char* place, const 
 
 /** Checks a part and keeps its bytes. Returns the handle, or minus the status. The next commit drops it when it is not in it. */
 EMSCRIPTEN_KEEPALIVE int ace_part_load(Instance* in, uint8_t* bytes, size_t size) {
+  std::shared_ptr<const uint8_t> file = own(bytes);
+  ModelAsset asset;
   ModelData data;
   LoadResult r = size > kMaxAssetBytes ? LoadResult{LoadStatus::UnsupportedModel, "part is larger than 64 MB", {}}
-                                       : loadModel(bytes, size, in->pendingPart.bindings, data);
+                                       : parseModel(std::move(file), size, asset);
+  if (r.status == LoadStatus::Ok) r = bindModel(asset, in->pendingPart.bindings, {}, {}, data);
   in->message = r.message;
   for (Warning& w : r.warnings) in->warnings.push_back(std::move(w));
   int status = statusOf(r.status);
@@ -430,11 +419,8 @@ EMSCRIPTEN_KEEPALIVE int ace_part_load(Instance* in, uint8_t* bytes, size_t size
     in->message = "more than 32 parts are loaded";
     status = kLimitExceeded;
   }
-  if (status != kOk) {
-    free(bytes);
-    return -status;
-  }
-  in->parts.push_back({in->nextPart++, {bytes, size}, std::move(in->pendingPart), std::move(data.targets), {}, false, {}});
+  if (status != kOk) return -status;
+  in->parts.push_back({in->nextPart++, std::move(asset), std::move(in->pendingPart), std::move(data.targets), {}, false, {}});
   in->pendingPart = {};
   return in->parts.back().handle;
 }
@@ -585,17 +571,17 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   if (width <= 0 || height <= 0) return;
   const RenderSnapshot frame = in->session.snapshot();
   std::vector<const GpuModel*> meshes{&in->gpu};
-  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face, frame.materials}};
+  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face, &frame.materials}};
   for (const PartItem& r : frame.parts) {
     PartAsset* p = in->part(r.part);
     if (!p || !p->uploaded) continue;
-    items.push_back({int(meshes.size()), &p->gpu.looks, frame.root, frame.face, r.materials, &r.hidden});
+    items.push_back({int(meshes.size()), &p->gpu.looks, frame.root, frame.face, &r.materials, &r.hidden});
     meshes.push_back(&p->gpu);
   }
   for (const RenderItem& r : frame.items) {
     GpuAsset* a = in->asset(r.asset);
     if (!a || !a->uploaded) continue;
-    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, r.materials});
+    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, &r.materials});
     meshes.push_back(&a->gpu);
   }
   const Ortho o = framing(frame, float(width) / float(height));

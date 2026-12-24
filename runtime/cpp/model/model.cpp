@@ -419,41 +419,61 @@ std::vector<Anchor> resolveAnchors(const cgltf_data* d, const std::vector<const 
 
 }
 
-LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
-                     const std::vector<AnchorSpec>& anchors, const Shape& shape) {
+struct ModelDocument {
+  std::shared_ptr<const uint8_t> bytes;
+  std::unique_ptr<cgltf_data, DataDeleter> data;
+  /** Of the scene that is shown, a parent before its children. */
+  std::vector<const cgltf_node*> nodes;
+};
+
+LoadResult parseModel(std::shared_ptr<const uint8_t> bytes, size_t size, ModelAsset& out) {
+  auto fail = [](Failure f) { return LoadResult{f.status, std::move(f.message), {}}; };
+  if (size > kMaxModelBytes) return fail(unsupported("model is larger than 256 MB"));
+  if (size < 12 || std::memcmp(bytes.get(), "glTF", 4) != 0) return fail(invalid("not a GLB file"));
+
+  cgltf_options options{};
+  options.type = cgltf_file_type_glb;
+  cgltf_data* raw = nullptr;
+  if (cgltf_parse(&options, bytes.get(), size, &raw) != cgltf_result_success) return fail(invalid("GLB could not be parsed"));
+  auto document = std::make_shared<ModelDocument>();
+  document->bytes = std::move(bytes);
+  document->data.reset(raw);
+  if (Check c = checkDocument(raw)) return fail(*c);
+  if (cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success) return fail(invalid("GLB buffer is missing"));
+  if (cgltf_validate(raw) != cgltf_result_success) return fail(invalid("GLB failed validation"));
+
+  const cgltf_scene* scene = raw->scene ? raw->scene : &raw->scenes[0];
+  for (size_t i = 0; i < scene->nodes_count; i++) collectNodes(scene->nodes[i], document->nodes);
+  for (const cgltf_node* node : document->nodes) {
+    if (node->skin) return fail(unsupported("skins are not supported"));
+    for (size_t i = 0; node->mesh && i < node->mesh->primitives_count; i++) {
+      if (Check c = checkPrimitive(node->mesh->primitives[i], nameOf(node->mesh->name))) return fail(*c);
+    }
+  }
+  out.document_ = std::move(document);
+  return {};
+}
+
+LoadResult bindModel(const ModelAsset& asset, const std::vector<Binding>& bindings, const std::vector<AnchorSpec>& anchors,
+                     const Shape& shape, ModelData& out) {
+  const cgltf_data* raw = asset.document_->data.get();
+  const std::vector<const cgltf_node*>& nodes = asset.document_->nodes;
   LoadResult result;
   auto fail = [&result](Failure f) {
     result.status = f.status;
     result.message = std::move(f.message);
     return result;
   };
-  if (size > kMaxModelBytes) return fail(unsupported("model is larger than 256 MB"));
-  if (size < 12 || std::memcmp(bytes, "glTF", 4) != 0) return fail(invalid("not a GLB file"));
-
-  cgltf_options options{};
-  options.type = cgltf_file_type_glb;
-  cgltf_data* raw = nullptr;
-  if (cgltf_parse(&options, bytes, size, &raw) != cgltf_result_success) return fail(invalid("GLB could not be parsed"));
-  std::unique_ptr<cgltf_data, DataDeleter> data(raw);
-  if (Check c = checkDocument(raw)) return fail(*c);
-  if (cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success) return fail(invalid("GLB buffer is missing"));
-  if (cgltf_validate(raw) != cgltf_result_success) return fail(invalid("GLB failed validation"));
-
-  const cgltf_scene* scene = raw->scene ? raw->scene : &raw->scenes[0];
-  std::vector<const cgltf_node*> nodes;
-  for (size_t i = 0; i < scene->nodes_count; i++) collectNodes(scene->nodes[i], nodes);
 
   ModelData model;
   for (size_t i = 0; i < raw->materials_count; i++) model.materials.push_back(raw->materials[i].name ? raw->materials[i].name : "");
   BoundTargets bound = resolveBindings(raw, bindings, result, model.caps);
   std::vector<std::vector<float>> moved;
   for (const cgltf_node* node : nodes) {
-    if (node->skin) return fail(unsupported("skins are not supported"));
     if (!node->mesh) continue;
     auto it = bound.find(node);
     for (size_t i = 0; i < node->mesh->primitives_count; i++) {
       const cgltf_primitive& p = node->mesh->primitives[i];
-      if (Check c = checkPrimitive(p, nameOf(node->mesh->name))) return fail(*c);
       Primitive prim;
       std::vector<float> delta;
       if (Check c = buildPrimitive(node, p, it == bound.end() ? nullptr : &it->second, shape, prim, delta, model.targets)) {
@@ -482,6 +502,13 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
   if (shaped) followShape(model.anchors, model.primitives, moved);
   out = std::move(model);
   return result;
+}
+
+LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
+                     const std::vector<AnchorSpec>& anchors, const Shape& shape) {
+  ModelAsset asset;
+  LoadResult parsed = parseModel(std::shared_ptr<const uint8_t>(bytes, [](const uint8_t*) {}), size, asset);
+  return parsed.status == LoadStatus::Ok ? bindModel(asset, bindings, anchors, shape, out) : parsed;
 }
 
 }

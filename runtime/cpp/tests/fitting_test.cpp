@@ -143,12 +143,12 @@ TEST("two attachments of one asset keep their own material overrides, and a beha
   const Overrides blue{{0, glm::vec3(0, 0, 1), 1.0f}};
   std::vector<RenderItem> items = s.m.renderItems(Pose{}, s.frame);
   CHECK(items.size() == 2);
-  CHECK(*items[0].materials == first);
-  CHECK(*items[1].materials == red);
+  CHECK(items[0].materials == first);
+  CHECK(items[1].materials == red);
   s.m.setBehaviorAttachments({{"eyewear", s.asset, "", {}, FollowMode::Rigid, Transition::Instant,
                                blue}});
   items = s.m.renderItems(Pose{}, s.frame);
   bool found = false;
-  for (const RenderItem& r : items) found = found || *r.materials == blue;
+  for (const RenderItem& r : items) found = found || r.materials == blue;
   CHECK(found);
 }

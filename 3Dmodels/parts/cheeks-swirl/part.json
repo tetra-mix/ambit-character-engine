@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "cheeks-swirl",
+  "revision": 1,
+  "name": "うずまき",
+  "family": "human-v1",
+  "slot": "cheeks",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

@@ -1,0 +1,33 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "eyes-dot",
+  "revision": 1,
+  "name": "点",
+  "family": "human-v1",
+  "slot": "eyes",
+  "model": "./model.glb",
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Iris.L",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Iris.R",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

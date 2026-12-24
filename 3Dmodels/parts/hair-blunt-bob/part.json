@@ -1,0 +1,18 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "hair-blunt-bob",
+  "revision": 1,
+  "name": "ぱっつんボブ",
+  "family": "human-v1",
+  "slot": "hair",
+  "model": "./model.glb",
+  "under": {
+    "scalp": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  },
+  "license": "CC0-1.0"
+}

@@ -1,0 +1,25 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "brows-natural",
+  "revision": 1,
+  "name": "ナチュラル",
+  "family": "human-v1",
+  "slot": "brows",
+  "model": "./model.glb",
+  "expressions": {
+    "browLeft": [
+      {
+        "node": "Brow.L",
+        "target": "BrowUp"
+      }
+    ],
+    "browRight": [
+      {
+        "node": "Brow.R",
+        "target": "BrowUp"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

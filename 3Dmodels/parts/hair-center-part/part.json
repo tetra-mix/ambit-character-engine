@@ -1,0 +1,18 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "hair-center-part",
+  "revision": 1,
+  "name": "センター分け",
+  "family": "human-v1",
+  "slot": "hair",
+  "model": "./model.glb",
+  "under": {
+    "scalp": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  },
+  "license": "CC0-1.0"
+}

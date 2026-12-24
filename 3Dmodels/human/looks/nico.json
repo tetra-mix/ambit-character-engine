@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-curly",
+    "eyes": "eyes-smile",
+    "brows": "brows-soft",
+    "mouth": "mouth-open",
+    "nose": "nose-round",
+    "cheeks": "cheeks-freckles"
+  },
+  "morphs": {
+    "crownHeight": -0.8,
+    "faceLength": -0.5,
+    "faceWidth": 0.4,
+    "jawWidth": 0.6
+  },
+  "materials": {
+    "skin": {
+      "color": "#e0a878"
+    },
+    "hair": {
+      "color": "#7d5236"
+    },
+    "iris": {
+      "color": "#6b4a35"
+    },
+    "brow": {
+      "color": "#7d5236"
+    }
+  },
+  "accessories": {}
+}

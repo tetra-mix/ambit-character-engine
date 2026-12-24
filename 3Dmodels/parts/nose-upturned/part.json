@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "nose-upturned",
+  "revision": 1,
+  "name": "上向き",
+  "family": "human-v1",
+  "slot": "nose",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

@@ -1,0 +1,18 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "hair-twin-tails",
+  "revision": 1,
+  "name": "ツインテール",
+  "family": "human-v1",
+  "slot": "hair",
+  "model": "./model.glb",
+  "under": {
+    "scalp": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  },
+  "license": "CC0-1.0"
+}

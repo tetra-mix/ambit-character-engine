@@ -1,0 +1,8 @@
+numpy==2.5.3
+scipy==1.18.1
+scikit-image==0.26.0
+trimesh==5.2.6
+fast-simplification==0.2.0
+embreex==4.4.0.post1
+shapely==2.2.0
+Pillow==13.0.0.post1

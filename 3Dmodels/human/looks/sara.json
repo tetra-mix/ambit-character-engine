@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-ponytail",
+    "eyes": "eyes-droopy",
+    "brows": "brows-natural",
+    "mouth": "mouth-small-open",
+    "nose": "nose-drop",
+    "cheeks": "cheeks-oval"
+  },
+  "morphs": {
+    "crownHeight": 1,
+    "faceWidth": -0.35,
+    "jawWidth": 0.2
+  },
+  "materials": {
+    "skin": {
+      "color": "#ad7349"
+    },
+    "hair": {
+      "color": "#5a4238"
+    },
+    "iris": {
+      "color": "#96703a"
+    },
+    "brow": {
+      "color": "#5a4238"
+    }
+  },
+  "accessories": {}
+}

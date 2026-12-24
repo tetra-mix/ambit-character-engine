@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "cheeks-flower",
+  "revision": 1,
+  "name": "はな",
+  "family": "human-v1",
+  "slot": "cheeks",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

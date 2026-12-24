@@ -4,10 +4,12 @@ import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useS
 import type { CSSProperties, MouseEventHandler } from 'react'
 import type {
   AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, CharacterSession,
-  CharacterState, Config, InteractionConfig, Model, RuntimeEvent, SessionFailure,
+  CharacterState, Config, InteractionConfig, Model, RuntimeEvent, SessionFailure, SessionSnapshot,
 } from 'ambit-character'
 
 export interface AmbitCharacterProps {
+  /** The same as `package`. It cannot be combined with `package`, `model` or `config`. */
+  src?: string
   model?: Model
   config?: Config
   package?: string
@@ -23,16 +25,24 @@ export interface AmbitCharacterProps {
   onReady?: (character: Character) => void
   onError?: (error: Error) => void
   onEvent?: (event: RuntimeEvent) => void
+  onStateChange?: (snapshot: SessionSnapshot) => void
   onClick?: MouseEventHandler<HTMLCanvasElement>
+  /** The width and height of the canvas in CSS. `style` wins over it. */
+  size?: number | string
   className?: string
   style?: CSSProperties
+  'aria-label'?: string
 }
 
 type Create = (initial: CharacterState) => CharacterSession
 
 function stateOf(p: AmbitCharacterProps): CharacterState {
   const { activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps } = p
-  const source = p.package !== undefined ? { package: p.package } : { model: p.model!, config: p.config }
+  if (p.src !== undefined && (p.package !== undefined || p.model !== undefined || p.config !== undefined)) {
+    throw new TypeError('src cannot be combined with package, model or config')
+  }
+  const pkg = p.src ?? p.package
+  const source = pkg !== undefined ? { package: pkg } : { model: p.model!, config: p.config }
   return { source, activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps }
 }
 
@@ -55,8 +65,10 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
 
     const report = (error: unknown) => latest.current.onError?.(error instanceof Error ? error : new Error(String(error)))
     const observe = () => {
+      if (unmounted) return
       const next = session!.getSnapshot()
       setCharacter(next.character)
+      latest.current.onStateChange?.(next)
       if (next.phase === 'ready' && !next.pending) setReady(true)
       if (next.failure && !reported.has(next.failure)) {
         reported.add(next.failure)
@@ -101,5 +113,7 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
     if (ready && character) latest.current.onReady?.(character)
   }, [ready])
 
-  return createElement('canvas', { ref: canvas, className: props.className, style: props.style, onClick: props.onClick })
+  const { size, className, onClick, 'aria-label': label } = props
+  const style = size === undefined ? props.style : { width: size, height: size, ...props.style }
+  return createElement('canvas', { ref: canvas, className, style, onClick, 'aria-label': label })
 })

@@ -211,6 +211,18 @@ await step('packages changed in a row end on the last one', async () => {
   assert.deepEqual([s.animations, s.live, s.created, s.errors], [48, 1, created, []])
 })
 
+await step('src and size work, and src with package is an error', async () => {
+  await page.evaluate(p => render({ src: p + 'face/character.json', size: 96, style: undefined }), PKG)
+  await until('window.ref.current.getAnimations().length === 55', 'src loads the face package')
+  assert.deepEqual(await page.evaluate(() => {
+    const { width, height } = document.querySelector('canvas').getBoundingClientRect()
+    return [width, height]
+  }), [96, 96])
+  await page.evaluate(p => { window.errors.length = 0; render({ src: p + 'face/character.json', package: p + 'sphere/character.json' }) }, PKG)
+  await until('window.errors.length === 1', 'the conflict is reported')
+  assert.deepEqual((await state()).errors, ['TypeError'])
+})
+
 await step('unmounting destroys the character', async () => {
   await page.evaluate(() => unmount())
   await until("window.lifecycle.created === window.lifecycle.destroyed", "the character is destroyed")

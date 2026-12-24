@@ -6,6 +6,10 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 [runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（姿勢の計算と、Metal・Direct3D 11・OpenGL での描画）は [runtime/native/](runtime/native/) にあります。設計は [docs/native/Design.md](docs/native/Design.md) です。
 
+## キャラクターを編集する
+
+[Ambit Creator](creator/) は、髪や目などのパーツ、色、顔の形、小物を画面で選び、組み合わせを JSON に保存するアプリです。パーツと保存データの形は [着せ替えの設計書](docs/v0.6/Appearance.md) にあります。
+
 ## 外部の AI でキャラクターを作る
 
 [generation/](generation/) に、Claude や ChatGPT などに渡すプロンプトと、受け取った GLB を検証して直す手順があります。

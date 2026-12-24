@@ -206,6 +206,8 @@ SLOTS = dict(hair=("髪", "short"), eyes=("目", "big"), brows=("眉", "natural"
 MORPHS = dict(FaceWidth="顔の幅", FaceLength="顔の長さ", JawWidth="あごの幅", ChinPoint="あごのとがり", CheekFull="ほおのふくらみ",
               CrownHeight="頭の高さ", EarSize="耳の大きさ", EarPoint="耳のとがり", EyeSize="目の大きさ", EyeSpacing="目の間隔", EyeHeight="目の高さ")
 MATERIALS = dict(Skin="肌", Hair="髪", Brow="眉", Iris="瞳", Cheek="ほお", Mouth="口の線")
+# The slot an editor shows a morph or a color with. The rest is about the face itself.
+HOMES = dict(EyeSize="eyes", EyeSpacing="eyes", EyeHeight="eyes", Hair="hair", Brow="brows", Iris="eyes", Cheek="cheeks", Mouth="mouth")
 CHEEK_SWATCHES = ["#ff9d97", "#ffb59a", "#f58aa8", "#e87a7a", "#c96a5c", "#d9a0e0"]
 MOUTH_SWATCHES = ["#8a4038", "#4a2f2c", "#b8504a", "#c65a78", "#2a2224"]
 key = lambda name: name[0].lower() + name[1:]
@@ -238,16 +240,17 @@ def build_manifests():
                     measurements={k: round(v, 4) for k, v in neutral.items()},
                     # The hat covers the skull down to the height where hair parts are cut.
                     accessoryOverrides=dict(hat=dict(scale=[1.8, 1.25, 1.8]), headphones=dict(scale=[0.88, 1.1, 1])))))
+    home = lambda name: dict(slot=HOMES[name]) if name in HOMES else {}
     morphs = {}
     for name, title in MORPHS.items():
         change = {k: round(v - neutral[k], 4) for k, v in sizes(name).items() if abs(v - neutral[k]) > 0.0005}
-        morphs[key(name)] = dict(name=title, target=name, min=-1, max=1, **(dict(measurements=change) if change else {}))
+        morphs[key(name)] = dict(name=title, **home(name), target=name, min=-1, max=1, **(dict(measurements=change) if change else {}))
     swatches = {k: [c for _, c in v.values()] for k, v in looks.COLORS.items()}
     swatches.update(Brow=swatches["Hair"], Cheek=CHEEK_SWATCHES, Mouth=MOUTH_SWATCHES)
     write_json(ROOT / "human" / "customization.json", dict(
         version=1, family="human-v1",
         slots={k: dict(name=n, default=f"{k}-{d}", required=k == "eyes") for k, (n, d) in SLOTS.items()},
-        morphs=morphs, materials={key(k): dict(name=n, material=k, swatches=swatches[k]) for k, n in MATERIALS.items()},
+        morphs=morphs, materials={key(k): dict(name=n, **home(k), material=k, swatches=swatches[k]) for k, n in MATERIALS.items()},
         presets={k: dict(name=n, morphs={key(a): v for a, v in m.items()}) for k, (n, m) in looks.FACES.items()}))
     for name, (title, shape_id, parts, colors) in looks.CHARACTERS.items():
         materials = {key(k): dict(color=looks.COLORS[k][v][1]) for k, v in colors.items()}

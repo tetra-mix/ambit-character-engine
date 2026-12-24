@@ -99,12 +99,14 @@
     },
     "eyeSize": {
       "name": "目の大きさ",
+      "slot": "eyes",
       "target": "EyeSize",
       "min": -1,
       "max": 1
     },
     "eyeSpacing": {
       "name": "目の間隔",
+      "slot": "eyes",
       "target": "EyeSpacing",
       "min": -1,
       "max": 1,
@@ -114,6 +116,7 @@
     },
     "eyeHeight": {
       "name": "目の高さ",
+      "slot": "eyes",
       "target": "EyeHeight",
       "min": -1,
       "max": 1
@@ -140,6 +143,7 @@
     },
     "hair": {
       "name": "髪",
+      "slot": "hair",
       "material": "Hair",
       "swatches": [
         "#2b2627",
@@ -160,6 +164,7 @@
     },
     "brow": {
       "name": "眉",
+      "slot": "brows",
       "material": "Brow",
       "swatches": [
         "#2b2627",
@@ -180,6 +185,7 @@
     },
     "iris": {
       "name": "瞳",
+      "slot": "eyes",
       "material": "Iris",
       "swatches": [
         "#6b4a35",
@@ -198,6 +204,7 @@
     },
     "cheek": {
       "name": "ほお",
+      "slot": "cheeks",
       "material": "Cheek",
       "swatches": [
         "#ff9d97",
@@ -210,6 +217,7 @@
     },
     "mouth": {
       "name": "口の線",
+      "slot": "mouth",
       "material": "Mouth",
       "swatches": [
         "#8a4038",

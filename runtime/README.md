@@ -100,6 +100,8 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 `ambit-character` を入れたプロジェクトで実行します。入れずに使うときは `npx --package=ambit-character@<版> ambit-character-validate …` のようにパッケージ名を書いてください。書かないと、npx は同じ名前の別のパッケージを探します。
 
+結果を外部の AI に渡してキャラクターを直す手順は [generation/](../generation/) にあります。
+
 | 指定 | 内容 |
 |---|---|
 | `--against <character.json>` | アクセサリーがキャラクターに合うかも調べる |

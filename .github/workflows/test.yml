@@ -58,6 +58,10 @@ jobs:
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
         run: npm run test:unit 2>&1 | tee "$RUNNER_TEMP/runtime-unit.log"
+      - name: 'runtime: native and Wasm give the same trace'
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: runtime
+        run: npm run test:parity 2>&1 | tee "$RUNNER_TEMP/runtime-parity.log"
       - name: 'runtime: browser tests'
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
@@ -88,7 +92,7 @@ jobs:
           # The end of each log, also as an annotation, so that the result can be read without the full log.
           for log in "$RUNNER_TEMP"/*.log; do
             name=$(basename "$log" .log)
-            text=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(not ok|FAIL|# (pass|fail) |[0-9]+ (tests|failed|passed)|all passed|ok   npm pack)|[Ee]rror|passed$' | tail -30 || true)
+            text=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(not ok|FAIL|# (pass|fail) |[0-9]+ (tests|failed|passed)|all passed|ok   (npm pack|seed))|[Ee]rror|passed$' | tail -30 || true)
             printf '### %s\n```\n%s\n```\n' "$name" "$text" >> "$GITHUB_STEP_SUMMARY"
             text=${text//'%'/'%25'}; text=${text//$'\r'/}; text=${text//$'\n'/'%0A'}
             echo "::notice title=$name::${text:-no summary lines}"

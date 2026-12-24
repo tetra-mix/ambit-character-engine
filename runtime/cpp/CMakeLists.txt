@@ -29,7 +29,13 @@ add_library(ace_core STATIC
 target_include_directories(ace_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 target_link_libraries(ace_core PUBLIC glm::glm-header-only)
 target_compile_definitions(ace_core PUBLIC GLM_FORCE_SILENT_WARNINGS)
-target_compile_options(ace_core PRIVATE -Wall -Wextra)
+if(MSVC)
+  target_compile_options(ace_core PUBLIC /utf-8 PRIVATE /W3)
+  target_compile_definitions(ace_core PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+  # Fused operations round differently. Without this, a motion can end one frame earlier on ARM than in the browser.
+  target_compile_options(ace_core PUBLIC -ffp-contract=off PRIVATE -Wall -Wextra)
+endif()
 
 if(EMSCRIPTEN)
   add_executable(runtime render/renderer.cpp wasm/exports.cpp)
@@ -48,6 +54,14 @@ if(EMSCRIPTEN)
     -sMAX_WEBGL_VERSION=2
     -sEXPORTED_FUNCTIONS=_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString,stringToUTF8,lengthBytesUTF8,GL)
+
+  option(ACE_PARITY "Build the trace that is compared with the native build" OFF)
+  if(ACE_PARITY)
+    add_executable(parity_trace tests/parity_trace.cpp)
+    target_link_libraries(parity_trace PRIVATE ace_core)
+    set_target_properties(parity_trace PROPERTIES SUFFIX ".cjs")
+    target_link_options(parity_trace PRIVATE -sENVIRONMENT=node -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+  endif()
 else()
   enable_testing()
   add_executable(ace_tests tests/main.cpp tests/core_test.cpp tests/behavior_test.cpp tests/attachment_test.cpp tests/fitting_test.cpp
@@ -56,4 +70,6 @@ else()
   target_link_libraries(ace_tests PRIVATE ace_core)
   target_compile_definitions(ace_tests PRIVATE ACE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../..")
   add_test(NAME ace_tests COMMAND ace_tests)
+  add_executable(parity_trace tests/parity_trace.cpp)
+  target_link_libraries(parity_trace PRIVATE ace_core)
 endif()

@@ -4,6 +4,8 @@ Claude や ChatGPT などに [PROMPT.md](PROMPT.md) を渡して、Ambit で動�
 
 対象は `ambit-character` 0.5.0 です。検証コマンドの `--format json` と `--local-only` は 0.4.0 にはありません。
 
+> 0.5.0 を npm に公開するまでは、下の `npx …` は動きません。それまでは、このリポジトリの [ランタイム](../runtime/README.md) をビルドし、`npx … ambit-character-validate` の代わりに `node <リポジトリ>/runtime/bin/validate.mjs` を使ってください。[PROMPT.md](PROMPT.md) を渡すときも、「確認」のコマンドを同じように書き換えます。
+
 ## 1. 依頼する
 
 [PROMPT.md](PROMPT.md) の全文をコピーし、`{{character_description}}`・`{{requested_features}}`・`{{asset_id}}` を書き換えて渡します。

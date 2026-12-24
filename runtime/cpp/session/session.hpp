@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,6 +39,8 @@ Inspection inspectModel(const uint8_t* bytes, size_t size, const std::vector<Bin
 
 /** Parses the GLB of an accessory. The caller uploads the data and then gives it to Session::addAsset. */
 LoadResult loadAccessory(const uint8_t* bytes, size_t size, ModelData& out);
+/** The same, for a host that keeps the asset to upload it again later. */
+LoadResult loadAccessory(std::shared_ptr<const uint8_t> bytes, size_t size, ModelAsset& asset, ModelData& out);
 
 /**
  * One character without its GPU resources: behavior, pose, attachments, the table of assets and the framing.
@@ -65,7 +68,7 @@ class Session {
   void dropLeaving(int handle);
   bool assetAlive(int handle) const { return attachments_.alive(handle); }
   /** The names of the materials, or null when the asset is not alive. */
-  const std::vector<std::string>* assetMaterials(int handle) const;
+  const std::vector<std::string>* assetMaterials(int handle) const { return attachments_.materialNames(handle); }
   CompatibilityResult compatibility(int handle) const { return attachments_.compatibility(handle); }
 
   AttachStatus attach(int id, const AttachSpec& spec);
@@ -101,11 +104,6 @@ class Session {
   std::vector<Event> takeEvents() { return controller_.takeEvents(); }
 
  private:
-  struct Asset {
-    int handle;
-    std::vector<std::string> materials;
-  };
-
   void sync();
   void retarget();
   Extent targetExtent() const { return attachments_.extent(frame_, controller_.behaviorSlots()); }
@@ -116,7 +114,6 @@ class Session {
   Frame frame_;
   ModelDescription description_;
   std::vector<std::string> anchorNames_;
-  std::vector<Asset> assets_;
   uint32_t accessoriesVersion_ = 0;
   Extent extent_, extentFrom_, extentTo_;
   float extentT_;

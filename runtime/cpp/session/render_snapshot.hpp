@@ -11,7 +11,7 @@ namespace ace {
 
 /**
  * All a renderer needs for one picture. Matrices are column-major, right-handed and Y-up.
- * The material overrides in `items` belong to the session and stay valid until it changes.
+ * It holds everything itself, so it stays valid when the session goes on.
  */
 struct RenderSnapshot {
   /** The number of ticks so far. */

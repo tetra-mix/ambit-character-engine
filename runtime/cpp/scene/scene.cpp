@@ -139,7 +139,7 @@ std::vector<View> Scene::views(const std::vector<ActorPlacement>& placements, Cl
     std::vector<DrawItem> items{{actor.mesh->id, &actor.mesh->looks, s.root, s.face}};
     for (const RenderItem& r : s.items) {
       auto worn = std::find_if(actor.worn.begin(), actor.worn.end(), [&](const Worn& w) { return w.handle == r.asset; });
-      if (worn != actor.worn.end()) items.push_back({worn->mesh->id, &worn->mesh->looks, r.matrix, nullptr, r.materials});
+      if (worn != actor.worn.end()) items.push_back({worn->mesh->id, &worn->mesh->looks, r.matrix, nullptr, &r.materials});
     }
     const Ortho o = framing(s, float(rect.w) / float(rect.h));
     out.push_back(makeView(rect, viewProjection(o, clip, int(i), int(placements.size())), items));

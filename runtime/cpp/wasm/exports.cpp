@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,15 +35,13 @@ int statusOf(LoadStatus s) {
   return kInvalidModel;
 }
 
-struct Glb {
-  uint8_t* bytes = nullptr;
-  size_t size = 0;
-};
+/** Takes over what the page has allocated. */
+std::shared_ptr<const uint8_t> own(uint8_t* bytes) { return {bytes, free}; }
 
-/** The GPU side of an asset. The bytes stay for when the WebGL context is lost. */
+/** The GPU side of an asset. The file stays for when the WebGL context is lost. */
 struct GpuAsset {
   int handle;
-  Glb glb;
+  ModelAsset asset;
   GpuModel gpu;
   bool uploaded;
 };
@@ -51,11 +50,7 @@ struct Instance {
   explicit Instance(uint32_t seed) : session(seed, [this](int handle) { release(handle); }) {}
   ~Instance() {
     renderer.release(gpu);
-    free(glb.bytes);
-    for (GpuAsset& a : assets) {
-      renderer.release(a.gpu);
-      free(a.glb.bytes);
-    }
+    for (GpuAsset& a : assets) renderer.release(a.gpu);
   }
 
   GpuAsset* asset(int handle) {
@@ -69,14 +64,13 @@ struct Instance {
     GpuAsset* a = asset(handle);
     if (!a) return;
     renderer.release(a->gpu);
-    free(a->glb.bytes);
     assets.erase(assets.begin() + (a - assets.data()));
   }
 
   Session session;
   Renderer renderer;
   GpuModel gpu;
-  Glb glb;
+  ModelAsset model;
   std::vector<GpuAsset> assets;
 
   ModelDescription pending;
@@ -90,8 +84,8 @@ struct Instance {
   std::vector<float> encoded;
 };
 
-int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, GpuModel& gpu, ModelData& data) {
-  LoadResult r = loadModel(glb.bytes, glb.size, description.bindings, data, description.anchors);
+int uploadModel(Instance* in, const ModelAsset& asset, const ModelDescription& description, GpuModel& gpu, ModelData& data) {
+  LoadResult r = bindModel(asset, description.bindings, description.anchors, {}, data);
   in->message = r.message;
   for (Warning& w : r.warnings) in->warnings.push_back(std::move(w));
   if (r.status != LoadStatus::Ok) return statusOf(r.status);
@@ -104,8 +98,7 @@ int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, 
 
 bool uploadAsset(Instance* in, GpuAsset& a) {
   ModelData data;
-  if (loadModel(a.glb.bytes, a.glb.size, {}, data).status != LoadStatus::Ok) return false;
-  a.uploaded = in->renderer.upload(data, a.gpu);
+  a.uploaded = bindModel(a.asset, {}, {}, {}, data).status == LoadStatus::Ok && in->renderer.upload(data, a.gpu);
   return a.uploaded;
 }
 
@@ -193,18 +186,17 @@ EMSCRIPTEN_KEEPALIVE void ace_anchor(Instance* in, const char* name, const char*
 
 EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
   in->warnings.clear();
-  Glb glb{bytes, size};
+  ModelAsset asset;
+  LoadResult parsed = parseModel(own(bytes), size, asset);
+  in->message = parsed.message;
+  if (parsed.status != LoadStatus::Ok) return statusOf(parsed.status);
   GpuModel gpu;
   ModelData data;
-  int status = loadInto(in, glb, in->pending, gpu, data);
-  if (status != kOk) {
-    free(bytes);
-    return status;
-  }
+  int status = uploadModel(in, asset, in->pending, gpu, data);
+  if (status != kOk) return status;
   in->renderer.release(in->gpu);
-  free(in->glb.bytes);
   in->gpu = std::move(gpu);
-  in->glb = glb;
+  in->model = std::move(asset);
   for (Warning& w : in->session.setModel(data, in->pending)) in->warnings.push_back(std::move(w));
   return kOk;
 }
@@ -217,7 +209,7 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   if (!in->renderer.init()) return kGpuFailed;
   ModelData data;
   in->warnings.clear();
-  int status = loadInto(in, in->glb, in->session.description(), in->gpu, data);
+  int status = uploadModel(in, in->model, in->session.description(), in->gpu, data);
   in->warnings.clear();
   if (status != kOk) return status;
   for (GpuAsset& a : in->assets) {
@@ -229,10 +221,10 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
 EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t size, const char* key, const char* anchor,
                                         int follow, const float* t, const char* measurement, int held) {
   in->message.clear();
+  ModelAsset asset;
   ModelData data;
-  LoadResult r = loadAccessory(bytes, size, data);
+  LoadResult r = loadAccessory(own(bytes), size, asset, data);
   if (r.status != LoadStatus::Ok) {
-    free(bytes);
     in->message = r.message;
     return -statusOf(r.status);
   }
@@ -240,11 +232,10 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
   if (t[10] != 0.0f) defaults.fit = Fit{measurement, t[11], t[12], t[13], t[14]};
   int handle = in->session.addAsset(std::move(defaults), data, held != 0);
   if (!handle) {
-    free(bytes);
     in->message = "more than 32 assets are alive";
     return -kLimitExceeded;
   }
-  GpuAsset a{handle, {bytes, size}, {}, false};
+  GpuAsset a{handle, std::move(asset), {}, false};
   a.uploaded = in->renderer.upload(data, a.gpu);
   in->assets.push_back(std::move(a));
   return handle;
@@ -383,7 +374,7 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   for (const RenderItem& r : frame.items) {
     GpuAsset* a = in->asset(r.asset);
     if (!a || !a->uploaded) continue;
-    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, r.materials});
+    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, &r.materials});
     meshes.push_back(&a->gpu);
   }
   const Ortho o = framing(frame, float(width) / float(height));

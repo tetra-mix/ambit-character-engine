@@ -72,10 +72,11 @@ glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4
          glm::scale(glm::mat4(1.0f), glm::vec3(pose.grow / frame.height)) * orientation * local;
 }
 
-int AttachmentManager::addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held) {
+int AttachmentManager::addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held,
+                                std::vector<std::string> materials) {
   if (assets_.size() >= kMaxAssets) return 0;
   int handle = nextAsset_++;
-  assets_.push_back({handle, std::move(defaults), lo, hi, held});
+  assets_.push_back({handle, std::move(defaults), lo, hi, held, std::move(materials)});
   return handle;
 }
 
@@ -86,6 +87,11 @@ void AttachmentManager::setHeld(int handle, bool held) {
 }
 
 bool AttachmentManager::alive(int handle) const { return asset(handle) != nullptr; }
+
+const std::vector<std::string>* AttachmentManager::materialNames(int handle) const {
+  const Asset* a = asset(handle);
+  return a ? &a->materials : nullptr;
+}
 
 const AttachmentManager::Asset* AttachmentManager::asset(int handle) const {
   for (const Asset& a : assets_) {
@@ -454,7 +460,7 @@ std::vector<RenderItem> AttachmentManager::renderItems(const Pose& pose, const F
                        glm::mat4_cast(fromRotationVector(axes * v.spring.turn)) * glm::translate(glm::mat4(1.0f), -pivot);
       m = sway * m;
     }
-    out.push_back({v.asset, m, &v.materials});
+    out.push_back({v.asset, m, v.materials});
   }
   return out;
 }

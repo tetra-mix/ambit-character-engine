@@ -102,3 +102,40 @@ jobs:
             runtime/test/browser/output/
             examples/chat/test-output/
           retention-days: 3
+
+  # Temporary: shows whether the hat dynamics test is unsteady on main too. Removed after this run.
+  compare:
+    if: github.head_ref == 'claude/project-thread-stv4ah'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [dc6909067d36affb423194b2ce17feb7d0bea7c6, '${{ github.event.pull_request.head.sha }}']
+    env:
+      EMSDK_VERSION: 4.0.10
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}
+      - run: |
+          [ -d ~/emsdk/.git ] || git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
+          ~/emsdk/emsdk install "$EMSDK_VERSION"
+          ~/emsdk/emsdk activate "$EMSDK_VERSION"
+          echo "$HOME/emsdk" >> "$GITHUB_PATH"
+          echo "$HOME/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - run: npm ci && npm run build
+        working-directory: runtime
+      - working-directory: runtime
+        run: for i in $(seq 12); do ONLY='hat with dynamics' node test/browser/run.mjs || true; done

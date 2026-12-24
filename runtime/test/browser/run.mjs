@@ -870,10 +870,17 @@ test('v0.4: a hat with dynamics trails the motion and comes back to rest where a
   await sleep(300)
   await page.evaluate(() => { a.play('Shimmy'); b.play('Shimmy') })
   await sleep(350)
-  await page.evaluate(() => { a.pause(); b.pause() })
-  const [during, still] = [await greenBox(page, await shot(page, 'v04-dynamics-during', 'a')), await greenBox(page, await shot(page, '', 'b'))]
-  const moving = Math.hypot(during.x - still.x, during.y - still.y)
-  await page.evaluate(() => { a.resume(); b.resume() })
+  // Shimmy sways at 3.3 Hz, so the two hats meet every 150 ms. One picture can catch that moment, five in a row cannot.
+  let during, moving = 0
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => { a.pause(); b.pause() })
+    const name = i === 0 ? 'v04-dynamics-during' : ''
+    const [loose, still] = [await greenBox(page, await shot(page, name, 'a')), await greenBox(page, await shot(page, '', 'b'))]
+    during ??= loose
+    moving = Math.max(moving, Math.hypot(loose.x - still.x, loose.y - still.y))
+    await page.evaluate(() => { a.resume(); b.resume() })
+    await sleep(60)
+  }
   await sleep(3000)
   await page.evaluate(() => { a.pause(); b.pause() })
   const [after, rest] = [await greenBox(page, await shot(page, 'v04-dynamics-rest', 'a')), await greenBox(page, await shot(page, '', 'b'))]

@@ -1079,9 +1079,9 @@ test('v0.5: another asset takes the ID of an unloaded one that is only leaving, 
 
     await wear()
     await wait(500)
+    a.behaviors.override('Searching', { accessories: { headwear: 'hat' } })
     a.accessories.unload('hat')
     out.worn = await code(a.accessories.preload(hat(2)))
-    a.behaviors.override('Searching', { accessories: { headwear: 'hat' } })
     a.accessories.unequip('headwear')
     out.inBehavior = await code(a.accessories.preload(hat(2)))
     a.behaviors.reset('Searching')

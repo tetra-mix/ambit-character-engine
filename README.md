@@ -4,7 +4,7 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 ## 実装
 
-[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。
+[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（描画なし）は [runtime/native/](runtime/native/) にあります。
 
 ## チャットのサンプル
 

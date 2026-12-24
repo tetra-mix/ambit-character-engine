@@ -85,3 +85,10 @@ add_executable(renderer_abi_test tests/renderer_abi_test.c)
 set_target_properties(renderer_abi_test PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(renderer_abi_test PRIVATE ambit_renderer)
 add_test(NAME renderer_abi_test COMMAND renderer_abi_test)
+
+if(APPLE)
+  add_library(ambit::ambit_renderer ALIAS ambit_renderer)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../native/examples/overlay-macos overlay-macos)
+  # Needs a session with a screen. It draws for a few seconds and asks the system where clicks would land.
+  add_test(NAME overlay COMMAND overlay --measure 3)
+endif()

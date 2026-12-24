@@ -1,6 +1,6 @@
 # ネイティブ描画と複数体の設計
 
-対象は C ライブラリ 0.2.0。[Ambit Desktop](https://github.com/tetra-mix/ambit-character-engine/issues/27) の描画として使う。npm パッケージの公開 API は変えない。
+対象は C ライブラリ 0.2.0。デスクトップアプリの描画として使う。姿勢だけを返す C ライブラリの経緯は [issue #27](https://github.com/tetra-mix/ambit-character-engine/issues/27) にある。npm パッケージの公開 API は変えない。
 
 ## 1. 足すもの
 

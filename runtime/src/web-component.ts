@@ -151,9 +151,10 @@ export class AmbitCharacterElement extends Base {
     session.subscribe(() => {
       const snapshot = session.getSnapshot()
       this.#emit('ambit-statechange', snapshot)
-      if (snapshot.failure && !this.#reported.has(snapshot.failure)) {
-        this.#reported.add(snapshot.failure)
-        this.#emit('ambit-error', snapshot.failure.error)
+      for (const failure of snapshot.failures) {
+        if (this.#reported.has(failure)) continue
+        this.#reported.add(failure)
+        this.#emit('ambit-error', failure.error)
       }
       if (!this.#ready && snapshot.phase === 'ready' && !snapshot.pending) {
         this.#ready = true

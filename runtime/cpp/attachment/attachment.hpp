@@ -75,6 +75,8 @@ class AttachmentManager {
   int addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held);
   void setHeld(int asset, bool held);
   bool alive(int asset) const;
+  /** Ends the leaving transitions that still show the asset. What is attached stays. */
+  void dropLeaving(int asset);
   size_t assetCount() const { return assets_.size(); }
 
   AttachStatus attach(int id, const AttachSpec& spec);

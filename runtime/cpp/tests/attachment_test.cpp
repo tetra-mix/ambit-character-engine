@@ -165,6 +165,31 @@ TEST("assets stay alive while anything refers to them") {
   CHECK(m.assetCount() == 1);
 }
 
+TEST("a leaving transition can be ended for one asset, also while the clock is halted") {
+  AttachmentManager m = manager();
+  int a = addAsset(m), b = addAsset(m, "head"), c = addAsset(m);
+  AttachSpec sa = spec(a, "eyewear"), sb = spec(b, "headwear", "head");
+  sa.transition = sb.transition = Transition::Pop;
+  m.attach(1, sa);
+  m.attach(2, sb);
+  m.update(1);
+  m.detach(1);
+  m.detach(2);
+  for (int handle : {a, b, c}) m.setHeld(handle, false);
+  m.setClock(true, false);
+  CHECK(m.collect({}) == std::vector<int>{c});
+  m.dropLeaving(a);
+  CHECK(m.collect({}) == std::vector<int>{a});
+  CHECK(m.alive(b));
+
+  int d = addAsset(m);
+  m.attach(3, spec(d, "eyewear"));
+  m.setHeld(d, false);
+  m.dropLeaving(d);
+  CHECK(m.collect({}).empty());
+  CHECK(m.shown(3));
+}
+
 TEST("base attachments and assets have limits") {
   AttachmentManager m = manager();
   int a = addAsset(m);

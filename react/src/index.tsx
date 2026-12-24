@@ -70,9 +70,10 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
       setCharacter(next.character)
       latest.current.onStateChange?.(next)
       if (next.phase === 'ready' && !next.pending) setReady(true)
-      if (next.failure && !reported.has(next.failure)) {
-        reported.add(next.failure)
-        report(next.failure.error)
+      for (const failure of next.failures) {
+        if (reported.has(failure)) continue
+        reported.add(failure)
+        report(failure.error)
       }
     }
     sync.current = () => {

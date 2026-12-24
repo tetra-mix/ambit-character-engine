@@ -38,7 +38,11 @@ class FakeCharacter {
         const spec = typeof entry === 'string' ? world.manifests[entry] : entry
         await world.work(`preload ${typeof entry === 'string' ? entry : entry.id}`)
         const old = this.assets.get(spec.id)
-        if (old && old.key !== keyOf(spec)) throw world.duplicate(spec.id)
+        if (old && old.key !== keyOf(spec)) {
+          if (!old.held) old.leaving = false
+          this.collect()
+          if (this.assets.has(spec.id)) throw world.duplicate(spec.id)
+        }
         this.assets.set(spec.id, { key: keyOf(spec), held: true })
         log.push(`preload ${spec.id}`)
         return spec.id
@@ -72,7 +76,6 @@ class FakeCharacter {
         delete this.slots[slot]
         if (had?.asset && world.leaving) {
           this.assets.get(had.asset).leaving = true
-          setTimeout(() => { this.assets.get(had.asset).leaving = false; this.collect() }, world.leaving)
         }
         this.collect()
         return had !== undefined
@@ -155,7 +158,7 @@ const from = pkg => ({ source: { package: pkg } })
 const canvas = () => ({})
 const failures = w => {
   const out = []
-  for (const { failure } of w.seen) if (failure && out.at(-1) !== failure) out.push(failure)
+  for (const { failures } of w.seen) for (const failure of failures) if (!out.includes(failure)) out.push(failure)
   return out.map(f => [f.step, f.key, f.error.code ?? f.error.name])
 }
 
@@ -370,15 +373,15 @@ test('an attachment ID can be reused in the same slot and in another one', async
 })
 
 for (const form of ['an object', 'a URL']) {
-  test(`another asset takes the same ID once the old one has left (${form})`, async () => {
+  test(`another asset takes the same ID though the old one is still leaving (${form})`, async () => {
     const manifests = { 'v1.json': { id: 'hat', model: 'v1.glb' }, 'v2.json': { id: 'hat', model: 'v2.glb' } }
     const entry = name => (form === 'a URL' ? `${name}.json` : manifests[`${name}.json`])
     const state = name => ({ ...A, assets: [entry(name)], accessories: { headwear: { asset: 'hat' } },
       behaviors: { Working: { accessories: { headwear: 'hat' } } } })
-    const w = world(state('v1'), { manifests, leaving: 80 })
+    const w = world(state('v1'), { manifests, leaving: true })
     await w.session.mount(canvas())
     w.session.update(state('v2'))
-    await new Promise(done => setTimeout(done, 300))
+    await tick()
     assert.deepEqual(failures(w), [])
     assert.equal(w.session.getSnapshot().phase, 'ready')
     assert.equal(w.character.assets.get('hat').key, keyOf(manifests['v2.json']))
@@ -386,6 +389,21 @@ for (const form of ['an object', 'a URL']) {
     assert.deepEqual(w.character.behaviorsSet, { Working: { accessories: { headwear: 'hat' } } })
   })
 }
+
+test('an asset that someone else still wears keeps its ID, and only that one is reported', async () => {
+  const v = n => [{ id: 'hat', model: `v${n}.glb` }]
+  const w = world({ ...A, assets: v(1) })
+  await w.session.mount(canvas())
+  await w.character.accessories.equip('mine', { asset: 'hat' })
+  w.session.update({ ...A, assets: [...v(2), { id: 'g', model: 'g.glb' }], accessories: { eyewear: { asset: 'g' } } })
+  await tick()
+  assert.deepEqual(failures(w), [['assets', keyOf(v(2)[0]), 'DUPLICATE_ID']])
+  assert.deepEqual(w.character.slots, { mine: { asset: 'hat' }, eyewear: { asset: 'g' } })
+  w.character.accessories.unequip('mine')
+  w.session.retry()
+  await tick()
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
 
 test('two URLs for one asset keep it until both are gone', async () => {
   const manifests = { './hat.json': { id: 'hat', model: 'h.glb' }, '/hat.json': { id: 'hat', model: 'h.glb' } }
@@ -532,6 +550,16 @@ test('listeners may call back into the session, and one that throws does not sto
   assert.deepEqual([w.character.source, w.character.activity, w.session.getSnapshot().phase], ['b', 'Ready', 'ready'])
   assert.ok(calls > 0)
   assert.ok(reported.every(e => e.message === 'listener'))
+})
+
+test('every failure is listed, the first one leads, and the list keeps its identity', async () => {
+  const w = world({ ...A, accessories: { eyewear: { asset: 'x' }, headwear: { asset: 'y' } }, profile: { animationSpeed: 9 } })
+  await w.session.mount(canvas())
+  const { failures: list, failure } = w.session.getSnapshot()
+  assert.deepEqual(list.map(f => [f.step, f.key]), [['profile', undefined], ['accessories', 'eyewear'], ['accessories', 'headwear']])
+  assert.equal(failure, list[0])
+  w.session.update({ ...A, accessories: { eyewear: { asset: 'x' }, headwear: { asset: 'y' } }, profile: { animationSpeed: 9 }, activity: 'Ready' })
+  assert.equal(w.session.getSnapshot().failures, list)
 })
 
 test('a source must be one thing', () => {

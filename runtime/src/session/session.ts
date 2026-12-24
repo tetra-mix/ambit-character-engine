@@ -7,9 +7,7 @@ import { keyOf, normalize, type BehaviorState, type Desired, type Keyed } from '
 import { attachmentUses, behaviorUses, difference } from './reconcile.js'
 import type { CharacterSession, CharacterState, SessionFailure, SessionPhase, SessionSnapshot, SessionStep } from './types.js'
 
-// An asset stays alive while its attachments play their leaving transition, and its ID stays taken.
-const RELEASE_POLL_MS = 50
-const RELEASE_POLLS = 40
+const PRELOAD_TRIES = 3
 
 type Setting = 'activity' | 'profile' | 'interactions' | 'fps' | 'paused'
 const SETTINGS: readonly SessionStep[] = ['activity', 'profile', 'interactions', 'fps', 'paused']
@@ -118,6 +116,7 @@ export class Session implements CharacterSession {
     if (desired.source.key !== last.source.key) {
       this.#failures.delete('source')
       if (this.#creating && this.#creating.key !== desired.source.key) this.#creating.abort.abort()
+      this.#stopOldLoad()
     }
     const work = desired.workKey !== last.workKey
     if (work) {
@@ -300,12 +299,15 @@ export class Session implements CharacterSession {
     this.#attempt(step, undefined, () => apply(value))
   }
 
+  #stopOldLoad() {
+    if (!this.#load || this.#load.key === this.#desired.source.key) return
+    this.#load.abort.abort()
+    this.#load = undefined
+  }
+
   #syncSource(c: Character, d: Desired): Promise<void>[] {
     const { key, value } = d.source
-    if (this.#load && this.#load.key !== key) {
-      this.#load.abort.abort()
-      this.#load = undefined
-    }
+    this.#stopOldLoad()
     if (this.#source === key || this.#failures.has('source')) return []
     if (!this.#load) {
       const abort = new AbortController()
@@ -356,7 +358,7 @@ export class Session implements CharacterSession {
     this.#assets.set(key, asset)
     const wanted = () => c === this.#character && this.#assets.get(key) === asset
     const load = async () => {
-      for (let polls = 0; ; polls++) {
+      for (let tries = 1; ; tries++) {
         try {
           asset.id = await c.accessories.preload(entry)
           if (wanted()) {
@@ -370,14 +372,12 @@ export class Session implements CharacterSession {
         } catch (error) {
           if (this.#strays.get(key) === asset) this.#strays.delete(key)
           if (!wanted()) return
-          if (polls >= RELEASE_POLLS || !this.#blockedByRetired(error, asset.id)) {
+          if (tries >= PRELOAD_TRIES || !this.#blockedByRetired(error, asset.id)) {
             this.#assets.delete(key)
             if (this.#desired.assets.has(key)) this.#fail('assets', error, key)
             return
           }
           this.#releaseRetired(c)
-          await new Promise(done => setTimeout(done, RELEASE_POLL_MS))
-          if (!wanted()) return
         }
       }
     }
@@ -518,13 +518,17 @@ export class Session implements CharacterSession {
   }
 
   #take(): SessionSnapshot {
+    const last = this.#snapshot?.failures ?? []
+    const now = [...this.#failures.values()]
+    const failures = now.length === last.length && now.every((failure, i) => failure === last[i]) ? last : now
     return {
       phase: this.#phase(),
       desiredRevision: this.#desiredRevision,
       appliedRevision: this.#appliedRevision,
       pending: this.#running && !this.#disposed,
       character: this.#character,
-      failure: [...this.#failures.values()].at(-1) ?? null,
+      failures,
+      failure: failures[0] ?? null,
     }
   }
 

@@ -213,6 +213,10 @@ export class Accessories implements AccessoryController {
     const key = JSON.stringify([url, defaults])
 
     const existing = this.#assets.get(id)
+    if (existing && !existing.held && !existing.loading && existing.handle !== undefined && (url === null || existing.key !== key)) {
+      // Only a leaving transition may still show an unloaded asset. It does not keep the ID from its successor.
+      this.runtime.dropLeaving(existing.handle)
+    }
     if (existing && !existing.loading && existing.handle !== undefined && !this.runtime.assetAlive(existing.handle)) {
       this.#assets.delete(id)
     } else if (existing) {

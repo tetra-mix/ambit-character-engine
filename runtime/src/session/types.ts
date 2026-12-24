@@ -38,6 +38,9 @@ export interface SessionSnapshot {
   appliedRevision: number
   pending: boolean
   character: Character | null
+  /** Everything that has not been applied. The rest of the state is. */
+  failures: readonly SessionFailure[]
+  /** The first of `failures`. */
   failure: SessionFailure | null
 }
 

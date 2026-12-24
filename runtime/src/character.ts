@@ -58,8 +58,20 @@ interface Source {
 }
 
 async function fetchSource(model: Model, config: Config | undefined, signal?: AbortSignal): Promise<Source> {
-  const [bytes, parsed] = await Promise.all([fetchModel(model, signal), fetchConfig(config, signal)])
-  return { bytes, config: parsed }
+  // One failure also stops the other download.
+  const both = new AbortController()
+  const cancel = () => both.abort(signal!.reason)
+  if (signal?.aborted) cancel()
+  signal?.addEventListener('abort', cancel)
+  try {
+    const [bytes, parsed] = await Promise.all([fetchModel(model, both.signal), fetchConfig(config, both.signal)])
+    return { bytes, config: parsed }
+  } catch (error) {
+    both.abort(abortError('The other half of the source failed.'))
+    throw error
+  } finally {
+    signal?.removeEventListener('abort', cancel)
+  }
 }
 
 async function fetchPackage(input: unknown, signal?: AbortSignal): Promise<Source> {

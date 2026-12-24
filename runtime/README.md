@@ -1,6 +1,6 @@
 # ambit-character
 
-[設計書 v0.1](../docs/v0.1/Design.md)・[v0.2](../docs/v0.2/Design.md)・[v0.3](../docs/v0.3/Design.md) の実装です。Canvas と GLB を渡すと、活動状態に合わせてキャラクターが動きます。パッケージ名は仮称です。
+[設計書 v0.1](../docs/v0.1/Design.md)・[v0.2](../docs/v0.2/Design.md)・[v0.3](../docs/v0.3/Design.md)・[v0.4](../docs/v0.4/Design.md)・[v0.5](../docs/v0.5/Design.md) の実装です。Canvas と GLB を渡すと、活動状態に合わせてキャラクターが動きます。パッケージ名は仮称です。
 
 ```ts
 import { Character } from "ambit-character"
@@ -37,7 +37,7 @@ session.dispose()
 - `update` には毎回すべての状態を渡します。省いた項目は既定に戻ります。値が同じなら何もしません。
 - `activity`・`paused`・`fps`・`profile`・`interactions` は、モデルや装備の読み込みを待たずにすぐ反映します。
 - モデル・`assets`・`behaviors`・`accessories` はこの順に反映します。途中で状態が変わったら、要らなくなった読み込みをやめて最後の状態に合わせます。
-- 1 つが失敗しても、ほかは続けます。失敗は `getSnapshot().failure` に入ります。同じ失敗は、その項目（`assets`・`behaviors`・`accessories` はそのどれか）が変わるか `retry()` を呼ぶまで繰り返しません。
+- 1 つが失敗しても、ほかは続けます。失敗は `getSnapshot().failures` に並びます（`failure` はその先頭）。同じ失敗は、その項目（`assets`・`behaviors`・`accessories` はそのどれか）が変わるか `retry()` を呼ぶまで繰り返しません。
 - `phase` は、最初の状態がすべて入ると `ready` になります。モデルを読めた後は、装備が失敗していても `character` を使えます。
 
 ## HTML の要素として置く（Web Component）

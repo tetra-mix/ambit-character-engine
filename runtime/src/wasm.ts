@@ -205,6 +205,7 @@ export class Runtime {
   }
 
   holdAsset(handle: number, held: boolean) { this.m._ace_asset_hold(this.ptr, handle, held ? 1 : 0) }
+  dropLeaving(handle: number) { this.m._ace_asset_drop_leaving(this.ptr, handle) }
   assetAlive(handle: number): boolean { return this.m._ace_asset_alive(this.ptr, handle) !== 0 }
 
   attach(id: number, handle: number, anchor: string, slot: string, follow: number, visible: boolean,

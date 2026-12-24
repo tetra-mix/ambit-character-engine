@@ -141,6 +141,10 @@ bool AttachmentManager::detach(int id) {
   return true;
 }
 
+void AttachmentManager::dropLeaving(int asset) {
+  std::erase_if(visuals_, [&](const Visual& v) { return v.leaving && v.asset == asset; });
+}
+
 void AttachmentManager::clear() {
   while (!attachments_.empty()) detach(attachments_.front().id);
 }

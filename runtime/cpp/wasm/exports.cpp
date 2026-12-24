@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <cstdlib>
-#include <glm/gtc/matrix_transform.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -212,8 +211,8 @@ EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
 
 EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   in->renderer.forget();
-  in->gpu.clear();
-  for (GpuAsset& a : in->assets) a.gpu.clear();
+  in->gpu = {};
+  for (GpuAsset& a : in->assets) a.gpu = {};
   in->session.resetDynamics();
   if (!in->renderer.init()) return kGpuFailed;
   ModelData data;
@@ -379,14 +378,16 @@ EMSCRIPTEN_KEEPALIVE void ace_update(Instance* in, float dt) { in->session.tick(
 EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   if (width <= 0 || height <= 0) return;
   const RenderSnapshot frame = in->session.snapshot();
-  Ortho o = framing(frame, float(width) / float(height));
-  glViewport(0, 0, width, height);
-  std::vector<Renderer::Item> items{{&in->gpu, frame.root, frame.face}};
+  std::vector<const GpuModel*> meshes{&in->gpu};
+  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face}};
   for (const RenderItem& r : frame.items) {
     GpuAsset* a = in->asset(r.asset);
-    if (a && a->uploaded) items.push_back({&a->gpu, r.matrix, nullptr, r.materials});
+    if (!a || !a->uploaded) continue;
+    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, r.materials});
+    meshes.push_back(&a->gpu);
   }
-  in->renderer.draw(items, glm::ortho(o.left, o.right, o.bottom, o.top, o.near, o.far));
+  const Ortho o = framing(frame, float(width) / float(height));
+  in->renderer.draw(meshes, {makeView({0, 0, width, height}, viewProjection(o, ClipDepth::MinusOneToOne), items)}, height);
 }
 
 EMSCRIPTEN_KEEPALIVE int32_t* ace_take_events(Instance* in, int* count) {

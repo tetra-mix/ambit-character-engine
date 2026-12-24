@@ -1,6 +1,5 @@
 #include "renderer.hpp"
 
-#include <algorithm>
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -61,17 +60,6 @@ void main() {
   o_color = vec4(toSrgb(c) * a, a);
 }
 )";
-
-glm::vec4 effectiveColor(const GpuPrimitive& g, const std::vector<MaterialOverride>* materials) {
-  glm::vec4 c = g.baseColor;
-  if (!materials || g.material < 0) return c;
-  for (const MaterialOverride& o : *materials) {
-    if (o.material != g.material) continue;
-    if (o.color) c = glm::vec4(*o.color, c.a);
-    if (o.opacity) c.a = *o.opacity;
-  }
-  return c;
-}
 
 GLuint compile(GLenum type, const char* source) {
   GLuint s = glCreateShader(type);
@@ -136,8 +124,8 @@ bool Renderer::upload(const ModelData& model, GpuModel& out) {
     for (size_t m = 0; m < p.morphs.size(); m++) {
       g.buffers.push_back(arrayBuffer(GLuint(kMorphPosition + m), p.morphs[m].position, 3));
       g.buffers.push_back(arrayBuffer(GLuint(kMorphNormal + m), p.morphs[m].normal, 3));
-      g.morphEye[m] = p.morphs[m].face;
     }
+    g.morphs = int(p.morphs.size());
     GLuint ib = 0;
     glGenBuffers(1, &ib);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib);
@@ -145,12 +133,8 @@ bool Renderer::upload(const ModelData& model, GpuModel& out) {
     g.buffers.push_back(ib);
     glBindVertexArray(0);
     g.count = GLsizei(p.index.size());
-    g.world = p.world;
-    g.baseColor = p.baseColor;
-    g.roughness = p.roughness;
-    g.blend = p.blend;
-    g.material = p.material;
-    out.push_back(std::move(g));
+    out.primitives.push_back(std::move(g));
+    out.looks.push_back(lookOf(p));
   }
   if (glGetError() != GL_NO_ERROR) {
     release(out);
@@ -160,66 +144,52 @@ bool Renderer::upload(const ModelData& model, GpuModel& out) {
 }
 
 void Renderer::release(GpuModel& model) {
-  for (GpuPrimitive& g : model) {
+  for (GpuPrimitive& g : model.primitives) {
     glDeleteVertexArrays(1, &g.vao);
     glDeleteBuffers(GLsizei(g.buffers.size()), g.buffers.data());
   }
-  model.clear();
+  model = {};
 }
 
 void Renderer::forget() { program_ = 0; }
 
-void Renderer::drawPrimitive(const GpuPrimitive& g, const glm::mat4& matrix, const float* face, const glm::vec4& base) {
-  glm::mat4 m = matrix * g.world;
-  glm::mat3 n = glm::inverseTranspose(glm::mat3(m));
-  glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
+void Renderer::drawPrimitive(const GpuPrimitive& g, const DrawCall& call) {
+  glm::mat3 n = glm::inverseTranspose(glm::mat3(call.matrix));
+  glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(call.matrix));
   glUniformMatrix3fv(uNormal_, 1, GL_FALSE, glm::value_ptr(n));
-  float w[kMaxMorphsPerPrimitive] = {0, 0, 0, 0};
-  for (int i = 0; i < kMaxMorphsPerPrimitive; i++) {
-    if (g.morphEye[i] >= 0) {
-      w[i] = face ? face[g.morphEye[i]] : 0.0f;
-    } else {
-      glVertexAttrib3f(kMorphPosition + i, 0, 0, 0);
-      glVertexAttrib3f(kMorphNormal + i, 0, 0, 0);
-    }
+  for (int i = g.morphs; i < kMaxMorphsPerPrimitive; i++) {
+    glVertexAttrib3f(kMorphPosition + i, 0, 0, 0);
+    glVertexAttrib3f(kMorphNormal + i, 0, 0, 0);
   }
-  glUniform4fv(uWeights_, 1, w);
-  glUniform4fv(uBase_, 1, glm::value_ptr(base));
-  glUniform1f(uRoughness_, g.roughness);
+  glUniform4fv(uWeights_, 1, glm::value_ptr(call.weights));
+  glUniform4fv(uBase_, 1, glm::value_ptr(call.base));
+  glUniform1f(uRoughness_, call.roughness);
   if (!g.hasColor) glVertexAttrib4f(kColor, 1, 1, 1, 1);
   glBindVertexArray(g.vao);
   glDrawElements(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr);
 }
 
-void Renderer::draw(const std::vector<Item>& items, const glm::mat4& projection) {
+void Renderer::draw(const std::vector<const GpuModel*>& meshes, const std::vector<View>& views, int height) {
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   if (!program_) return;
   glEnable(GL_DEPTH_TEST);
   glDisable(GL_CULL_FACE);
   glUseProgram(program_);
-  glUniformMatrix4fv(uProjection_, 1, GL_FALSE, glm::value_ptr(projection));
-  struct Blended {
-    const Item* item;
-    const GpuPrimitive* primitive;
-    glm::vec4 base;
+  auto drawAll = [&](const std::vector<DrawCall>& calls) {
+    for (const DrawCall& c : calls) drawPrimitive(meshes[size_t(c.mesh)]->primitives[size_t(c.primitive)], c);
   };
-  std::vector<Blended> blended;
-  for (const Item& item : items) {
-    for (const GpuPrimitive& g : *item.model) {
-      glm::vec4 base = effectiveColor(g, item.materials);
-      if (g.blend || base.a < 1.0f) blended.push_back({&item, &g, base});
-      else drawPrimitive(g, item.matrix, item.face, base);
-    }
+  for (const View& v : views) {
+    glViewport(v.rect.x, height - v.rect.y - v.rect.h, v.rect.w, v.rect.h);
+    glUniformMatrix4fv(uProjection_, 1, GL_FALSE, glm::value_ptr(v.projection));
+    drawAll(v.opaque);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    drawAll(v.blended);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
   }
-  std::stable_sort(blended.begin(), blended.end(),
-                   [](const Blended& a, const Blended& b) { return a.item->matrix[3][2] < b.item->matrix[3][2]; });
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  glDepthMask(GL_FALSE);
-  for (const Blended& b : blended) drawPrimitive(*b.primitive, b.item->matrix, b.item->face, b.base);
-  glDisable(GL_BLEND);
-  glDepthMask(GL_TRUE);
   glBindVertexArray(0);
 }
 

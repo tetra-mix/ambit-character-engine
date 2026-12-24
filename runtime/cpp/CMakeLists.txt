@@ -23,9 +23,12 @@ add_library(ace_core STATIC
   core/controller.cpp
   core/frame.cpp
   core/motions.cpp
+  core/names.cpp
   model/model.cpp
   attachment/attachment.cpp
-  session/session.cpp)
+  render/draw_list.cpp
+  session/session.cpp
+  scene/scene.cpp)
 target_include_directories(ace_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 target_link_libraries(ace_core PUBLIC glm::glm-header-only)
 target_compile_definitions(ace_core PUBLIC GLM_FORCE_SILENT_WARNINGS)
@@ -66,7 +69,7 @@ else()
   enable_testing()
   add_executable(ace_tests tests/main.cpp tests/core_test.cpp tests/behavior_test.cpp tests/attachment_test.cpp tests/fitting_test.cpp
     tests/dynamics_test.cpp tests/session_test.cpp tests/abi_behavior_test.cpp api/ambit.cpp
-    tests/model_test.cpp tests/profile_interaction_test.cpp)
+    tests/model_test.cpp tests/profile_interaction_test.cpp tests/scene_test.cpp)
   target_link_libraries(ace_tests PRIVATE ace_core)
   target_compile_definitions(ace_tests PRIVATE AMBIT_STATIC ACE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../..")
   add_test(NAME ace_tests COMMAND ace_tests)
@@ -75,7 +78,7 @@ else()
 
   # The C library. See ../native/README.md.
   option(AMBIT_SHARED "Build the C library as a shared library" ON)
-  set(AMBIT_VERSION 0.1.0)
+  set(AMBIT_VERSION 0.2.0)
   set(AMBIT_ABI 1)
   set_target_properties(ace_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
@@ -107,4 +110,22 @@ else()
   set_target_properties(abi_test PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
   target_link_libraries(abi_test PRIVATE ambit_native)
   add_test(NAME abi_test COMMAND abi_test ${CMAKE_CURRENT_SOURCE_DIR}/../test/fixtures/face-sphere.glb)
+
+  # The renderer, a library of its own. See ../native/README.md.
+  if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(ACE_CAN_RENDER ON)
+  else()
+    find_package(OpenGL COMPONENTS EGL)
+    if(OPENGL_gl_LIBRARY AND OpenGL_EGL_FOUND)
+      set(ACE_CAN_RENDER ON)
+    else()
+      set(ACE_CAN_RENDER OFF)
+    endif()
+  endif()
+  option(AMBIT_RENDERER "Build the renderer library" ${ACE_CAN_RENDER})
+  if(NOT AMBIT_RENDERER)
+    message(STATUS "The renderer is left out. On Linux it needs the headers of OpenGL and EGL.")
+  else()
+    include(renderer.cmake)
+  endif()
 endif()

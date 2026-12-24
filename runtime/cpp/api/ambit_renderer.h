@@ -1,0 +1,132 @@
+/*
+ * The C interface of the Ambit renderer, version 1.
+ *
+ * It loads characters from a catalog of packages, moves them and draws them to a surface. It is a library of its own, next to
+ * ambit.h, which only tells a host where things are.
+ *
+ * - Everything belongs to one thread, on macOS the main thread. There are no locks and no callbacks.
+ * - Strings are UTF-8 with a length, need no terminating NUL and are borrowed until the function returns.
+ * - No C++ exception leaves the library.
+ * - There can be one anr_ctx at a time. All characters of an app go into it.
+ */
+#ifndef AMBIT_RENDERER_H
+#define AMBIT_RENDERER_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(AMBIT_STATIC)
+#define ANR_API
+#elif defined(_WIN32)
+#if defined(AMBIT_BUILD)
+#define ANR_API __declspec(dllexport)
+#else
+#define ANR_API __declspec(dllimport)
+#endif
+#elif defined(__GNUC__)
+#define ANR_API __attribute__((visibility("default")))
+#else
+#define ANR_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ANR_VERSION 1u
+#define ANR_MAX_PLACEMENTS 2u
+/* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
+#define ANR_MAX_STEP_SECONDS 0.1
+
+typedef struct anr_ctx anr_ctx;
+typedef struct anr_surface anr_surface;
+
+/* What every function returns that can fail. */
+enum {
+  ANR_OK = 0,
+  ANR_INVALID = 1,
+  ANR_STALE = 2, /* The generation is not the one on show. */
+  ANR_UNSUPPORTED = 3,
+  ANR_BLOCKED = 4, /* The motion cannot start now. Try again later. */
+  ANR_GPU_ERROR = 5,
+  ANR_NO_TARGET = 6, /* The system has no buffer to draw to right now. Try again with the next frame. */
+  ANR_INTERNAL = 7
+};
+
+/* For anr_apply. The names of activities and motions are those of the web API, such as Thinking and Wave. */
+enum {
+  ANR_ACTIVITY = 1,      /* key: the activity */
+  ANR_PLAY = 2,          /* key: the motion */
+  ANR_EQUIP = 3,         /* key: the ID of the accessory; slot: empty for the one its package names */
+  ANR_REMOVE = 4,        /* slot. An empty slot is fine. */
+  ANR_REDUCED_MOTION = 5 /* key: on or off */
+};
+
+typedef struct anr_str {
+  const char* ptr;
+  size_t len;
+} anr_str;
+
+/* Where to draw an actor, in physical pixels from the top left of the surface. */
+typedef struct anr_placement {
+  uint64_t actor, generation;
+  int32_t x, y, w, h;
+} anr_placement;
+
+ANR_API uint32_t anr_version(void);
+
+/*
+ * Why the last call on this thread that failed did so, in English, with a terminating NUL. *required is the size with the
+ * NUL. With capacity 0 only that is written. ANR_INVALID when the buffer is too small.
+ */
+ANR_API int32_t anr_get_error(char* out, size_t capacity, size_t* required);
+
+/* ---- Surfaces. On failure *out is NULL. Sizes are physical pixels from 1 to 8192. ---- */
+
+/* macOS: `layer` is a CAMetalLayer. The surface sets its device, pixel format and drawable size, and keeps it alive. */
+ANR_API int32_t anr_surface_metal(void* layer, int32_t width, int32_t height, anr_surface** out);
+/* Windows: `hwnd` needs the style WS_EX_NOREDIRECTIONBITMAP and must live longer than the surface. */
+ANR_API int32_t anr_surface_window(void* hwnd, int32_t width, int32_t height, anr_surface** out);
+/* Every system: no window. The picture is read with anr_surface_read. */
+ANR_API int32_t anr_surface_offscreen(int32_t width, int32_t height, anr_surface** out);
+
+/* Call it when the size or the scale of the window has changed. The next frame has the new size. */
+ANR_API int32_t anr_surface_resize(anr_surface* surface, int32_t width, int32_t height);
+/* Copies the last picture of an offscreen surface: width * height * 4 bytes, RGBA with premultiplied alpha, top row first. */
+ANR_API int32_t anr_surface_read(anr_surface* surface, uint8_t* out, size_t size);
+/* Sets *surface to NULL. Destroy the context first: with one alive this does nothing but return ANR_INVALID. */
+ANR_API int32_t anr_surface_destroy(anr_surface** surface);
+
+/* ---- Characters ---- */
+
+/*
+ * `catalog` is the path of a catalog.json. The packages it names are read now, their models when they are first needed.
+ * The surface must live longer than the context. On failure *out is NULL.
+ */
+ANR_API int32_t anr_create(anr_surface* surface, anr_str catalog, anr_ctx** out);
+
+/*
+ * Shows a character of the catalog as `actor`, a number the host picks. Every load of an actor needs a higher generation than
+ * the one before. When it fails, the old one stays. What the old one wore is not taken over.
+ */
+ANR_API int32_t anr_load(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str key);
+
+ANR_API int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t kind, anr_str key, anr_str slot);
+
+/*
+ * Moves the placed actors on by `dt` seconds and draws them, the last one in front. The others stand still. With no
+ * placements it clears the surface, and `placements` may be NULL. It also hands the picture to the screen.
+ */
+ANR_API int32_t anr_frame(anr_ctx* ctx, const anr_placement* placements, size_t count, double dt);
+
+/* Does nothing when the generation is not the one on show. */
+ANR_API void anr_unload(anr_ctx* ctx, uint64_t actor, uint64_t generation);
+
+/* Sets *ctx to NULL. A NULL context, or a pointer to one, is fine. */
+ANR_API void anr_destroy(anr_ctx** ctx);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

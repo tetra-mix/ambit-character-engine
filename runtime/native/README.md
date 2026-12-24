@@ -104,6 +104,14 @@ CMake からは `find_package(ambit_renderer REQUIRED)` と `ambit::ambit_render
 ### 確かめたこと
 
 - Linux の OpenGL（Mesa のソフトウェア描画）、GitHub Actions の macOS の Metal と Windows の Direct3D 11 で、オフスクリーンの描画の画素を検査しています。
+- 同じ時刻と乱数で描いた Web 版（WebGL2）とネイティブ（OpenGL）の画を比べると、違いは輪郭のアンチエイリアスがほとんどです（メガネをかけた 1 体、400×400）。
+- 透過窓の見本を Apple M3・macOS 27.0 で動かしました。2 体、各 20 秒を 1 回ずつ測った目安です。見本のプロセスだけの値で、CPU は 1 コアを 100% とします。GPU と画面の合成は含みません。スリープからの復帰とドラッグは、自動では検査していません。
+
+  | 待機のフレーム数 | CPU | メモリ | フレーム間隔 p95 |
+  |---|---|---|---|
+  | 5 fps | 1.0% | 85 MiB | 200 ms |
+  | 15 fps | 3.0% | 84 MiB | 69 ms |
+  | 30 fps | 5.6% | 84 MiB | 35 ms |
 - Windows の窓（`anr_surface_window`）は、コンパイルだけで、動かしていません。Linux の窓はありません。
 
 ## ライセンス

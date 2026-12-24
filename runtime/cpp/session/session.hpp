@@ -19,6 +19,8 @@ inline constexpr size_t kMaxAssetBytes = 64u << 20;
 
 /** What a host says about a model, next to the bytes of the GLB. */
 struct ModelDescription {
+  /** The names of the expressions the character adds. The first one has the number kFaceCount. */
+  std::vector<std::string> expressions;
   std::vector<Binding> bindings;
   std::vector<AnchorSpec> anchors;
   MotionConfig config;
@@ -87,7 +89,11 @@ class Session {
 
   void setActivity(Activity activity);
   PlayResult play(Motion motion, float speed, float intensity) { return controller_.play(motion, speed, intensity); }
-  bool setExpression(int face, std::optional<float> weight) { return controller_.setExpression(face, weight); }
+  /**
+   * Holds an expression at a weight, or lets go of it. A standard one goes back to what the motions do, one of the character's
+   * own to 0. False when the model does not have it.
+   */
+  bool setExpression(int face, std::optional<float> weight);
   void setProfile(const Profile& profile) { controller_.setProfile(profile); }
   bool interact(const std::optional<Group>& group) { return controller_.interact(group); }
   void setPointer(float yaw, float pitch) { controller_.setPointer(yaw, pitch); }
@@ -95,7 +101,7 @@ class Session {
   void setHalted(bool halted);
   void setReducedMotion(bool reduced);
   bool supports(Motion motion) const { return controller_.supports(motion); }
-  bool supportsExpression(int face) const { return controller_.supportsExpression(face); }
+  bool supportsExpression(int face) const { return face >= 0 && face < kMaxExpressions && (expressions_ & (1u << face)); }
 
   /** Moves the clock on. The host limits the step. */
   void tick(float dt);
@@ -114,6 +120,9 @@ class Session {
   Frame frame_;
   ModelDescription description_;
   std::vector<std::string> anchorNames_;
+  uint32_t expressions_ = 0;
+  /** Of the character's own expressions. */
+  float weights_[kMaxExpressions] = {};
   uint32_t accessoriesVersion_ = 0;
   Extent extent_, extentFrom_, extentTo_;
   float extentT_;

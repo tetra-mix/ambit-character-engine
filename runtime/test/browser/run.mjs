@@ -160,7 +160,7 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/boy/model.glb', { version: 5 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/boy/model.glb', { version: 6 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
@@ -1003,6 +1003,38 @@ test('session: create and loadPackage stop on their signal, and setFps checks it
     return out
   }, PKG)
   assert.deepEqual(result, ['AbortError', 'AbortError', 48, 55, 'RangeError'])
+})
+
+test('config 5: an expression with a name of its own is drawn, comes back after a context loss and ends with the model', async page => {
+  const config = {
+    version: 5,
+    expressions: {
+      blinkLeft: [{ node: 'Eye.L', target: 'Blink' }, { node: 'Glint.L', target: 'Blink' }],
+      wonder: [{ node: 'Eye.R', target: 'Blink' }, { node: 'Glint.R', target: 'Blink' }],
+      pout: [],
+    },
+  }
+  await page.evaluate((model, config) => make('a', { model, config, autoPlay: false }), BOY, config)
+  const rest = await shot(page)
+  assert.deepEqual(await page.evaluate(() => [a.getExpressions(), a.getOwnExpressions(), a.setExpression('pout', 1),
+    a.setExpression('unheard', 1), a.setExpression('wonder', 1)]), [['blinkLeft'], ['wonder'], false, false, true])
+  await sleep(100)
+  const wonder = await shot(page)
+  const changed = await analyze(page, rest, wonder)
+  assert.ok(changed.changedLeft > 50 && changed.changedRight === 0, `changed ${changed.changedLeft} left, ${changed.changedRight} right`)
+  await page.evaluate(async () => {
+    const lost = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
+    lost.loseContext()
+    await new Promise(done => setTimeout(done, 100))
+    lost.restoreContext()
+  })
+  await sleep(300)
+  assert.ok(await shot(page) === wonder, 'the same picture after the context loss')
+  await page.evaluate(() => a.setExpression('wonder', null))
+  await sleep(100)
+  assert.ok(await shot(page) === rest, 'the same picture as at the start')
+  await page.evaluate(m => a.loadModel(m), SPHERE)
+  assert.deepEqual(await page.evaluate(() => [a.getOwnExpressions(), a.setExpression('wonder', 1)]), [[], false])
 })
 
 test('session: an asset with the same ID is swapped while the old one plays its leaving transition', async page => {

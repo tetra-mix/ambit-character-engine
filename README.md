@@ -4,7 +4,7 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 ## 実装
 
-[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（姿勢の計算と、Metal・Direct3D 11・OpenGL での描画）は [runtime/native/](runtime/native/) にあります。設計は [docs/native/Design.md](docs/native/Design.md) です。
+[runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（姿勢の計算と、Metal・Direct3D 11・OpenGL での描画）は [runtime/native/](runtime/native/) にあります。設計は [docs/native/Design.md](docs/native/Design.md)、ランタイム全体の土台と独自の表情は [docs/architecture/Design.md](docs/architecture/Design.md) です。
 
 ## 外部の AI でキャラクターを作る
 

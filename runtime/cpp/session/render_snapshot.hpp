@@ -19,7 +19,8 @@ struct RenderSnapshot {
   /** Goes up by one with every model. A picture of an older generation shows the wrong meshes. */
   uint64_t modelGeneration = 0;
   glm::mat4 root{1.0f};
-  float face[kFaceCount] = {0.0f, 0.0f, 0.0f, 0.0f};
+  /** The weights of the expressions, by the number in Binding::face. */
+  float face[kMaxExpressions] = {};
   std::vector<RenderItem> items;
   /** With the easing towards new accessories already applied. */
   Extent extent;

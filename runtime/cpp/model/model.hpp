@@ -17,7 +17,11 @@ namespace ace {
 inline constexpr size_t kMaxModelBytes = 256u << 20;
 inline constexpr int kMaxMorphsPerPrimitive = 4;
 
+/** The standard expressions and those a character adds. Motions only know the first kFaceCount. */
+inline constexpr int kMaxExpressions = 32;
+
 struct Binding {
+  /** The number of an expression: below kFaceCount a standard one, from there on one of the character's own. */
   int face;
   std::string node;
   std::string target;
@@ -36,6 +40,7 @@ struct Anchor {
 };
 
 struct Morph {
+  /** As in Binding. */
   int face;
   std::vector<float> position;
   std::vector<float> normal;
@@ -67,6 +72,8 @@ struct ModelData {
   /** Of the model before any Shape, so that a character does not move or scale when its shape changes. */
   Frame frame;
   Capabilities caps;
+  /** A bit for every expression that drives something, the standard ones included. */
+  uint32_t expressions = 0;
   std::vector<Anchor> anchors;
   std::vector<std::string> materials;
   /** The names of the morph targets that a Shape can set, each once. */

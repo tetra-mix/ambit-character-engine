@@ -46,6 +46,8 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   description_ = std::move(description);
   description_.fit.height = data.frame.height;
   controller_.setModel(data.caps, description_.config);
+  expressions_ = data.expressions;
+  std::fill(std::begin(weights_), std::end(weights_), 0.0f);
   attachments_.setCharacter(description_.fit);
   anchorNames_ = namesOf(data.anchors);
   std::vector<Warning> warnings;
@@ -126,6 +128,13 @@ void Session::resetBehavior(Activity activity) {
   retarget();
 }
 
+bool Session::setExpression(int face, std::optional<float> weight) {
+  if (!supportsExpression(face)) return false;
+  if (face < kFaceCount) return controller_.setExpression(face, weight);
+  weights_[face] = weight.value_or(0.0f);
+  return true;
+}
+
 void Session::setActivity(Activity activity) {
   controller_.setActivity(activity);
   sync();
@@ -166,6 +175,7 @@ RenderSnapshot Session::snapshot() const {
   s.frameNo = frameNo_;
   s.modelGeneration = generation_;
   s.root = rootMatrix(pose, frame_);
+  std::copy(std::begin(weights_), std::end(weights_), s.face);
   std::copy(std::begin(pose.face), std::end(pose.face), s.face);
   s.items = attachments_.renderItems(pose, frame_);
   s.extent = extent_;

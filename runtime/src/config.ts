@@ -12,6 +12,8 @@ export interface ParsedAnchor {
 export interface ParsedConfig {
   jumpHeight: number
   tiltDegrees: number
+  /** The names of the character's own expressions. The first one has the number after the standard ones. */
+  expressions: string[]
   bindings: { face: number; node: string; target: string }[]
   anchors: ParsedAnchor[]
   profile: CharacterProfile
@@ -21,6 +23,8 @@ export interface ParsedConfig {
 
 const LIMITS = { jumpHeight: [0, 0.3, 0.15], tiltDegrees: [0, 30, 16] } as const
 const MAX_ANCHORS = 32
+/** As kMaxExpressions in model.hpp, less the standard ones. */
+const MAX_OWN_EXPRESSIONS = 32 - EXPRESSIONS.length
 const MAX_MEASUREMENTS = 32
 const MAX_OVERRIDES = 64
 const check: Check = new Check('INVALID_CONFIG')
@@ -83,19 +87,25 @@ export function parseConfig(value: unknown): ParsedConfig {
   if (value === undefined) value = { version: 1 }
   const config = check.record(value, 'config',
     ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides'])
-  if (![1, 2, 3, 4].includes(config.version as number)) check.fail('config.version must be 1, 2, 3 or 4')
+  if (![1, 2, 3, 4, 5].includes(config.version as number)) check.fail('config.version must be 1, 2, 3, 4 or 5')
   const version = config.version as number
   if (version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
   if (version < 3 && config.profile !== undefined) check.fail('config.profile needs config.version 3 or later')
   for (const key of ['measurements', 'accessoryOverrides'] as const) {
-    if (version < 4 && config[key] !== undefined) check.fail(`config.${key} needs config.version 4`)
+    if (version < 4 && config[key] !== undefined) check.fail(`config.${key} needs config.version 4 or later`)
   }
 
+  const own: string[] = []
   const bindings: ParsedConfig['bindings'] = []
   if (config.expressions !== undefined) {
-    const allowed = version >= 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2)
+    if (version >= 5 && isRecord(config.expressions)) {
+      own.push(...Object.keys(config.expressions).filter(key => !EXPRESSIONS.includes(key as Expression)))
+      for (const name of own) check.text(name, `the expression name ${JSON.stringify(name)}`, NAME)
+      if (own.length > MAX_OWN_EXPRESSIONS) check.fail(`config.expressions has more than ${MAX_OWN_EXPRESSIONS} names of its own`)
+    }
+    const allowed = version >= 3 ? [...EXPRESSIONS, ...own] : EXPRESSIONS.slice(0, 2)
     const expressions = check.record(config.expressions, 'config.expressions', allowed)
-    allowed.forEach((key: Expression, face) => {
+    allowed.forEach((key, face) => {
       const list = expressions[key]
       if (list === undefined) return
       if (!Array.isArray(list)) check.fail(`config.expressions.${key} must be an array`)
@@ -115,6 +125,7 @@ export function parseConfig(value: unknown): ParsedConfig {
   return {
     jumpHeight: number('jumpHeight'),
     tiltDegrees: number('tiltDegrees'),
+    expressions: own,
     bindings,
     anchors: config.anchors === undefined ? [] : parseAnchors(config.anchors),
     profile: config.profile === undefined ? {} : parseConfigProfile(config.profile),

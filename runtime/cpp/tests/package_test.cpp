@@ -91,7 +91,10 @@ TEST("package: what the config and the manifest may hold") {
   CHECK(has(why("{"), "not valid JSON"));
   CHECK(has(why("[]"), "must be an object"));
   CHECK(has(why(character(R"(, "extra": 1)")), "unknown key \"extra\""));
-  CHECK(has(why(character(R"(, "config": {"version": 5})")), "config.version"));
+  CHECK(has(why(character(R"(, "config": {"version": 6})")), "config.version"));
+  CHECK(why(character(R"(, "config": {"version": 5, "expressions": {"smile": [], "blinkLeft": []}})")) == "");
+  CHECK(has(why(character(R"(, "config": {"version": 4, "expressions": {"smile": []}})")), "unknown key"));
+  CHECK(has(why(character(R"(, "config": {"version": 5, "expressions": {"big smile": []}})")), "expression name"));
   CHECK(has(why(character(R"(, "config": {"version": 1, "anchors": {}})")), "version 2 or later"));
   CHECK(has(why(character(R"(, "config": {"version": 3, "measurements": {}})")), "version 4"));
   CHECK(has(why(character(R"(, "config": {"version": 2, "expressions": {"browLeft": []}})")), "unknown key"));
@@ -106,6 +109,17 @@ TEST("package: what the config and the manifest may hold") {
   CHECK(has(why(accessory(R"(, "followMode": "loose")"), true), "followMode"));
   CHECK(has(why(accessory(R"(, "transform": {"scale": [0, 1, 1]})"), true), "above 0"));
   CHECK(has(why(accessory(R"(, "fit": {"measurement": "a", "reference": 1})"), true), "referenceHeight"));
+}
+
+TEST("package: expressions with names of their own are numbered after the standard ones") {
+  Directory dir;
+  dir.write("p.json", character(R"(, "config": {"version": 5, "expressions": {
+    "smile": [{"node": "Head", "target": "Smile"}], "browLeft": [{"node": "Head", "target": "Brow"}]}})"));
+  const ModelDescription d = readCharacterPackage(dir.path / "p.json").description;
+  CHECK(d.expressions == std::vector<std::string>{"smile"});
+  CHECK(d.bindings.size() == 2);
+  CHECK(d.bindings[0].face == 2 && d.bindings[0].target == "Brow");
+  CHECK(d.bindings[1].face == kFaceCount && d.bindings[1].target == "Smile");
 }
 
 TEST("package: a file must stay inside the directory of the manifest") {

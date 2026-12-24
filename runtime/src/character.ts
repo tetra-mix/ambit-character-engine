@@ -1,12 +1,16 @@
 import { Accessories } from './accessories.js'
+import { Appearance, type Outfit } from './appearance.js'
 import { Behaviors, activityIndex } from './behaviors.js'
 import { parseConfig, type ParsedConfig } from './config.js'
+import { parseCustomization } from './customization.js'
+import { get } from './fetch.js'
 import { Interactions } from './interactions.js'
-import { checkFinalUrl, manifestUrl, parseCharacterManifest, readManifest } from './package.js'
+import { manifestUrl, parseCharacterManifest, readManifest } from './package.js'
+import { PartLibrary } from './parts.js'
 import { ProfileLayers, parseProfile } from './profile.js'
 import {
   ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
-  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type Config, type Expression,
+  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type Config, type Customization, type Expression,
   type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
 import { Runtime, type Warning } from './wasm.js'
@@ -39,22 +43,15 @@ function inRange(value: unknown, min: number, max: number, what: string): number
   return value
 }
 
-async function get(url: string, signal?: AbortSignal, within?: URL): Promise<Response> {
-  let response: Response
-  try {
-    response = await fetch(url, { signal })
-  } catch (error) {
-    if (signal?.aborted) throw error
-    throw new CharacterError('FETCH_FAILED', `Could not fetch ${url}`, { cause: error })
-  }
-  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
-  if (within) checkFinalUrl(response.url, within)
-  return response
-}
-
 interface Source {
   bytes: ArrayBuffer
   config: ParsedConfig
+  customization?: Customization
+}
+interface Prepared {
+  source: Source
+  library: PartLibrary
+  outfit: Outfit
 }
 
 async function fetchSource(model: Model, config: Config | undefined, signal?: AbortSignal): Promise<Source> {
@@ -83,8 +80,14 @@ async function fetchPackage(input: unknown, signal?: AbortSignal): Promise<Sourc
   } else {
     config = parseConfig(manifest.config)
   }
+  let customization: Customization | undefined
+  if (manifest.customization !== undefined) {
+    const { customization: c } = manifest
+    const value = typeof c === 'string' ? await readManifest(await get(c, signal, url), c) : c
+    customization = parseCustomization(value, manifest.id)
+  }
   const bytes = await (await get(manifest.model, signal, url)).arrayBuffer()
-  return { bytes, config }
+  return { bytes, config, customization }
 }
 
 async function fetchModel(model: Model, signal?: AbortSignal): Promise<ArrayBuffer> {
@@ -116,10 +119,12 @@ export class Character {
   readonly appearance: AppearanceController
   readonly interactions: InteractionController
   readonly #accessories: Accessories
+  readonly #appearance: Appearance
   readonly #interactions: Interactions
   readonly #profile = new ProfileLayers()
   readonly #runtime: Runtime
   readonly #canvas: HTMLCanvasElement
+  #library: PartLibrary
   #minFrameMs: number
   readonly #listeners = new Set<(event: RuntimeEvent) => void>()
   readonly #stopped = new Set<StopReason>()
@@ -134,8 +139,9 @@ export class Character {
   #halted: boolean | undefined
   #load: AbortController | undefined
 
-  private constructor(runtime: Runtime, canvas: HTMLCanvasElement, fps: 30 | 60) {
+  private constructor(runtime: Runtime, canvas: HTMLCanvasElement, fps: 30 | 60, library: PartLibrary) {
     this.#runtime = runtime
+    this.#library = library
     this.#canvas = canvas
     this.#minFrameMs = frameInterval(fps)
     const alive = () => this.#alive()
@@ -162,10 +168,16 @@ export class Character {
       },
     })
     this.accessories = this.#accessories
-    this.appearance = {
-      export: () => this.#accessories.exportAppearance(),
-      apply: preset => this.#accessories.applyAppearance(preset),
-    }
+    this.#appearance = new Appearance(runtime, this.#accessories, library, {
+      alive,
+      changed,
+      lost: () => this.#stopped.has('lost'),
+      warn: (code, message) => {
+        this.#queue.push({ type: 'warning', code, message })
+        this.#flush()
+      },
+    })
+    this.appearance = this.#appearance
     this.behaviors = new Behaviors(runtime, this.#accessories, alive, changed)
     this.#interactions = new Interactions(runtime, canvas, {
       alive,
@@ -181,7 +193,8 @@ export class Character {
 
   static async create(options: Options): Promise<Character> {
     const {
-      canvas, model, config, package: pkg, autoPlay = true, fps = 60, assets = [], behaviors = {}, profile = {}, signal,
+      canvas, model, config, package: pkg, autoPlay = true, fps = 60, assets = [], behaviors = {}, profile = {},
+      catalog, appearance, signal,
     } = options ?? ({} as Options)
     if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('canvas must be an HTMLCanvasElement')
     if (pkg !== undefined && (model !== undefined || config !== undefined)) {
@@ -199,7 +212,9 @@ export class Character {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
     if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
 
+    const library = new PartLibrary(catalog)
     const source = pkg === undefined ? await fetchSource(model!, config, signal) : await fetchPackage(pkg, signal)
+    const outfit = await library.prepare(source.customization, appearance, signal)
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const runtime = await Runtime.create(gl, seed)
     if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
@@ -207,21 +222,22 @@ export class Character {
       runtime.destroy()
       throw signal.reason
     }
-    const outcome = runtime.load(source.bytes, source.config)
-    if (!outcome.ok) {
+    const character = new Character(runtime, canvas, fps, library)
+    let warnings: Warning[]
+    try {
+      warnings = character.#show({ source, library, outfit })
+    } catch (error) {
       runtime.destroy()
-      throw new CharacterError(outcome.code, outcome.message)
+      throw error
     }
-
-    const character = new Character(runtime, canvas, fps)
     character.#profile.created = created
-    character.#profile.model = source.config.profile
     character.#applyProfile()
     const cancel = () => character.destroy()
     signal?.addEventListener('abort', cancel)
     try {
       await Promise.all(assets.map(a => character.accessories.preload(a)))
       signal?.throwIfAborted()
+      if (appearance) character.#appearance.wear(appearance)
       for (const [activity, definition] of Object.entries(behaviors)) {
         character.behaviors.override(activity as Activity, definition!)
       }
@@ -231,7 +247,7 @@ export class Character {
     } finally {
       signal?.removeEventListener('abort', cancel)
     }
-    character.#queue.push(...warningsToEvents(outcome.warnings))
+    character.#queue.push(...warningsToEvents(warnings))
     character.#watch()
     if (!autoPlay) character.#stopped.add('sdk')
     character.#applyStop()
@@ -241,15 +257,17 @@ export class Character {
   }
 
   loadModel(model: Model, config?: Config, options: LoadOptions = {}): Promise<void> {
-    return this.#swap(signal => fetchSource(model, config, signal), options.signal)
+    return this.#swap(signal => fetchSource(model, config, signal), options)
   }
 
   loadPackage(url: string, options: LoadOptions = {}): Promise<void> {
-    return this.#swap(signal => fetchPackage(url, signal), options.signal)
+    return this.#swap(signal => fetchPackage(url, signal), options)
   }
 
-  async #swap(fetchIt: (signal: AbortSignal) => Promise<Source>, outer?: AbortSignal): Promise<void> {
+  async #swap(fetchIt: (signal: AbortSignal) => Promise<Source>, options: LoadOptions): Promise<void> {
     this.#alive()
+    const { signal: outer, catalog } = options
+    const library = catalog === undefined ? this.#library : new PartLibrary(catalog)
     outer?.throwIfAborted()
     this.#load?.abort(abortError('A newer loadModel or loadPackage call replaced this one.'))
     const controller = new AbortController()
@@ -257,21 +275,31 @@ export class Character {
     const { signal } = controller
     const cancel = () => controller.abort(outer!.reason)
     outer?.addEventListener('abort', cancel)
-    let source: Source
+    let next: Prepared
     try {
-      source = await fetchIt(signal)
+      const source = await fetchIt(signal)
+      next = { source, library, outfit: await library.prepare(source.customization, undefined, signal) }
     } finally {
       outer?.removeEventListener('abort', cancel)
       if (this.#load === controller && !signal.aborted) this.#load = undefined
     }
     if (signal.aborted) throw signal.reason
+    const warnings = this.#show(next)
+    this.#applyProfile()
+    this.#queue.push(...warningsToEvents(warnings))
+    this.#requestDraw()
+    this.#flush()
+  }
+
+  /** Replaces the model and dresses it before anything is drawn. */
+  #show({ source, library, outfit }: Prepared): Warning[] {
+    const parts = this.#appearance.load(outfit)
     const outcome = this.#runtime.load(source.bytes, source.config)
     if (!outcome.ok) throw new CharacterError(outcome.code, outcome.message)
     this.#profile.model = source.config.profile
-    this.#applyProfile()
-    this.#queue.push(...warningsToEvents(outcome.warnings))
-    this.#requestDraw()
-    this.#flush()
+    this.#library = library
+    this.#appearance.reset(source.customization ?? null, source.config.measurements, library, outfit, parts)
+    return [...outcome.warnings, ...parts.warnings]
   }
 
   setProfile(profile: CharacterProfile): void {
@@ -381,6 +409,7 @@ export class Character {
     this.#destroying = true
     this.#load?.abort(abortError('The character was destroyed.'))
     this.#interactions.destroy()
+    this.#appearance.destroy()
     this.#accessories.destroy()
     this.#runtime.stop()
     this.#queue.push(...this.#runtime.takeEvents())

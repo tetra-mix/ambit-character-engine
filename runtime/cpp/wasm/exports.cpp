@@ -1,5 +1,6 @@
 #include <emscripten/emscripten.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -47,6 +48,28 @@ struct GpuAsset {
   bool uploaded;
 };
 
+constexpr size_t kMaxParts = 32;
+
+/** A part that is loaded. It has meshes once it is worn. */
+struct PartAsset {
+  int handle;
+  Glb glb;
+  PartDescription description;
+  std::vector<std::string> targets;
+  GpuModel gpu;
+  bool uploaded = false;
+  /** In the shape of the current look. */
+  std::optional<Part> info;
+};
+
+/** What the host puts together before ace_look_commit. */
+struct Look {
+  std::vector<int> parts;
+  Shape shape;
+  std::vector<NamedColor> colors;
+  std::vector<std::pair<std::string, float>> measurements;
+};
+
 struct Instance {
   explicit Instance(uint32_t seed) : session(seed, [this](int handle) { release(handle); }) {}
   ~Instance() {
@@ -56,6 +79,29 @@ struct Instance {
       renderer.release(a.gpu);
       free(a.glb.bytes);
     }
+    for (PartAsset& p : parts) dispose(p);
+  }
+
+  void dispose(PartAsset& p) {
+    renderer.release(p.gpu);
+    free(p.glb.bytes);
+  }
+
+  PartAsset* part(int handle) {
+    for (PartAsset& p : parts) {
+      if (p.handle == handle) return &p;
+    }
+    return nullptr;
+  }
+
+  /** Lets go of the loaded parts that are not in `handles`. */
+  void keepParts(const std::vector<int>& handles) { dropParts(handles, false); }
+  void dropParts(const std::vector<int>& handles, bool listed) {
+    std::erase_if(parts, [&](PartAsset& p) {
+      if ((std::find(handles.begin(), handles.end(), p.handle) != handles.end()) != listed) return false;
+      dispose(p);
+      return true;
+    });
   }
 
   GpuAsset* asset(int handle) {
@@ -78,6 +124,11 @@ struct Instance {
   GpuModel gpu;
   Glb glb;
   std::vector<GpuAsset> assets;
+  std::vector<PartAsset> parts;
+  std::vector<std::string> targets;
+  PartDescription pendingPart;
+  int nextPart = 1;
+  Look look, stagedLook;
 
   ModelDescription pending;
   Inspection inspection;
@@ -90,8 +141,9 @@ struct Instance {
   std::vector<float> encoded;
 };
 
-int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, GpuModel& gpu, ModelData& data) {
-  LoadResult r = loadModel(glb.bytes, glb.size, description.bindings, data, description.anchors);
+int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, GpuModel& gpu, ModelData& data,
+             const Shape& shape = {}) {
+  LoadResult r = loadModel(glb.bytes, glb.size, description.bindings, data, description.anchors, shape);
   in->message = r.message;
   for (Warning& w : r.warnings) in->warnings.push_back(std::move(w));
   if (r.status != LoadStatus::Ok) return statusOf(r.status);
@@ -99,6 +151,85 @@ int loadInto(Instance* in, const Glb& glb, const ModelDescription& description, 
     in->message = "the model could not be uploaded to the GPU";
     return kGpuFailed;
   }
+  return kOk;
+}
+
+/** True when a model with these morph targets looks different in the other shape. */
+bool reshapes(const std::vector<std::string>& targets, const Shape& a, const Shape& b) {
+  auto weight = [](const Shape& s, const std::string& name) {
+    for (const auto& [n, w] : s) {
+      if (n == name) return std::optional(w);
+    }
+    return std::optional<float>();
+  };
+  return std::any_of(targets.begin(), targets.end(), [&](const std::string& t) { return weight(a, t) != weight(b, t); });
+}
+
+/** Works the staged look out completely before anything of the old one is given up. `lost`: the context is, so nothing can be uploaded. */
+int commitLook(Instance* in, bool lost) {
+  Look next = std::exchange(in->stagedLook, {});
+  struct Fresh {
+    PartAsset* part;
+    GpuModel gpu;
+    bool uploaded;
+    Part info;
+  };
+  std::vector<Fresh> fresh;
+  std::optional<ModelData> base;
+  GpuModel gpu;
+  auto giveUp = [&](int status) {
+    in->renderer.release(gpu);
+    for (Fresh& f : fresh) in->renderer.release(f.gpu);
+    return status;
+  };
+  auto build = [&](const Glb& glb, const std::vector<Binding>& bindings, const std::vector<AnchorSpec>& anchors, ModelData& data,
+                   GpuModel& out, bool& uploaded) {
+    LoadResult r = loadModel(glb.bytes, glb.size, bindings, data, anchors, next.shape);
+    in->message = r.message;
+    if (r.status != LoadStatus::Ok) return statusOf(r.status);
+    uploaded = in->renderer.upload(data, out);
+    if (uploaded || lost) return int(kOk);
+    in->message = "the model could not be uploaded to the GPU";
+    return int(kGpuFailed);
+  };
+
+  if (reshapes(in->targets, in->look.shape, next.shape)) {
+    bool uploaded = false;
+    const ModelDescription& d = in->session.description();
+    if (int status = build(in->glb, d.bindings, d.anchors, base.emplace(), gpu, uploaded)) return giveUp(status);
+  }
+  std::vector<Part> parts;
+  for (int handle : next.parts) {
+    PartAsset* p = in->part(handle);
+    if (!p) return giveUp(kUnknownAsset);
+    if (p->info && !reshapes(p->targets, in->look.shape, next.shape)) {
+      parts.push_back(*p->info);
+      continue;
+    }
+    fresh.push_back({p, {}, false, {}});
+    Fresh& f = fresh.back();
+    ModelData data;
+    if (int status = build(p->glb, p->description.bindings, {}, data, f.gpu, f.uploaded)) return giveUp(status);
+    f.info = makePart(handle, data, p->description, in->session.frame());
+    parts.push_back(f.info);
+  }
+
+  if (base) {
+    std::swap(in->gpu, gpu);
+    in->renderer.release(gpu);
+    in->session.setShape(*base);
+  }
+  for (Fresh& f : fresh) {
+    in->renderer.release(f.part->gpu);
+    f.part->gpu = std::move(f.gpu);
+    f.part->uploaded = f.uploaded;
+    f.part->info = std::move(f.info);
+  }
+  if (next.measurements != in->look.measurements) in->session.setMeasurements(next.measurements);
+  in->session.setParts(std::move(parts));
+  in->session.setColors(next.colors);
+  in->keepParts(next.parts);
+  in->look = std::move(next);
   return kOk;
 }
 
@@ -161,6 +292,12 @@ EMSCRIPTEN_KEEPALIVE int ace_inspected_material_count(Instance* in) { return int
 EMSCRIPTEN_KEEPALIVE const char* ace_inspected_material_name(Instance* in, int i) {
   return in->inspection.materials[size_t(i)].c_str();
 }
+EMSCRIPTEN_KEEPALIVE int ace_inspected_target_count(Instance* in) { return int(in->inspection.targets.size()); }
+EMSCRIPTEN_KEEPALIVE const char* ace_inspected_target_name(Instance* in, int i) {
+  return in->inspection.targets[size_t(i)].c_str();
+}
+EMSCRIPTEN_KEEPALIVE int ace_inspected_node_count(Instance* in) { return int(in->inspection.nodes.size()); }
+EMSCRIPTEN_KEEPALIVE const char* ace_inspected_node_name(Instance* in, int i) { return in->inspection.nodes[size_t(i)].c_str(); }
 EMSCRIPTEN_KEEPALIVE float ace_inspected_height(Instance* in) { return in->inspection.height; }
 
 EMSCRIPTEN_KEEPALIVE void ace_destroy(Instance* in) { delete in; }
@@ -205,6 +342,11 @@ EMSCRIPTEN_KEEPALIVE int ace_load(Instance* in, uint8_t* bytes, size_t size) {
   free(in->glb.bytes);
   in->gpu = std::move(gpu);
   in->glb = glb;
+  // Parts that were loaded for the new model and are not worn yet stay.
+  in->dropParts(in->look.parts, true);
+  in->look = {};
+  in->look.measurements = in->pending.fit.measurements;
+  in->targets = data.targets;
   for (Warning& w : in->session.setModel(data, in->pending)) in->warnings.push_back(std::move(w));
   return kOk;
 }
@@ -213,15 +355,27 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   in->renderer.forget();
   in->gpu = {};
   for (GpuAsset& a : in->assets) a.gpu = {};
+  for (PartAsset& p : in->parts) {
+    p.gpu = {};
+    p.uploaded = false;
+  }
   in->session.resetDynamics();
   if (!in->renderer.init()) return kGpuFailed;
   ModelData data;
   in->warnings.clear();
-  int status = loadInto(in, in->glb, in->session.description(), in->gpu, data);
+  int status = loadInto(in, in->glb, in->session.description(), in->gpu, data, in->look.shape);
   in->warnings.clear();
   if (status != kOk) return status;
   for (GpuAsset& a : in->assets) {
     if (!uploadAsset(in, a)) return kGpuFailed;
+  }
+  for (int handle : in->look.parts) {
+    PartAsset& p = *in->part(handle);
+    ModelData part;
+    status = loadInto(in, p.glb, {p.description.bindings, {}, {}, {}}, p.gpu, part, in->look.shape);
+    in->warnings.clear();
+    if (status != kOk) return status;
+    p.uploaded = true;
   }
   return kOk;
 }
@@ -249,6 +403,56 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
   in->assets.push_back(std::move(a));
   return handle;
 }
+
+EMSCRIPTEN_KEEPALIVE void ace_part_begin(Instance* in) { in->pendingPart = {}; }
+
+EMSCRIPTEN_KEEPALIVE void ace_part_bind(Instance* in, int face, const char* node, const char* target) {
+  in->pendingPart.bindings.push_back({face, node, target});
+}
+
+EMSCRIPTEN_KEEPALIVE void ace_part_cover(Instance* in, const char* slot, const char* node, int show) {
+  std::vector<Cover>& under = in->pendingPart.under;
+  if (under.empty() || under.back().slot != slot) under.push_back({slot, {}, {}});
+  (show ? under.back().show : under.back().hide).push_back(node);
+}
+
+/** Checks a part and keeps its bytes. Returns the handle, or minus the status. The next commit drops it when it is not in it. */
+EMSCRIPTEN_KEEPALIVE int ace_part_load(Instance* in, uint8_t* bytes, size_t size) {
+  ModelData data;
+  LoadResult r = size > kMaxAssetBytes ? LoadResult{LoadStatus::UnsupportedModel, "part is larger than 64 MB", {}}
+                                       : loadModel(bytes, size, in->pendingPart.bindings, data);
+  in->message = r.message;
+  for (Warning& w : r.warnings) in->warnings.push_back(std::move(w));
+  int status = statusOf(r.status);
+  if (status == kOk && in->parts.size() >= kMaxParts) {
+    in->message = "more than 32 parts are loaded";
+    status = kLimitExceeded;
+  }
+  if (status != kOk) {
+    free(bytes);
+    return -status;
+  }
+  in->parts.push_back({in->nextPart++, {bytes, size}, std::move(in->pendingPart), std::move(data.targets), {}, false, {}});
+  in->pendingPart = {};
+  return in->parts.back().handle;
+}
+
+/** The look is staged part by part and then shown at once by ace_look_commit. What is not staged is not in it. */
+EMSCRIPTEN_KEEPALIVE void ace_look_begin(Instance* in) { in->stagedLook = {}; }
+EMSCRIPTEN_KEEPALIVE void ace_look_part(Instance* in, int handle) { in->stagedLook.parts.push_back(handle); }
+EMSCRIPTEN_KEEPALIVE void ace_look_shape(Instance* in, const char* target, float weight) {
+  in->stagedLook.shape.push_back({target, weight});
+}
+EMSCRIPTEN_KEEPALIVE void ace_look_color(Instance* in, const char* material, const float* t) {
+  NamedColor c{material, std::nullopt, std::nullopt};
+  if (t[0] >= 0.0f) c.color = glm::vec3(t[0], t[1], t[2]);
+  if (t[3] >= 0.0f) c.opacity = t[3];
+  in->stagedLook.colors.push_back(std::move(c));
+}
+EMSCRIPTEN_KEEPALIVE void ace_look_measurement(Instance* in, const char* name, float value) {
+  in->stagedLook.measurements.push_back({name, value});
+}
+EMSCRIPTEN_KEEPALIVE int ace_look_commit(Instance* in, int lost) { return commitLook(in, lost != 0); }
 
 EMSCRIPTEN_KEEPALIVE float ace_compatibility(Instance* in, int handle, int* status) {
   CompatibilityResult r = in->session.compatibility(handle);
@@ -379,7 +583,13 @@ EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   if (width <= 0 || height <= 0) return;
   const RenderSnapshot frame = in->session.snapshot();
   std::vector<const GpuModel*> meshes{&in->gpu};
-  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face}};
+  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face, frame.materials}};
+  for (const PartItem& r : frame.parts) {
+    PartAsset* p = in->part(r.part);
+    if (!p || !p->uploaded) continue;
+    items.push_back({int(meshes.size()), &p->gpu.looks, frame.root, frame.face, r.materials, &r.hidden});
+    meshes.push_back(&p->gpu);
+  }
   for (const RenderItem& r : frame.items) {
     GpuAsset* a = in->asset(r.asset);
     if (!a || !a->uploaded) continue;

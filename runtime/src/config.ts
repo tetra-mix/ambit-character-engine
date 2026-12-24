@@ -12,7 +12,7 @@ export interface ParsedAnchor {
 export interface ParsedConfig {
   jumpHeight: number
   tiltDegrees: number
-  bindings: { face: number; node: string; target: string }[]
+  bindings: FaceBinding[]
   anchors: ParsedAnchor[]
   profile: CharacterProfile
   measurements: [string, number][]
@@ -25,7 +25,21 @@ const MAX_MEASUREMENTS = 32
 const MAX_OVERRIDES = 64
 const check: Check = new Check('INVALID_CONFIG')
 
-function parseBinding(value: unknown, where: string): Binding {
+export type FaceBinding = { face: number } & Binding
+
+export function parseExpressions(value: unknown, where: string, allowed: readonly Expression[], check: Check): FaceBinding[] {
+  const expressions = check.record(value, where, allowed)
+  const out: FaceBinding[] = []
+  allowed.forEach((key, face) => {
+    const list = expressions[key]
+    if (list === undefined) return
+    if (!Array.isArray(list)) check.fail(`${where}.${key} must be an array`)
+    list.forEach((b, i) => out.push({ face, ...parseBinding(b, `${where}.${key}[${i}]`, check) }))
+  })
+  return out
+}
+
+function parseBinding(value: unknown, where: string, check: Check): Binding {
   const { node, target } = check.record(value, where, ['node', 'target'])
   if (typeof node !== 'string' || node === '') check.fail(`${where}.node must be a non-empty string`)
   if (typeof target !== 'string' || target === '') check.fail(`${where}.target must be a non-empty string`)
@@ -91,17 +105,8 @@ export function parseConfig(value: unknown): ParsedConfig {
     if (version < 4 && config[key] !== undefined) check.fail(`config.${key} needs config.version 4`)
   }
 
-  const bindings: ParsedConfig['bindings'] = []
-  if (config.expressions !== undefined) {
-    const allowed = version >= 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2)
-    const expressions = check.record(config.expressions, 'config.expressions', allowed)
-    allowed.forEach((key: Expression, face) => {
-      const list = expressions[key]
-      if (list === undefined) return
-      if (!Array.isArray(list)) check.fail(`config.expressions.${key} must be an array`)
-      list.forEach((b, i) => bindings.push({ face, ...parseBinding(b, `config.expressions.${key}[${i}]`) }))
-    })
-  }
+  const bindings = config.expressions === undefined ? []
+    : parseExpressions(config.expressions, 'config.expressions', version >= 3 ? EXPRESSIONS : EXPRESSIONS.slice(0, 2), check)
 
   const motion = check.record(config.motion ?? {}, 'config.motion', Object.keys(LIMITS))
   const number = (key: keyof typeof LIMITS) => {

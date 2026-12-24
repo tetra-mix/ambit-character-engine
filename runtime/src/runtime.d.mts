@@ -65,10 +65,24 @@ export interface RuntimeModule {
   _ace_inspect(instance: number, bytes: number, size: number): number
   _ace_inspected_material_count(instance: number): number
   _ace_inspected_material_name(instance: number, index: number): number
+  _ace_inspected_target_count(instance: number): number
+  _ace_inspected_target_name(instance: number, index: number): number
+  _ace_inspected_node_count(instance: number): number
+  _ace_inspected_node_name(instance: number, index: number): number
   _ace_inspected_height(instance: number): number
   _ace_set_materials(instance: number, id: number, materials: number): number
   _ace_asset_material_count(instance: number, asset: number): number
   _ace_asset_material_name(instance: number, asset: number, index: number): number
+  _ace_part_begin(instance: number): void
+  _ace_part_bind(instance: number, face: number, node: number, target: number): void
+  _ace_part_cover(instance: number, slot: number, node: number, show: number): void
+  _ace_part_load(instance: number, bytes: number, size: number): number
+  _ace_look_begin(instance: number): void
+  _ace_look_part(instance: number, handle: number): void
+  _ace_look_shape(instance: number, target: number, weight: number): void
+  _ace_look_color(instance: number, material: number, values: number): void
+  _ace_look_measurement(instance: number, name: number, value: number): void
+  _ace_look_commit(instance: number, lost: number): number
   _ace_anchor_count(instance: number): number
   _ace_anchor_name(instance: number, index: number): number
 }

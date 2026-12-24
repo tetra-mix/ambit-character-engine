@@ -31,6 +31,10 @@ struct Inspection {
   LoadResult result;
   std::vector<std::string> anchors;
   std::vector<std::string> materials;
+  /** The morph targets a Shape can set. */
+  std::vector<std::string> targets;
+  /** The names of the nodes with a mesh. */
+  std::vector<std::string> nodes;
   float height = 0.0f;
 };
 
@@ -55,11 +59,10 @@ class Session {
 
   /** Shows a parsed model. Returns the warnings about anchors that attachments use and the model lacks. */
   std::vector<Warning> setModel(const ModelData& data, ModelDescription description);
-  /**
-   * Puts the same model in another shape: `data` is what loadModel gives for it. The measurements replace those of the
-   * description. Nothing that is playing stops.
-   */
-  void setShape(const ModelData& data, std::vector<std::pair<std::string, float>> measurements);
+  /** Puts the same model in another shape: `data` is what loadModel gives for it. Nothing that is playing stops. */
+  void setShape(const ModelData& data);
+  /** Replaces those of the description. */
+  void setMeasurements(std::vector<std::pair<std::string, float>> measurements);
   /** Replaces all parts. A new model starts without parts, in its own shape and colors. */
   void setParts(std::vector<Part> parts);
   void setColors(std::vector<NamedColor> colors);
@@ -124,6 +127,8 @@ class Session {
 
   void sync();
   void retarget();
+  /** After a change of the look. A model that has not moved yet starts in the right size. */
+  void reframe();
   void recolor();
   Extent targetExtent() const;
 
@@ -145,6 +150,7 @@ class Session {
   float extentT_;
   uint64_t frameNo_ = 0;
   uint64_t generation_ = 0;
+  bool moved_ = false;
 };
 
 }

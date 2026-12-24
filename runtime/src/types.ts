@@ -193,9 +193,67 @@ export interface AppearancePreset {
   version: 1
   accessories: Record<string, AccessoryEquipOptions>
 }
+/** Everything about how a character looks. What is left out has its default, also in a slot, a morph or a material. */
+export interface AppearancePresetV2 {
+  version: 2
+  /** The ID of the character package. */
+  characterId: string
+  /** The ID of a part for each slot, with or without its revision, as in "hair-bob@2". */
+  parts?: Record<string, string | null>
+  morphs?: Record<string, number>
+  materials?: MaterialOverrides
+  accessories: Record<string, AccessoryEquipOptions>
+}
+export interface AppearanceStyle {
+  morphs?: Record<string, number>
+  materials?: MaterialOverrides
+}
+export interface CustomizationSlot { name?: string; default: string | null; required: boolean }
+export interface CustomizationMorph {
+  name?: string
+  /** The morph target, on the character and on every part that has it. */
+  target: string
+  min: number
+  max: number
+  default: number
+  /** What a weight of 1 adds to the measurements of the character. */
+  measurements: Record<string, number>
+}
+export interface CustomizationMaterial { name?: string; material: string; swatches: string[] }
+export interface CustomizationPreset { name?: string; morphs: Record<string, number> }
+/** What can be changed about a character. */
+export interface Customization {
+  characterId: string
+  family: string
+  slots: Record<string, CustomizationSlot>
+  morphs: Record<string, CustomizationMorph>
+  materials: Record<string, CustomizationMaterial>
+  presets: Record<string, CustomizationPreset>
+}
+/** Where the parts are: the ID and the URL of the part.json of each. */
+export interface PartCatalog { parts: Record<string, string> }
+export interface PartInfo {
+  id: string
+  revision: number
+  name?: string
+  family: string
+  slot: string
+  url: string
+  thumbnail?: string
+}
 export interface AppearanceController {
   export(): AppearancePreset
-  apply(preset: AppearancePreset): Promise<void>
+  export(options: { version: 1 }): AppearancePreset
+  export(options: { version: 2 }): AppearancePresetV2
+  apply(preset: AppearancePreset | AppearancePresetV2): Promise<void>
+  /** Null when the package of the character has no customization. */
+  describe(): Customization | null
+  setPart(slot: string, part: string | null): Promise<void>
+  setMorph(key: string, value: number): void
+  /** Null gives the material its own color back. */
+  setMaterial(key: string, override: MaterialOverride | null): void
+  /** Replaces all morphs and materials at once. What is left out has its default. */
+  setStyle(style: AppearanceStyle): void
 }
 export type Model = string | ArrayBuffer
 export type Config = string | CharacterConfig
@@ -206,9 +264,16 @@ interface CommonOptions {
   assets?: (AccessoryAssetOptions | string)[]
   behaviors?: Partial<Record<Activity, BehaviorDefinition>>
   profile?: CharacterProfile
+  /** The URL of a catalog.json, or the parts themselves. Needed for a character with parts. */
+  catalog?: string | PartCatalog
+  appearance?: AppearancePreset | AppearancePresetV2
   signal?: AbortSignal
 }
-export interface LoadOptions { signal?: AbortSignal }
+export interface LoadOptions {
+  signal?: AbortSignal
+  /** Replaces the catalog. Without it the one from before stays. */
+  catalog?: string | PartCatalog
+}
 export type Options = CommonOptions & (
   | { model: Model; config?: Config; package?: never }
   | { package: string; model?: never; config?: never }
@@ -217,8 +282,8 @@ export type Result = 'started' | 'unsupported' | 'blocked'
 export type ErrorCode =
   | 'WEBGL_UNAVAILABLE' | 'FETCH_FAILED' | 'INVALID_MODEL' | 'UNSUPPORTED_MODEL' | 'INVALID_CONFIG' | 'CONTEXT_LOST'
   | 'INVALID_BEHAVIOR' | 'INVALID_ATTACHMENT' | 'UNKNOWN_ASSET' | 'UNKNOWN_ANCHOR' | 'DUPLICATE_ID' | 'LIMIT_EXCEEDED'
-  | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL' | 'INVALID_APPEARANCE'
-export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING' | 'MATERIAL_DUPLICATED'
+  | 'INVALID_PACKAGE' | 'UNKNOWN_MATERIAL' | 'AMBIGUOUS_MATERIAL' | 'INVALID_APPEARANCE' | 'UNKNOWN_PART' | 'INCOMPATIBLE_PART'
+export type WarningCode = 'BINDING_MISSING' | 'ANCHOR_MISSING' | 'MEASUREMENT_MISSING' | 'MATERIAL_DUPLICATED' | 'PART_REVISION' | 'CUSTOMIZATION_MISSING'
 export type RuntimeEvent =
   | { type: 'start'; motion: Motion }
   | { type: 'end'; motion: Motion; reason: 'finished' | 'cancelled' }
@@ -226,7 +291,7 @@ export type RuntimeEvent =
   | { type: 'error'; code: ErrorCode; message: string }
   | { type: 'interaction'; interaction: Interaction }
 
-export type ValidationKind = 'character' | 'accessory' | 'config'
+export type ValidationKind = 'character' | 'accessory' | 'part' | 'config'
 export interface ValidationIssue {
   severity: 'error' | 'warning'
   code: ErrorCode | WarningCode

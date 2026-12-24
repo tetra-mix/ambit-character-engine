@@ -23,6 +23,8 @@ Inspection inspectModel(const uint8_t* bytes, size_t size, const std::vector<Bin
   out.result = loadModel(bytes, size, bindings, data, anchors);
   out.anchors = namesOf(data.anchors);
   out.materials = std::move(data.materials);
+  out.targets = std::move(data.targets);
+  for (const Primitive& p : data.primitives) out.nodes.push_back(p.node);
   out.height = data.frame.height;
   return out;
 }
@@ -56,16 +58,21 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   extent_ = extentFrom_ = extentTo_ = targetExtent();
   extentT_ = kExtentEase;
   generation_++;
+  moved_ = false;
   return warnings;
 }
 
-void Session::setShape(const ModelData& data, std::vector<std::pair<std::string, float>> measurements) {
+void Session::setMeasurements(std::vector<std::pair<std::string, float>> measurements) {
   description_.fit.measurements = measurements;
   attachments_.setMeasurements(std::move(measurements));
+  reframe();
+}
+
+void Session::setShape(const ModelData& data) {
   attachments_.setAnchors(data.anchors);
   shapeExtent_ = extentIn(data, frame_);
   sync();
-  retarget();
+  reframe();
 }
 
 void Session::setParts(std::vector<Part> parts) {
@@ -77,7 +84,14 @@ void Session::setParts(std::vector<Part> parts) {
   }
   controller_.setCapabilities(caps);
   recolor();
+  reframe();
+}
+
+void Session::reframe() {
   retarget();
+  if (moved_) return;
+  extent_ = extentFrom_ = extentTo_;
+  extentT_ = kExtentEase;
 }
 
 void Session::setColors(std::vector<NamedColor> colors) {
@@ -198,6 +212,7 @@ void Session::setReducedMotion(bool reduced) {
 }
 
 void Session::tick(float dt) {
+  moved_ = true;
   controller_.update(dt);
   attachments_.update(dt);
   sync();

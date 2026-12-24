@@ -3,7 +3,7 @@ import {
   CharacterError,
   type AccessoryAssetOptions, type Activity, type AttachmentOptions, type Motion, type Options, type Result, type RuntimeEvent,
 } from '../types.js'
-import { keyOf, normalize, type BehaviorState, type Desired, type Keyed } from './normalize.js'
+import { keyOf, normalize, type BehaviorState, type Desired, type Keyed, type Look } from './normalize.js'
 import { attachmentUses, behaviorUses, difference } from './reconcile.js'
 import type { CharacterSession, CharacterState, SessionFailure, SessionPhase, SessionSnapshot, SessionStep } from './types.js'
 
@@ -11,7 +11,7 @@ const PRELOAD_TRIES = 3
 
 type Setting = 'activity' | 'profile' | 'interactions' | 'fps' | 'paused'
 const SETTINGS: readonly SessionStep[] = ['activity', 'profile', 'interactions', 'fps', 'paused']
-const WORK: readonly SessionStep[] = ['assets', 'behaviors', 'accessories']
+const WORK: readonly SessionStep[] = ['assets', 'appearance', 'behaviors', 'accessories']
 
 interface Deferred {
   promise: Promise<void>
@@ -28,9 +28,15 @@ interface Asset {
   ready: boolean
   done: Promise<void>
 }
+interface Fitting extends Keyed<string | null> {
+  done: Promise<void>
+}
 interface Equip extends Keyed<AttachmentOptions> {
   done: Promise<void>
 }
+
+/** The key of the style a character starts with. */
+const PLAIN = keyOf({ morphs: {}, materials: {} })
 
 const canvases = new WeakMap<HTMLCanvasElement, { session: Session; freed: Promise<void> }>()
 
@@ -77,7 +83,11 @@ export class Session implements CharacterSession {
   #behaviors = new Map<Activity, Keyed<BehaviorState>>()
   #accessories = new Map<string, Keyed<AttachmentOptions | null>>()
 
+  #parts = new Map<string, Keyed<string | null>>()
+  #style = PLAIN
+
   #load: Load | undefined
+  #fittings = new Map<string, Fitting>()
   #equips = new Map<string, Equip>()
   /** Preloads that are no longer wanted but whose ID is not known yet. */
   #strays = new Map<string, Asset>()
@@ -224,7 +234,7 @@ export class Session implements CharacterSession {
     const desired = this.#desired
     await this.#wait(this.#syncSource(character, desired))
     if (outdated()) return
-    await this.#wait(this.#syncAssets(character, desired))
+    await this.#wait([...this.#syncAssets(character, desired), ...this.#syncAppearance(character, desired)])
     if (outdated()) return
     this.#syncBehaviors(character, desired)
     await this.#wait(this.#syncAccessories(character, desired))
@@ -249,7 +259,7 @@ export class Session implements CharacterSession {
       this.#canvasFree = undefined
       abort.signal.throwIfAborted()
       const options = { canvas: this.#canvas!, ...source.value, fps: fps.value, autoPlay: !paused.value, signal: abort.signal }
-      const character = await this.#make(options as Options)
+      const [character, dressed] = await this.#makeDressed(options as Options)
       if (this.#disposed) {
         character.destroy()
         return
@@ -261,6 +271,11 @@ export class Session implements CharacterSession {
         ['fps', fps.key], ['paused', paused.key],
       ])
       for (const held of [this.#assets, this.#behaviors, this.#accessories, this.#equips, this.#strays, this.#retired]) held.clear()
+      this.#undressed()
+      if (dressed) {
+        this.#parts = new Map(dressed.parts)
+        this.#style = dressed.style.key
+      }
       this.#unsubscribe = character.on(event => this.#event(event))
       this.#applySettings()
       this.#publish()
@@ -270,6 +285,29 @@ export class Session implements CharacterSession {
       this.#creating = undefined
       if (this.#disposed) this.#freeCanvas()
     }
+  }
+
+  /** Starts in the wanted look, so that the default one does not flash up. When that fails, the later steps tell why. */
+  async #makeDressed(options: Options): Promise<[Character, Look | undefined]> {
+    const { look } = this.#desired
+    if (look) {
+      const appearance = {
+        version: 2 as const, characterId: look.characterId, accessories: {}, ...look.style.value,
+        parts: Object.fromEntries([...look.parts].map(([slot, part]) => [slot, part.value])),
+      }
+      try {
+        return [await this.#make({ ...options, appearance }), look]
+      } catch (error) {
+        if (options.signal!.aborted) throw error
+      }
+    }
+    return [await this.#make(options), undefined]
+  }
+
+  #undressed() {
+    this.#fittings.clear()
+    this.#parts.clear()
+    this.#style = PLAIN
   }
 
   /** These need no network, so they never wait for a load: activity shows the state of the app. */
@@ -285,6 +323,7 @@ export class Session implements CharacterSession {
       c.interactions.reset()
       if (config) c.interactions.configure(config)
     })
+    if (this.#source === d.source.key) this.#syncStyle(c, d)
     const loaded = this.#source === d.source.key && [...d.assets.keys()].every(key => this.#assets.get(key)?.ready)
     if (loaded) this.#syncBehaviors(c, d)
     this.#set('activity', d.activity, activity => c.setActivity(activity))
@@ -313,12 +352,13 @@ export class Session implements CharacterSession {
       const abort = new AbortController()
       const { signal } = abort
       const loading = value.package !== undefined
-        ? c.loadPackage(value.package, { signal })
+        ? c.loadPackage(value.package, { signal, catalog: value.catalog })
         : c.loadModel(value.model, value.config, { signal })
       const load: Load = { key, abort, done: Promise.resolve() }
       load.done = loading.then(() => {
         if (c !== this.#character) return
         this.#source = key
+        this.#undressed()
         if (this.#load === load) this.#load = undefined
         // The abort came too late and the model was replaced after all.
         if (this.#desired.source.key !== key) this.#kick()
@@ -330,6 +370,67 @@ export class Session implements CharacterSession {
       this.#load = load
     }
     return [this.#load.done]
+  }
+
+  /** Colors and morphs need no network, so an editor can change them while parts are loading. */
+  #syncStyle(c: Character, d: Desired) {
+    const key = d.look?.style.key ?? PLAIN
+    if (this.#style === key || !this.#fits(c, d)) return
+    this.#style = key
+    this.#failures.delete('appearance:style')
+    this.#attempt('appearance', 'style', () => c.appearance.setStyle(d.look?.style.value ?? {}))
+  }
+
+  /** False when the look is for another character. */
+  #fits(c: Character, d: Desired): boolean {
+    if (!d.look) return true
+    const custom = c.appearance.describe()
+    if (custom?.characterId === d.look.characterId) return true
+    if (!this.#failures.has('appearance')) {
+      this.#fail('appearance', new CharacterError('INVALID_APPEARANCE', custom
+        ? `the appearance is for ${d.look.characterId}, not for ${custom.characterId}` : 'this character has no customization'))
+    }
+    return false
+  }
+
+  #syncAppearance(c: Character, d: Desired): Promise<void>[] {
+    if (this.#source !== d.source.key || !this.#fits(c, d)) return []
+    this.#syncStyle(c, d)
+    const wanted = d.look?.parts ?? new Map<string, Keyed<string | null>>()
+    const { remove, apply } = difference(this.#parts, wanted)
+    const work: Promise<void>[] = []
+    const fit = (slot: string, part: Keyed<string | null>, applied: () => void) => {
+      if (this.#failures.has(`appearance:${slot}`)) return
+      const flying = this.#fittings.get(slot)
+      if (flying?.key === part.key) {
+        work.push(flying.done)
+        return
+      }
+      const fitting: Fitting = { ...part, done: Promise.resolve() }
+      this.#fittings.set(slot, fitting)
+      const current = () => {
+        if (this.#fittings.get(slot) !== fitting) return false
+        this.#fittings.delete(slot)
+        return true
+      }
+      fitting.done = c.appearance.setPart(slot, part.value).then(() => {
+        if (current()) applied()
+      }, error => {
+        if (current()) this.#fail('appearance', error, slot)
+      })
+      work.push(fitting.done)
+    }
+    // A slot that is no longer mentioned goes back to its default, also when a part for it is still on its way.
+    for (const slot of new Set([...remove, ...[...this.#fittings.keys()].filter(slot => !wanted.has(slot))])) {
+      const value = c.appearance.describe()?.slots[slot]?.default ?? null
+      fit(slot, { key: `default ${value}`, value }, () => this.#parts.delete(slot))
+    }
+    const redo = [...this.#fittings].filter(([slot, f]) => wanted.has(slot) && wanted.get(slot)!.key !== f.key).map(([slot]) => slot)
+    for (const slot of new Set([...apply, ...redo])) {
+      const part = wanted.get(slot)!
+      fit(slot, part, () => this.#parts.set(slot, part))
+    }
+    return work
   }
 
   #syncAssets(c: Character, d: Desired): Promise<void>[] {

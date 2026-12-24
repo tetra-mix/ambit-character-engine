@@ -115,7 +115,8 @@ TEST("exchanging a part does not stop a motion") {
   CHECK(d.session.play(Motion::LittleHop, 1.0f, 1.0f) == PlayResult::Started);
   d.session.tick(0.1f);
   d.session.setParts({d.part(2, "parts/eyes-flat", {kEyes, {}})});
-  d.session.setShape(doll({{"FaceWidth", 0.5f}}), {{"headWidth", 1.1f}});
+  d.session.setShape(doll({{"FaceWidth", 0.5f}}));
+  d.session.setMeasurements({{"headWidth", 1.1f}});
   d.session.tick(0.1f);
   for (const Event& e : d.session.takeEvents()) CHECK(e.type != EventType::End);
 }
@@ -136,9 +137,11 @@ TEST("tall hair widens the picture but does not scale the character") {
   Dressed d;
   const RenderSnapshot before = d.session.snapshot();
   d.session.setParts({d.part(1, "parts/hair-tall")});
+  const RenderSnapshot first = d.session.snapshot();
   d.session.tick(1.0f);
   const RenderSnapshot after = d.session.snapshot();
   CHECK(after.extent.top > before.extent.top + 0.2f);
+  CHECK_NEAR(after.extent.top, first.extent.top, 1e-6);
   CHECK_NEAR(glm::length(glm::vec3(after.root[0])), glm::length(glm::vec3(before.root[0])), 0.05);
 }
 
@@ -188,7 +191,8 @@ TEST("a shape moves what is worn and scales it with the measurements") {
   spec.anchor = "ear.left";
   d.session.attach(1, spec);
   const glm::mat4 before = d.session.snapshot().items[0].matrix;
-  d.session.setShape(doll({{"FaceWidth", 1.0f}}), {{"headWidth", 1.2f}});
+  d.session.setShape(doll({{"FaceWidth", 1.0f}}));
+  d.session.setMeasurements({{"headWidth", 1.2f}});
   const glm::mat4 after = d.session.snapshot().items[0].matrix;
   CHECK_NEAR(after[3].x - before[3].x, 0.1, 5e-3);
   CHECK_NEAR(glm::length(glm::vec3(after[0])) / glm::length(glm::vec3(before[0])), 1.2, 1e-3);

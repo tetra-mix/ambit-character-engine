@@ -912,7 +912,7 @@ test('v0.4: appearance exports slot equips from assets and applies a preset all 
     const failures = []
     const many = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`s${i}`, { asset: 'hat' }]))
     for (const bad of [
-      { version: 2, accessories: {} },
+      { version: 1, accessories: 3 },
       { version: 1, accessories: { eyewear: { asset: 'monocle' } } },
       { version: 1, accessories: { eyewear: { asset: 'glasses', materials: { Strap: {} } } } },
       { version: 1, accessories: { eyewear: { asset: 'glasses', dynamics: { frequency: 99 } } } },
@@ -1142,6 +1142,153 @@ test('web component: attributes and properties drive one character, and leaving 
     return [...out, errors, el.character, destroyed]
   }, PKG)
   assert.deepEqual(result, [64, 64, 1.5, true, ['TypeError'], null, true])
+})
+
+const DOLL = '/runtime/test/fixtures/packages/doll/character.json'
+const CATALOG = '/runtime/test/fixtures/catalog.json'
+const still = page => page.evaluate(async () => { a.pause(); await new Promise(done => setTimeout(done, 80)) })
+
+test('appearance: parts, colors and a shape change the picture, and blinking still works', async page => {
+  await page.evaluate((pkg, catalog) => make('a', { package: pkg, catalog }), DOLL, CATALOG)
+  await still(page)
+  assert.deepEqual(await page.evaluate(() => a.getExpressions()), ['blinkLeft', 'blinkRight'])
+  const plain = await shot(page, 'doll')
+  const change = async (name, fn, arg) => {
+    await page.evaluate(fn, arg)
+    await still(page)
+    return analyze(page, plain, await shot(page, name))
+  }
+  const wide = await change('doll-wide', () => a.appearance.setMorph('faceWidth', 1))
+  assert.ok(wide.silhouetteDiff > 0.02, `wide ${wide.silhouetteDiff}`)
+  const back = await change(null, () => a.appearance.setMorph('faceWidth', 0))
+  assert.equal(back.changedLeft + back.changedRight, 0, 'a shape leaves no trace')
+  const red = await change('doll-red', () => a.appearance.setMaterial('hair', { color: '#ff0000' }))
+  assert.ok(red.changedLeft > 1000 && red.silhouetteDiff === 0)
+  const tall = await change('doll-tall', () => a.appearance.setPart('hair', 'hair-tall'))
+  assert.ok(tall.silhouetteDiff > 0.02)
+  await page.evaluate(async () => { a.appearance.setMaterial('hair', null); await a.appearance.setPart('hair', 'hair-cap') })
+  const blink = await change('doll-blink', () => a.setExpression('blinkLeft', 1))
+  assert.equal(blink.changedLeft, 0)
+  assert.ok(blink.changedRight > 100)
+})
+
+test('appearance: a saved look comes back the same, also as the first look', async page => {
+  const result = await page.evaluate(async (pkg, catalog, hat) => {
+    await make('a', { package: pkg, catalog, assets: [hat] })
+    await a.appearance.setPart('hair', 'hair-tall')
+    a.appearance.setMorph('faceWidth', -0.5)
+    a.appearance.setMaterial('skin', { color: '#8d5524' })
+    await a.accessories.equip('headwear', { asset: 'hat' })
+    const saved = JSON.parse(JSON.stringify(a.appearance.export({ version: 2 })))
+    await make('b', { package: pkg, catalog, assets: [hat], appearance: saved })
+    const first = JSON.stringify(b.appearance.export({ version: 2 })) === JSON.stringify(saved)
+    await b.appearance.apply({ version: 2, characterId: 'doll', accessories: {} })
+    const plain = b.appearance.export({ version: 2 })
+    await b.appearance.apply(saved)
+    return { saved, first, plain, again: b.appearance.export({ version: 2 }), v1: b.appearance.export() }
+  }, DOLL, CATALOG, ACC + 'hat/accessory.json')
+  assert.deepEqual(result.saved, {
+    version: 2, characterId: 'doll', parts: { hair: 'hair-tall@3', eyes: 'eyes-round@1' }, morphs: { faceWidth: -0.5 },
+    materials: { skin: { color: '#8d5524' } }, accessories: { headwear: { asset: 'hat' } },
+  })
+  assert.equal(result.first, true)
+  assert.deepEqual([result.plain.parts, result.plain.materials, result.plain.accessories], [{ hair: 'hair-cap@1', eyes: 'eyes-round@1' }, {}, {}])
+  assert.deepEqual(result.again, result.saved)
+  assert.deepEqual(result.v1, { version: 1, accessories: { headwear: { asset: 'hat' } } })
+  await sleep(500)
+  await shot(page, 'doll-saved')
+})
+
+test('appearance: what fails leaves the look as it was, and a newer part wins', async page => {
+  const result = await page.evaluate(async (pkg, catalog) => {
+    await make('a', { package: pkg, catalog })
+    const code = async fn => { try { await fn(); return 'ok' } catch (e) { return e.name === 'AbortError' ? e.name : e.code } }
+    const before = JSON.stringify(a.appearance.export({ version: 2 }))
+    const codes = [
+      await code(() => a.appearance.setPart('hair', 'hair-other')),
+      await code(() => a.appearance.setPart('hair', 'nothing')),
+      await code(() => a.appearance.setPart('eyes', null)),
+      await code(() => a.appearance.setMorph('faceWidth', 3)),
+      await code(() => a.appearance.apply({ version: 2, characterId: 'doll', parts: { hair: 'hair-tall' }, accessories: { eyewear: { asset: 'none' } } })),
+    ]
+    const same = JSON.stringify(a.appearance.export({ version: 2 })) === before
+    const old = code(() => a.appearance.setPart('hair', 'hair-tall'))
+    await a.appearance.setPart('hair', null)
+    return { codes, same, old: await old, hair: a.appearance.export({ version: 2 }).parts.hair }
+  }, DOLL, CATALOG)
+  assert.deepEqual(result.codes, ['INCOMPATIBLE_PART', 'UNKNOWN_PART', 'INVALID_APPEARANCE', 'INVALID_APPEARANCE', 'INVALID_APPEARANCE'])
+  assert.deepEqual([result.same, result.old, result.hair], [true, 'AbortError', null])
+})
+
+test('appearance: it survives a lost context, also when it changes meanwhile, and ends with the model', async page => {
+  await page.evaluate((pkg, catalog) => make('a', { package: pkg, catalog }), DOLL, CATALOG)
+  await page.evaluate(async () => {
+    a.pause()
+    await a.appearance.setPart('hair', 'hair-tall')
+    a.appearance.setMorph('faceWidth', 1)
+    a.appearance.setMaterial('hair', { color: '#00ff00' })
+  })
+  await still(page)
+  const before = await shot(page)
+  await page.evaluate(async () => {
+    a.appearance.setMorph('faceWidth', 0)
+    await a.appearance.setPart('hair', 'hair-cap')
+    const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
+    ext.loseContext()
+    await new Promise(done => setTimeout(done, 50))
+    a.appearance.setMorph('faceWidth', 1)
+    await a.appearance.setPart('hair', 'hair-tall')
+    ext.restoreContext()
+    await new Promise(done => setTimeout(done, 200))
+  })
+  await still(page)
+  const after = await analyze(page, before, await shot(page, 'doll-restored'))
+  assert.equal(after.changedLeft + after.changedRight, 0)
+  const boy = await page.evaluate(async pkg => {
+    await a.loadPackage(pkg)
+    let code
+    try { a.appearance.setMorph('faceWidth', 0) } catch (e) { code = e.code }
+    return [a.appearance.describe(), code, a.getExpressions()]
+  }, BOY_PACKAGE)
+  assert.deepEqual(boy, [null, 'INVALID_APPEARANCE', ['blinkLeft', 'blinkRight']])
+})
+
+test('appearance: dragging a morph many times stays fast and does not leak meshes', async page => {
+  const ms = await page.evaluate(async (pkg, catalog) => {
+    await make('a', { package: pkg, catalog })
+    const gl = document.getElementById('a').getContext('webgl2')
+    const live = new Set()
+    const { createBuffer, deleteBuffer } = gl
+    gl.createBuffer = () => { const x = createBuffer.call(gl); live.add(x); return x }
+    gl.deleteBuffer = x => { live.delete(x); deleteBuffer.call(gl, x) }
+    a.appearance.setMorph('faceWidth', 0.01)
+    const count = live.size
+    const start = performance.now()
+    for (let i = 1; i <= 50; i++) a.appearance.setMorph('faceWidth', i / 50)
+    window.leaked = live.size - count
+    return (performance.now() - start) / 50
+  }, DOLL, CATALOG)
+  assert.equal(await page.evaluate(() => leaked), 0)
+  return `${ms.toFixed(1)} ms each`
+})
+
+test('appearance: the session and the element take it as state', async page => {
+  const result = await page.evaluate(async (pkg, catalog) => {
+    defineAmbitCharacter()
+    const el = document.createElement('ambit-character')
+    const ready = new Promise((done, fail) => { el.addEventListener('ambit-ready', done); el.addEventListener('ambit-error', e => fail(e.detail)) })
+    el.src = pkg
+    el.catalog = catalog
+    el.appearance = { version: 2, characterId: 'doll', parts: { hair: 'hair-tall' }, accessories: {} }
+    document.body.append(el)
+    await ready
+    const first = el.character.appearance.export({ version: 2 }).parts.hair
+    el.appearance = { version: 2, characterId: 'doll', morphs: { faceWidth: 1 }, accessories: {} }
+    await new Promise(done => setTimeout(done, 500))
+    const { parts, morphs } = el.character.appearance.export({ version: 2 })
+    return [first, parts.hair, morphs.faceWidth, el.snapshot.phase]
+  }, DOLL, CATALOG)
+  assert.deepEqual(result, ['hair-tall@3', 'hair-cap@1', 1, 'ready'])
 })
 
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null

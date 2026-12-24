@@ -66,7 +66,7 @@ interface Own {
   dynamics?: AttachmentDynamics | null
 }
 
-interface Plan {
+export interface Plan {
   id: string
   asset?: Asset
   model?: string | ArrayBuffer
@@ -438,11 +438,18 @@ export class Accessories implements AccessoryController {
     this.host.alive()
     let plans: Plan[]
     try {
-      plans = this.#planAppearance(preset)
+      const p = check.record(preset, 'preset', ['version', 'accessories'])
+      if (p.version !== 1) check.fail('preset.version must be 1')
+      plans = this.planAppearance(p.accessories)
     } catch (error) {
       if (!(error instanceof CharacterError)) throw error
       throw new CharacterError('INVALID_APPEARANCE', `the preset was rejected: ${error.message}`, { cause: error })
     }
+    this.wear(plans)
+  }
+
+  /** Takes the result of planAppearance, which has checked everything. */
+  wear(plans: Plan[]) {
     for (const [id, request] of [...this.#pending]) {
       if (request.slot !== null) this.#cancel(id, 'appearance.apply() replaced this request.')
     }
@@ -457,11 +464,9 @@ export class Accessories implements AccessoryController {
     this.host.changed()
   }
 
-  #planAppearance(preset: unknown): Plan[] {
-    const p = check.record(preset, 'preset', ['version', 'accessories'])
-    if (p.version !== 1) check.fail('preset.version must be 1')
-    if (!isRecord(p.accessories)) check.fail('preset.accessories must be an object')
-    const entries = Object.entries(p.accessories)
+  planAppearance(accessories: unknown): Plan[] {
+    if (!isRecord(accessories)) check.fail('preset.accessories must be an object')
+    const entries = Object.entries(accessories)
     const kept = [...this.#attachments.values()].filter(a => a.slot === null).length
     if (kept + entries.length > MAX_BASE) {
       throw new CharacterError('LIMIT_EXCEEDED', `the preset and the attachments without a slot come to more than ${MAX_BASE}`)

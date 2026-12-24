@@ -28,6 +28,24 @@ class FakeCharacter {
     this.log = []
     const { log } = this
     this.interactions = { reset: () => { this.interaction = null }, configure: config => { this.interaction = config } }
+    this.fits = options.appearance ? { ...options.appearance.parts } : {}
+    this.style = options.appearance ? { morphs: options.appearance.morphs, materials: options.appearance.materials } : {}
+    this.appearance = {
+      describe: () => world.custom ?? null,
+      setPart: async (slot, part) => {
+        this.fitting?.[slot]?.reject(aborted())
+        const work = world.gate(`part ${part}`)
+        this.fitting = { ...this.fitting, [slot]: work }
+        await work.promise
+        log.push(`part ${slot} ${part}`)
+        this.fits[slot] = part
+      },
+      setStyle: style => {
+        if (style.morphs?.faceWidth > 1) throw coded('INVALID_APPEARANCE')
+        log.push('style')
+        this.style = style
+      },
+    }
     this.behaviors = {
       reset: a => { log.push(`reset ${a}`); delete this.behaviorsSet[a] },
       override: (a, d) => { this.use(d.accessories); log.push(`override ${a}`); this.behaviorsSet[a] = d },
@@ -134,6 +152,8 @@ function setup(initial, options = {}) {
     ...options,
   }
   const make = async o => {
+    world.asked = [...(world.asked ?? []), o.appearance]
+    if (o.appearance && world.badLook) throw coded('UNKNOWN_PART')
     await world.work(`create ${o.package ?? o.model}`, world.deaf ? undefined : o.signal)
     world.live++
     world.most = Math.max(world.most, world.live)
@@ -566,4 +586,90 @@ test('a source must be one thing', () => {
   for (const source of [undefined, {}, { package: 'a', model: 'b' }, { package: 'a', config: {} }]) {
     assert.throws(() => new Session({ source }, () => {}), TypeError)
   }
+})
+
+const custom = { characterId: 'doll', slots: { hair: { default: 'cap', required: false }, eyes: { default: 'round', required: true } } }
+const look = (parts, morphs, extra) => ({ ...A, appearance: { version: 2, characterId: 'doll', parts, morphs, accessories: {}, ...extra } })
+
+test('a character starts in the wanted look, and only what changes is applied later', async () => {
+  const w = world(look({ hair: 'tall' }, { faceWidth: 0.5 }), { custom })
+  await w.session.mount(canvas())
+  assert.deepEqual(w.asked[0].parts, { hair: 'tall' })
+  assert.deepEqual(w.character.log, [])
+  w.session.update(look({ hair: 'tall', eyes: 'flat' }, { faceWidth: 0.5 }))
+  await tick()
+  w.session.update(look({ hair: 'tall', eyes: 'flat' }, { faceWidth: 0.6 }))
+  assert.deepEqual(w.character.log, ['part eyes flat', 'style'])
+  assert.equal(w.character.style.morphs.faceWidth, 0.6)
+  w.session.update(A)
+  await tick()
+  assert.deepEqual(w.character.fits, { hair: 'cap', eyes: 'round' })
+  assert.deepEqual(w.character.style, {})
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('colors do not wait for a part, and the last of several parts wins', async () => {
+  const w = world(look({}), { custom })
+  await w.session.mount(canvas())
+  w.held.add('part a')
+  w.session.update(look({ hair: 'a' }))
+  await tick()
+  w.session.update(look({ hair: 'a' }, { faceWidth: 1 }))
+  assert.equal(w.character.style.morphs.faceWidth, 1)
+  w.session.update(look({ hair: 'b' }, { faceWidth: 1 }))
+  await tick()
+  assert.equal(w.character.fits.hair, 'b')
+  assert.deepEqual(failures(w), [])
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('a part that is taken back while it loads leaves the default', async () => {
+  const w = world(look({}), { custom })
+  await w.session.mount(canvas())
+  w.held.add('part a')
+  w.session.update(look({ hair: 'a' }))
+  await tick()
+  w.session.update(look({}))
+  await tick()
+  assert.equal(w.character.fits.hair, 'cap')
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('one bad part does not keep the rest of the look away', async () => {
+  const w = world(look({ hair: 'none', eyes: 'flat' }, { faceWidth: 1 }), { custom, badLook: true, failing: new Map([['part none', coded('UNKNOWN_PART')]]) })
+  await w.session.mount(canvas())
+  assert.equal(w.character.fits.eyes, 'flat')
+  assert.equal(w.character.style.morphs.faceWidth, 1)
+  assert.deepEqual(failures(w), [['appearance', 'hair', 'UNKNOWN_PART']])
+  w.session.update(look({ hair: 'tall', eyes: 'flat' }, { faceWidth: 1 }))
+  await tick()
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('a rejected style is reported and a good one clears it', async () => {
+  const w = world(look({}), { custom })
+  await w.session.mount(canvas())
+  w.session.update(look({}, { faceWidth: 2 }))
+  assert.deepEqual(w.session.getSnapshot().failures.map(f => [f.step, f.key]), [['appearance', 'style']])
+  w.session.update(look({}, { faceWidth: 1 }))
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('a look for another character is not applied, and is reported once', async () => {
+  const w = world(look({ hair: 'a' }, { faceWidth: 1 }, { characterId: 'cat' }), { custom, badLook: true })
+  await w.session.mount(canvas())
+  assert.deepEqual(w.character.log, [])
+  assert.deepEqual(failures(w), [['appearance', undefined, 'INVALID_APPEARANCE']])
+  w.session.update(look({ hair: 'a' }))
+  await tick()
+  assert.equal(w.character.fits.hair, 'a')
+  assert.equal(w.session.getSnapshot().phase, 'ready')
+})
+
+test('accessories of the look are worn, and those given directly win', async () => {
+  const accessories = { headwear: { model: 'cap.glb' }, eyewear: { model: 'a.glb' } }
+  const w = world({ ...look({}, {}, { accessories }), accessories: { eyewear: { model: 'b.glb' }, headwear: undefined } }, { custom })
+  await w.session.mount(canvas())
+  assert.equal(w.character.slots.eyewear.model, 'b.glb')
+  assert.equal(w.session.getSnapshot().phase, 'ready')
 })

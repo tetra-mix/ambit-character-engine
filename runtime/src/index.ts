@@ -1,9 +1,11 @@
 export { Character } from './character.js'
 export { createCharacterSession } from './session/session.js'
 export { CharacterError } from './types.js'
+export { listParts } from './parts.js'
 export { validateAsset } from './validate.js'
 export type {
-  AccessoryAssetOptions, AccessoryCompatibility, AccessoryController, AccessoryEquipOptions, AccessoryFit, AppearanceController, AppearancePreset, AttachmentDynamics, BehaviorAccessory, BehaviorPatch,
+  AccessoryAssetOptions, AccessoryCompatibility, AccessoryController, AccessoryEquipOptions, AccessoryFit, AppearanceController, AppearancePreset, AppearancePresetV2, AppearanceStyle, AttachmentDynamics, BehaviorAccessory, BehaviorPatch,
+  Customization, CustomizationMaterial, CustomizationMorph, CustomizationPreset, CustomizationSlot, PartCatalog, PartInfo,
   CompatibilityStatus, Activity, AnchorDefinition, AnimationAction, AnimationGroup,
   AnimationName, AttachmentInfo, AttachmentOptions, AttachmentSource, AttachmentTransition, BehaviorController,
   BehaviorDefinition, Binding, Channel, CharacterConfig, CharacterProfile, Config, ErrorCode, Expression, FollowMode,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, open, symlink, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -47,9 +48,22 @@ async function accessory(manifest, materials = ['Frame', 'Lens']) {
 }
 
 function validate(...args) {
-  return new Promise(done => execFile('node', [CLI, ...args], (error, stdout) =>
-    done({ code: error ? error.code : 0, lines: stdout.trim().split('\n').filter(Boolean) })))
+  return run(...args).then(({ code, stdout }) => ({ code, lines: stdout.trim().split('\n').filter(Boolean) }))
 }
+
+function run(...args) {
+  return new Promise(done => execFile('node', [CLI, ...args], (error, stdout, stderr) => done({ code: error ? error.code : 0, stdout, stderr })))
+}
+
+async function character(extra = {}, model = glb(['Skin'])) {
+  const dir = await mkdtemp(join(tmpdir(), 'ace-validate-'))
+  await mkdir(join(dir, 'pkg'))
+  await writeFile(join(dir, 'pkg', 'model.glb'), model)
+  await writeFile(join(dir, 'pkg', 'character.json'), JSON.stringify({ packageVersion: 1, kind: 'character', id: 'c', model: './model.glb', ...extra }))
+  return { dir, file: join(dir, 'pkg', 'character.json') }
+}
+
+const summary = ({ code, stdout }) => [code, ...JSON.parse(stdout).issues.map(i => `${i.severity} ${i.code}${i.path ? ` ${i.path}` : ''}`)]
 
 test('the shipped accessories fit both test characters', async () => {
   for (const [name, character] of [['hat', 'round'], ['glasses', 'wide'], ['sunglasses', 'round'], ['headphones', 'wide']]) {
@@ -93,4 +107,97 @@ test('a broken model, a bad config and a missing file are errors', async () => {
   assert.equal(result.code, 1)
   assert.deepEqual(result.lines.map(line => line.split(':')[0]), ['error INVALID_CONFIG config', 'error INVALID_MODEL model'])
   assert.equal((await validate(join(dir, 'missing.json'))).lines[0].split(':')[0], 'error FETCH_FAILED')
+})
+
+test('--format json prints the report once, and the exit code is the same as for text', async () => {
+  const good = await character()
+  const fine = await run(good.file, '--format', 'json')
+  assert.deepEqual([fine.code, JSON.parse(fine.stdout), fine.stderr], [0, { kind: 'character', issues: [] }, ''])
+  const bad = await character({ config: { version: 9 } }, 'not a glb')
+  for (const args of [['--format=json', bad.file], [bad.file, '--local-only', '--format', 'json']]) {
+    assert.deepEqual(summary(await run(...args)), [1, 'error INVALID_CONFIG config', 'error INVALID_MODEL model'])
+  }
+  assert.deepEqual((await validate(bad.file)).lines.map(line => line.split(':')[0]), ['error INVALID_CONFIG config', 'error INVALID_MODEL model'])
+})
+
+test('wrong usage and a check that cannot be made exit with 2 and print no report', async () => {
+  const { file } = await character()
+  for (const args of [[], [file, file], [file, '--format', 'xml'], [file, '--format'], [file, '--against'], [file, '--quiet'],
+    [file, '--format', 'json', '--format', 'text'], [file, '--against', file], [file, '--against', file, '--format', 'json']]) {
+    const { code, stdout, stderr } = await run(...args)
+    assert.deepEqual([code, stdout, stderr !== ''], [2, '', true], args.join(' '))
+  }
+})
+
+test('--local-only reads the directory of the input and nothing else', async () => {
+  const { dir, file } = await character()
+  await writeFile(join(dir, 'outside.glb'), glb(['Skin']))
+  await symlink(join(dir, 'outside.glb'), join(dir, 'pkg', 'linked.glb'))
+  await symlink('model.glb', join(dir, 'pkg', 'alias.glb'))
+  await writeFile(join(dir, 'pkg', 'fake.wasm'), 'x')
+  const manifest = async (name, model) => {
+    await writeFile(join(dir, 'pkg', name), JSON.stringify({ packageVersion: 1, kind: 'character', id: 'c', model }))
+    return join(dir, 'pkg', name)
+  }
+  assert.deepEqual(summary(await run(file, '--local-only', '--format', 'json')), [0])
+  assert.deepEqual(summary(await run(await manifest('alias.json', './alias.glb'), '--local-only', '--format', 'json')), [0])
+  const linked = await manifest('linked.json', './linked.glb')
+  assert.deepEqual(summary(await run(linked, '--local-only', '--format', 'json')), [1, 'error FETCH_FAILED model'])
+  assert.deepEqual(summary(await run(linked, '--format', 'json')), [0], 'links are followed without the option')
+
+  const legacy = join(dir, 'pkg', 'accessory.json')
+  await writeFile(legacy, JSON.stringify({ version: 1, id: 'a', model: '../outside.glb', anchor: 'head' }))
+  assert.deepEqual(summary(await run(legacy, '--local-only', '--format', 'json')), [1, 'error FETCH_FAILED model'])
+
+  const worn = await accessory({ anchor: 'head' })
+  assert.deepEqual(summary(await run(worn, '--against', file, '--local-only', '--format', 'json')), [1, 'error UNKNOWN_ANCHOR anchor'])
+
+  let requests = 0
+  const server = createServer((_, res) => { requests++; res.end() })
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  try {
+    const remote = await run(`http://127.0.0.1:${server.address().port}/character.json`, '--local-only', '--format', 'json')
+    assert.deepEqual([...summary(remote), requests], [1, 'error FETCH_FAILED', 0])
+  } finally {
+    server.close()
+  }
+})
+
+test('a file over the limit is refused before it is read', async () => {
+  const { dir, file } = await character()
+  const big = await open(join(dir, 'pkg', 'model.glb'), 'w')
+  await big.truncate(256 * 1024 * 1024 + 1)
+  await big.close()
+  assert.deepEqual(summary(await run(file, '--format', 'json')), [1, 'error UNSUPPORTED_MODEL model'])
+})
+
+test('over HTTP a redirect must stay in the package, and a body without a length is cut at the limit', async () => {
+  const text = (model, extra) => JSON.stringify({ packageVersion: 1, kind: 'character', id: 'c', model, ...extra })
+  const files = {
+    '/pkg/good.json': text('./moved.glb'), '/pkg/model.glb': glb(['Skin']), '/other/model.glb': glb(['Skin']),
+    '/pkg/leaves.json': text('./gone.glb'), '/other/character.json': text('./model.glb'), '/pkg/config.json': text('./model.glb', { config: './endless' }),
+  }
+  const moved = { '/pkg/moved.glb': '/pkg/model.glb', '/pkg/gone.glb': '/other/model.glb', '/pkg/character.json': '/other/character.json' }
+  let sent = 0
+  const server = createServer((req, res) => {
+    if (moved[req.url]) return res.writeHead(302, { location: moved[req.url] }).end()
+    if (files[req.url]) return res.end(files[req.url])
+    if (req.url !== '/pkg/endless') return res.writeHead(404).end()
+    const chunk = Buffer.alloc(64 * 1024, 32)
+    const more = () => { while (!res.destroyed && res.write(chunk)) sent += chunk.length }
+    res.on('drain', more)
+    more()
+  })
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  try {
+    const check = async name => summary(await run(`http://127.0.0.1:${server.address().port}/pkg/${name}`, '--format', 'json'))
+    assert.deepEqual(await check('good.json'), [0])
+    assert.deepEqual(await check('leaves.json'), [1, 'error INVALID_PACKAGE model'])
+    assert.deepEqual(await check('character.json'), [1, 'error INVALID_PACKAGE'])
+    assert.deepEqual(await check('config.json'), [1, 'error INVALID_CONFIG config'])
+    assert.ok(sent < 64 * 1024 * 1024, `${sent} bytes were sent`)
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
 })

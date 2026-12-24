@@ -348,6 +348,11 @@ EMSCRIPTEN_KEEPALIVE void ace_asset_hold(Instance* in, int handle, int held) {
   sync(in);
 }
 
+EMSCRIPTEN_KEEPALIVE void ace_asset_drop_leaving(Instance* in, int handle) {
+  in->attachments.dropLeaving(handle);
+  sync(in);
+}
+
 EMSCRIPTEN_KEEPALIVE int ace_asset_alive(Instance* in, int handle) { return in->attachments.alive(handle); }
 
 EMSCRIPTEN_KEEPALIVE int ace_attach(Instance* in, int id, int asset, const char* anchor, const char* slot, int follow,

@@ -53,6 +53,7 @@ export interface RuntimeModule {
   _ace_has_measurement(instance: number, name: number): number
   _ace_asset_uploaded(instance: number, handle: number): number
   _ace_asset_hold(instance: number, handle: number, held: number): void
+  _ace_asset_drop_leaving(instance: number, handle: number): void
   _ace_asset_alive(instance: number, handle: number): number
   _ace_attach(instance: number, id: number, asset: number, anchor: number, slot: number, follow: number,
     visible: number, transition: number, transform: number): number

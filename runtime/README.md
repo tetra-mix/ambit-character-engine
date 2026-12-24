@@ -1,6 +1,6 @@
 # ambit-character
 
-[設計書 v0.1](../docs/v0.1/Design.md)・[v0.2](../docs/v0.2/Design.md)・[v0.3](../docs/v0.3/Design.md) の実装です。Canvas と GLB を渡すと、活動状態に合わせてキャラクターが動きます。パッケージ名は仮称です。
+[設計書 v0.1](../docs/v0.1/Design.md)・[v0.2](../docs/v0.2/Design.md)・[v0.3](../docs/v0.3/Design.md)・[v0.4](../docs/v0.4/Design.md)・[v0.5](../docs/v0.5/Design.md) の実装です。Canvas と GLB を渡すと、活動状態に合わせてキャラクターが動きます。パッケージ名は仮称です。
 
 ```ts
 import { Character } from "ambit-character"
@@ -18,6 +18,40 @@ boy.interactions.configure({ enabled: true, followPointer: true })
 await boy.loadPackage("/3Dmodels/test/round/character.json")
 ```
 
+`Character.create`・`loadModel`・`loadPackage` は `signal`（`AbortSignal`）で取り消せます。描画の上限は `boy.setFps(30)` で後から変えられます。
+
+## 状態を渡して任せる（Session）
+
+`createCharacterSession` は、あるべき状態をまとめて受け取り、差分だけをキャラクターに反映します。React などの UI からは、命令を順に呼ぶ代わりにこちらを使います。
+
+```ts
+import { createCharacterSession } from "ambit-character"
+
+const session = createCharacterSession({ source: { package: "/3Dmodels/boy/character.json" }, activity: "Thinking" })
+session.subscribe(() => console.log(session.getSnapshot().phase))
+await session.mount(canvas)
+session.update({ source: { package: "/3Dmodels/boy/character.json" }, activity: "Ready", fps: 30 })
+session.dispose()
+```
+
+- `update` には毎回すべての状態を渡します。省いた項目は既定に戻ります。値が同じなら何もしません。
+- `activity`・`paused`・`fps`・`profile`・`interactions` は、モデルや装備の読み込みを待たずにすぐ反映します。
+- モデル・`assets`・`behaviors`・`accessories` はこの順に反映します。途中で状態が変わったら、要らなくなった読み込みをやめて最後の状態に合わせます。
+- 1 つが失敗しても、ほかは続けます。失敗は `getSnapshot().failures` に並びます（`failure` はその先頭）。同じ失敗は、その項目（`assets`・`behaviors`・`accessories` はそのどれか）が変わるか `retry()` を呼ぶまで繰り返しません。
+- `phase` は、最初の状態がすべて入ると `ready` になります。モデルを読めた後は、装備が失敗していても `character` を使えます。
+
+## HTML の要素として置く（Web Component）
+
+```html
+<ambit-character src="/3Dmodels/boy/character.json" activity="Thinking" size="64"></ambit-character>
+<script type="module">
+  import { defineAmbitCharacter } from "ambit-character/web-component"
+  defineAmbitCharacter()
+</script>
+```
+
+属性は `src`・`activity`・`paused`・`fps`・`size`。`paused` は付いていれば止まります（`paused="false"` でも止まります）。`model`・`config`・`profile`・`assets`・`behaviors`・`behaviorPatches`・`accessories`・`interactions` は JavaScript のプロパティで渡します。`ambit-ready`・`ambit-error`・`ambit-statechange`・`ambit-event` を `CustomEvent` で知らせ、値は `detail` に入ります。ページから外すとキャラクターを破棄し、戻すと作り直します。
+
 サンプルには [Soft Boy](../3Dmodels/boy/) を使っています。アプリに組み込むときは、別途 `character.json` と `model.glb` を同じ公開ディレクトリに配置してください。
 
 React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使います。
@@ -32,6 +66,8 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | `cpp/render` | WebGL2 への転送と描画。不透明の後に半透明を描く |
 | `cpp/wasm` | TypeScript から呼ぶ C 関数 |
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
+| `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |
+| `src/web-component.ts` | `<ambit-character>` 要素。Session の薄い包み |
 | `examples/basic` | 全動作・全状態・表情を試せるページ |
 | `examples/accessories` | 帽子・メガネ・ヘッドホンの着せ替えと、Activity 連動の一時装着 |
 | `examples/behavior-customization` | 状態ごとの定義を JSON で編集して上書きするページ |
@@ -51,7 +87,7 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 | テスト | 対象 |
 |---|---|
 | `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従 |
-| `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則・Material と Dynamics の値の検査、検証コマンド |
+| `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則・Material と Dynamics の値の検査、検証コマンド、Session の反映の順序・競合・失敗・破棄 |
 | `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ、v0.4 の Fitting・Patch・Material・Dynamics・プリセット・画面外での停止・`validateAsset`。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.4` のように名前で絞れる |
 
 モデルの表示とまばたきのテストには Soft Boy（49,032 三角形）を使います。1 回の更新で進む時間は最大 0.1 秒なので、時間を測るテストは球体を使います。

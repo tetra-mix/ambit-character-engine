@@ -3,11 +3,13 @@
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { CSSProperties, MouseEventHandler } from 'react'
 import type {
-  AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, Config,
-  InteractionConfig, Model, Options, RuntimeEvent,
+  AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, CharacterSession,
+  CharacterState, Config, InteractionConfig, Model, RuntimeEvent, SessionFailure, SessionSnapshot,
 } from 'ambit-character'
 
 export interface AmbitCharacterProps {
+  /** The same as `package`. It cannot be combined with `package`, `model` or `config`. */
+  src?: string
   model?: Model
   config?: Config
   package?: string
@@ -23,28 +25,25 @@ export interface AmbitCharacterProps {
   onReady?: (character: Character) => void
   onError?: (error: Error) => void
   onEvent?: (event: RuntimeEvent) => void
+  onStateChange?: (snapshot: SessionSnapshot) => void
   onClick?: MouseEventHandler<HTMLCanvasElement>
+  /** The width and height of the canvas in CSS. `style` wins over it. */
+  size?: number | string
   className?: string
   style?: CSSProperties
+  'aria-label'?: string
 }
 
-const buffers = new WeakMap<ArrayBuffer, number>()
-let nextBuffer = 1
+type Create = (initial: CharacterState) => CharacterSession
 
-function keyOf(value: unknown): string {
-  return JSON.stringify(value ?? null, (_, v) => {
-    if (!(v instanceof ArrayBuffer)) return v
-    if (!buffers.has(v)) buffers.set(v, nextBuffer++)
-    return `ArrayBuffer#${buffers.get(v)}`
-  })
-}
-
-function sourceKey(p: AmbitCharacterProps): string {
-  return p.package !== undefined ? `package:${p.package}` : `model:${keyOf(p.model)}:${keyOf(p.config)}`
-}
-
-function isAbort(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
+function stateOf(p: AmbitCharacterProps): CharacterState {
+  const { activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps } = p
+  if (p.src !== undefined && (p.package !== undefined || p.model !== undefined || p.config !== undefined)) {
+    throw new TypeError('src cannot be combined with package, model or config')
+  }
+  const pkg = p.src ?? p.package
+  const source = pkg !== undefined ? { package: pkg } : { model: p.model!, config: p.config }
+  return { source, activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps }
 }
 
 export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(function AmbitCharacter(props, ref) {
@@ -52,189 +51,70 @@ export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(
   const latest = useRef(props)
   latest.current = props
   const [character, setCharacter] = useState<Character | null>(null)
-  const loaded = useRef('')
-  const modelLoad = useRef<Promise<unknown>>(Promise.resolve())
-  const generation = useRef(0)
-  const assets = useRef(new Map<string, Promise<string>>())
-  const behaviors = useRef(new Map<string, string>())
-  const accessories = useRef(new Map<string, string>())
+  const [ready, setReady] = useState(false)
+  const sync = useRef<() => void>(undefined)
 
   useImperativeHandle(ref, () => character as Character, [character])
 
-  const report = (error: unknown) => {
-    if (!isAbort(error)) latest.current.onError?.(error instanceof Error ? error : new Error(String(error)))
-  }
-
   useEffect(() => {
-    let cancelled = false
-    let created: Character | undefined
-    const p = latest.current
-    const options = {
-      canvas: canvas.current!,
-      fps: p.fps ?? 60,
-      autoPlay: !p.paused,
-      ...(p.package !== undefined ? { package: p.package } : { model: p.model, config: p.config }),
-    } as Options
-    import('ambit-character')
-      .then(({ Character }) => (cancelled ? undefined : Character.create(options)))
-      .then(c => {
-        if (!c) return
-        if (cancelled) {
-          c.destroy()
-          return
+    let create: Create | undefined
+    let session: CharacterSession | undefined
+    const reported = new WeakSet<SessionFailure>()
+    let rejected = ''
+    let unmounted = false
+
+    const report = (error: unknown) => latest.current.onError?.(error instanceof Error ? error : new Error(String(error)))
+    const observe = () => {
+      if (unmounted) return
+      const next = session!.getSnapshot()
+      setCharacter(next.character)
+      latest.current.onStateChange?.(next)
+      if (next.phase === 'ready' && !next.pending) setReady(true)
+      for (const failure of next.failures) {
+        if (reported.has(failure)) continue
+        reported.add(failure)
+        report(failure.error)
+      }
+    }
+    sync.current = () => {
+      if (!create) return
+      try {
+        const state = stateOf(latest.current)
+        if (session) {
+          session.update(state)
+        } else {
+          session = create(state)
+          session.subscribe(observe)
+          session.onEvent(event => latest.current.onEvent?.(event))
+          session.mount(canvas.current!).catch(() => {})
         }
-        created = c
-        loaded.current = sourceKey(p)
-        modelLoad.current = Promise.resolve()
-        assets.current.clear()
-        behaviors.current.clear()
-        accessories.current.clear()
-        setCharacter(c)
-      }, error => { if (!cancelled) report(error) })
+        rejected = ''
+      } catch (error) {
+        if (rejected !== String(error)) report(error)
+        rejected = String(error)
+      }
+    }
+    import('ambit-character').then(runtime => {
+      if (unmounted) return
+      create = runtime.createCharacterSession
+      sync.current!()
+    }, error => { if (!unmounted) report(error) })
     return () => {
-      cancelled = true
-      created?.destroy()
+      unmounted = true
+      sync.current = undefined
+      session?.dispose()
       setCharacter(null)
+      setReady(false)
     }
   }, [])
 
-  useEffect(() => {
-    if (!character) return
-    latest.current.onReady?.(character)
-    return character.on(event => latest.current.onEvent?.(event))
-  }, [character])
-
-  const source = sourceKey(props)
-  useEffect(() => {
-    if (!character || loaded.current === source) return
-    loaded.current = source
-    const p = latest.current
-    const load = p.package !== undefined ? character.loadPackage(p.package) : character.loadModel(p.model!, p.config)
-    modelLoad.current = load.catch(report)
-  }, [character, source])
+  useEffect(() => sync.current?.())
 
   useEffect(() => {
-    if (character && props.activity) character.setActivity(props.activity)
-  }, [character, props.activity])
+    if (ready && character) latest.current.onReady?.(character)
+  }, [ready])
 
-  useEffect(() => {
-    if (!character) return
-    if (props.paused) character.pause()
-    else character.resume()
-  }, [character, props.paused])
-
-  const profile = keyOf(props.profile)
-  useEffect(() => {
-    if (!character) return
-    try {
-      character.resetProfile()
-      character.setProfile(latest.current.profile ?? {})
-    } catch (error) {
-      report(error)
-    }
-  }, [character, profile])
-
-  const interactions = keyOf(props.interactions)
-  useEffect(() => {
-    if (!character) return
-    try {
-      character.interactions.reset()
-      if (latest.current.interactions) character.interactions.configure(latest.current.interactions)
-    } catch (error) {
-      report(error)
-    }
-  }, [character, interactions])
-
-  const assetKey = keyOf(props.assets)
-  const behaviorKey = keyOf([props.behaviors, props.behaviorPatches])
-  const accessoryKey = keyOf(props.accessories)
-  useEffect(() => {
-    if (!character) return
-    const run = ++generation.current
-    const stale = () => run !== generation.current
-    const attempt = <T,>(fn: () => T): T | undefined => {
-      try {
-        return fn()
-      } catch (error) {
-        report(error)
-        return undefined
-      }
-    }
-
-    const syncAssets = async () => {
-      const wanted = new Map((latest.current.assets ?? []).map(entry => [keyOf(entry), entry]))
-      const loads = assets.current
-      for (const [key, load] of [...loads]) {
-        if (wanted.has(key)) continue
-        const id = await load.catch(() => null)
-        if (stale()) return
-        if (loads.get(key) !== load) continue
-        loads.delete(key)
-        if (id !== null) attempt(() => character.accessories.unload(id))
-      }
-      const pending: Promise<unknown>[] = []
-      for (const [key, entry] of wanted) {
-        if (loads.has(key)) continue
-        const load = character.accessories.preload(entry)
-        loads.set(key, load)
-        pending.push(load.catch(error => {
-          if (loads.get(key) === load) loads.delete(key)
-          report(error)
-        }))
-      }
-      await Promise.all(pending)
-    }
-
-    const syncBehaviors = () => {
-      const p = latest.current
-      const definitions = p.behaviors ?? {}
-      const patches = p.behaviorPatches ?? {}
-      const applied = behaviors.current
-      for (const activity of new Set([...applied.keys(), ...Object.keys(definitions), ...Object.keys(patches)]) as Set<Activity>) {
-        const definition = definitions[activity]
-        const patch = patches[activity]
-        const key = keyOf([definition, patch])
-        if (applied.get(activity) === key) continue
-        applied.delete(activity)
-        attempt(() => {
-          character.behaviors.reset(activity)
-          if (definition !== undefined) character.behaviors.override(activity, definition)
-          if (patch !== undefined) character.behaviors.patch(activity, patch)
-          if (definition !== undefined || patch !== undefined) applied.set(activity, key)
-        })
-      }
-    }
-
-    const syncAccessories = async () => {
-      const next = latest.current.accessories ?? {}
-      const applied = accessories.current
-      const pending: Promise<unknown>[] = []
-      for (const slot of new Set([...applied.keys(), ...Object.keys(next)])) {
-        const options = next[slot] ?? null
-        const key = keyOf(options)
-        if (applied.get(slot) === key) continue
-        applied.delete(slot)
-        if (options === null) {
-          attempt(() => character.accessories.unequip(slot))
-          continue
-        }
-        pending.push(character.accessories.equip(slot, options).then(
-          () => { if (!stale()) applied.set(slot, key) },
-          report,
-        ))
-      }
-      await Promise.all(pending)
-    }
-
-    ;(async () => {
-      await modelLoad.current
-      if (stale()) return
-      await syncAssets()
-      if (stale()) return
-      syncBehaviors()
-      await syncAccessories()
-    })().catch(report)
-  }, [character, source, assetKey, behaviorKey, accessoryKey])
-
-  return createElement('canvas', { ref: canvas, className: props.className, style: props.style, onClick: props.onClick })
+  const { size, className, onClick, 'aria-label': label } = props
+  const style = size === undefined ? props.style : { width: size, height: size, ...props.style }
+  return createElement('canvas', { ref: canvas, className, style, onClick, 'aria-label': label })
 })

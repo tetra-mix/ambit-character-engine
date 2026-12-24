@@ -870,10 +870,17 @@ test('v0.4: a hat with dynamics trails the motion and comes back to rest where a
   await sleep(300)
   await page.evaluate(() => { a.play('Shimmy'); b.play('Shimmy') })
   await sleep(350)
-  await page.evaluate(() => { a.pause(); b.pause() })
-  const [during, still] = [await greenBox(page, await shot(page, 'v04-dynamics-during', 'a')), await greenBox(page, await shot(page, '', 'b'))]
-  const moving = Math.hypot(during.x - still.x, during.y - still.y)
-  await page.evaluate(() => { a.resume(); b.resume() })
+  // Shimmy sways at 3.3 Hz, so the two hats meet every 150 ms. One picture can catch that moment, five in a row cannot.
+  let during, moving = 0
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => { a.pause(); b.pause() })
+    const name = i === 0 ? 'v04-dynamics-during' : ''
+    const [loose, still] = [await greenBox(page, await shot(page, name, 'a')), await greenBox(page, await shot(page, '', 'b'))]
+    during ??= loose
+    moving = Math.max(moving, Math.hypot(loose.x - still.x, loose.y - still.y))
+    await page.evaluate(() => { a.resume(); b.resume() })
+    await sleep(60)
+  }
   await sleep(3000)
   await page.evaluate(() => { a.pause(); b.pause() })
   const [after, rest] = [await greenBox(page, await shot(page, 'v04-dynamics-rest', 'a')), await greenBox(page, await shot(page, '', 'b'))]
@@ -976,6 +983,167 @@ test('v0.4: validateAsset reports the same problems in the browser', async page 
 })
 
 let failed = 0
+test('session: create and loadPackage stop on their signal, and setFps checks its value', async page => {
+  const result = await page.evaluate(async p => {
+    const canvas = document.getElementById('a')
+    const name = promise => promise.then(() => 'done', e => e.name)
+    const early = new AbortController()
+    const creating = name(Character.create({ canvas, package: p + 'sphere/character.json', signal: early.signal }))
+    early.abort()
+    const c = await Character.create({ canvas, package: p + 'sphere/character.json' })
+    const late = new AbortController()
+    const loading = name(c.loadPackage(p + 'face/character.json', { signal: late.signal }))
+    late.abort()
+    const out = [await creating, await loading, c.getAnimations().length]
+    await c.loadPackage(p + 'face/character.json')
+    out.push(c.getAnimations().length)
+    c.setFps(30)
+    try { c.setFps(24) } catch (e) { out.push(e.name) }
+    c.destroy()
+    return out
+  }, PKG)
+  assert.deepEqual(result, ['AbortError', 'AbortError', 48, 55, 'RangeError'])
+})
+
+test('session: an asset with the same ID is swapped while the old one plays its leaving transition', async page => {
+  const result = await page.evaluate(async acc => {
+    const state = scale => ({
+      source: { package: '/3Dmodels/test/round/character.json' }, activity: 'Working',
+      assets: [{ id: 'hat', model: `${acc}hat/model.glb`, anchor: 'head', transform: { scale: [scale, scale, scale] } }],
+      accessories: { headwear: { asset: 'hat', transition: 'pop' } },
+    })
+    const session = createCharacterSession(state(1))
+    const failures = []
+    session.subscribe(() => { if (session.getSnapshot().failure) failures.push(session.getSnapshot().failure.error.code) })
+    await session.mount(document.getElementById('a'))
+    const { character } = session.getSnapshot()
+    session.update(state(2))
+    await new Promise(done => {
+      const check = () => (session.getSnapshot().phase === 'ready' && !session.getSnapshot().pending ? done() : setTimeout(check, 20))
+      check()
+    })
+    const out = { failures, scale: character.accessories.list().map(i => i.transform.scale[0]), same: session.getSnapshot().character === character }
+    session.dispose()
+    return { ...out, phase: session.getSnapshot().phase }
+  }, ACC)
+  assert.deepEqual(result, { failures: [], scale: [2], same: true, phase: 'disposed' })
+})
+
+test('session: after a failed source the old model keeps taking changes, and the new model recovers the failed slot', async page => {
+  const result = await page.evaluate(async ([round, wide], acc) => {
+    const state = (source, accessories) => ({
+      source: { package: source }, activity: 'Working', accessories,
+      assets: ['hat', 'glasses', 'headphones'].map(name => `${acc}${name}/accessory.json`),
+    })
+    const session = createCharacterSession(state(round, { headwear: { asset: 'hat' } }))
+    await session.mount(document.getElementById('a'))
+    const { character } = session.getSnapshot()
+    const settled = () => new Promise(done => {
+      const check = () => (session.getSnapshot().pending ? setTimeout(check, 20) : done())
+      check()
+    })
+    const look = () => {
+      const { phase, failures, appliedRevision, desiredRevision } = session.getSnapshot()
+      return [phase, failures.map(f => [f.step, f.key ?? null, f.error.code]), character.accessories.list().map(i => i.slot).sort(),
+        appliedRevision === desiredRevision, session.getSnapshot().character === character]
+    }
+    const out = [look()]
+    // Only the wide model has a neck.
+    const wanted = { headwear: { asset: 'hat' }, eyewear: { asset: 'glasses' }, neck: { asset: 'headphones', anchor: 'neck' } }
+    session.update(state('/missing/character.json', wanted))
+    await settled()
+    out.push(look())
+    session.update(state(wide, wanted))
+    await settled()
+    out.push(look())
+    session.dispose()
+    return out
+  }, [`${TEST_CHARACTERS}round/character.json`, `${TEST_CHARACTERS}wide/character.json`], ACC)
+  assert.deepEqual(result, [
+    ['ready', [], ['headwear'], true, true],
+    ['error', [['source', null, 'FETCH_FAILED'], ['accessories', 'neck', 'UNKNOWN_ANCHOR']], ['eyewear', 'headwear'], false, true],
+    ['ready', [], ['eyewear', 'headwear', 'neck'], true, true],
+  ])
+})
+
+test('v0.5: another asset takes the ID of an unloaded one that is only leaving, also while the clock stands still', async page => {
+  const result = await page.evaluate(async (pkg, acc) => {
+    const hat = scale => ({ id: 'hat', model: `${acc}hat/model.glb`, anchor: 'head', transform: { scale: [scale, scale, scale] } })
+    const code = promise => promise.then(() => 'ok', e => e.code)
+    await make('a', { package: pkg, assets: [hat(1)] })
+    const canvas = document.getElementById('a')
+    const wait = ms => new Promise(done => setTimeout(done, ms))
+    const wear = () => a.accessories.equip('headwear', { asset: 'hat', transition: 'pop' })
+    const scale = () => a.accessories.list().map(i => i.transform.scale[0])
+    const out = {}
+
+    await wear()
+    await wait(500)
+    a.behaviors.override('Searching', { accessories: { headwear: 'hat' } })
+    a.accessories.unload('hat')
+    out.worn = await code(a.accessories.preload(hat(2)))
+    a.accessories.unequip('headwear')
+    out.inBehavior = await code(a.accessories.preload(hat(2)))
+    a.behaviors.reset('Searching')
+    out.leaving = await code(a.accessories.preload(hat(2)))
+    await wear()
+    out.scales = [scale()]
+
+    await wait(500)
+    a.pause()
+    a.accessories.unequip('headwear')
+    out.held = await code(a.accessories.preload(hat(3)))
+    a.accessories.unload('hat')
+    out.paused = await code(a.accessories.preload(hat(3)))
+    a.resume()
+    await wear()
+    out.scales.push(scale())
+
+    await wait(500)
+    canvas.style.transform = 'translateY(4000px)'
+    await wait(300)
+    a.accessories.unequip('headwear')
+    a.accessories.unload('hat')
+    out.offscreen = await code(a.accessories.preload(hat(4)))
+    canvas.style.transform = ''
+    await wear()
+    out.scales.push(scale())
+    return out
+  }, `${TEST_CHARACTERS}round/character.json`, ACC)
+  assert.deepEqual(result, {
+    worn: 'DUPLICATE_ID', inBehavior: 'DUPLICATE_ID', leaving: 'ok', held: 'DUPLICATE_ID', paused: 'ok', offscreen: 'ok', scales: [[2], [3], [4]],
+  })
+})
+
+test('web component: attributes and properties drive one character, and leaving the page destroys it', async page => {
+  const result = await page.evaluate(async p => {
+    defineAmbitCharacter()
+    const el = document.createElement('ambit-character')
+    const errors = []
+    el.addEventListener('ambit-error', e => errors.push(e.detail.name))
+    const ready = new Promise(done => el.addEventListener('ambit-ready', done, { once: true }))
+    el.setAttribute('src', p + 'sphere/character.json')
+    el.size = 64
+    el.profile = { animationSpeed: 1.5 }
+    document.body.append(el)
+    await ready
+    const { character } = el
+    const box = el.getBoundingClientRect()
+    const out = [box.width, box.height, character.getProfile().animationSpeed]
+    document.body.prepend(el)
+    await new Promise(requestAnimationFrame)
+    out.push(el.character === character)
+    el.model = '/x.glb'
+    await new Promise(requestAnimationFrame)
+    el.remove()
+    await new Promise(requestAnimationFrame)
+    let destroyed = false
+    try { character.getAnchors() } catch { destroyed = true }
+    return [...out, errors, el.character, destroyed]
+  }, PKG)
+  assert.deepEqual(result, [64, 64, 1.5, true, ['TypeError'], null, true])
+})
+
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))
 for (const { name, fn } of selected) {

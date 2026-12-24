@@ -97,7 +97,21 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 動作を確かめたブラウザはヘッドレス Chrome だけです。npm パッケージとしての導入は `react/` の `npm run test:pack` で確かめています。`node test/browser/bench.mjs` はフレーム時間とモデル交換後のメモリを測ります（v0.3 設計書 §14 の数値は旧モデルの計測結果です）。`node test/browser/bench-v04.mjs` は体数・装備・Dynamics・半透明ごとのフレーム時間を測ります（結果は [v0.4 の計測結果](../docs/v0.4/Bench.md)）。
 
-`npx ambit-character-validate accessory.json --against character.json` は、マニフェスト・Config・GLB を読み込み時と同じ規則で調べ、見つかった問題を 1 行ずつ出します。エラーがあれば終了コードは 1 です。ブラウザでは `validateAsset` で同じ検査ができます。
+検証コマンドは、マニフェスト・Config・GLB を読み込み時と同じ規則で調べ、見つかった問題を 1 行ずつ出します。ブラウザでは `validateAsset` で同じ検査ができます。
+
+    npx --no-install ambit-character-validate accessory.json --against character.json
+
+`ambit-character` を入れたプロジェクトで実行します。入れずに使うときは `npx --package=ambit-character@<版> ambit-character-validate …` のようにパッケージ名を書いてください。書かないと、npx は同じ名前の別のパッケージを探します。
+
+結果を外部の AI に渡してキャラクターを直す手順は [generation/](../generation/) にあります。
+
+| 指定 | 内容 |
+|---|---|
+| `--against <character.json>` | アクセサリーがキャラクターに合うかも調べる |
+| `--format json` | `validateAsset` の結果をそのまま標準出力に 1 回だけ出す。既定は `text` |
+| `--local-only` | 入力ファイルのディレクトリの外と、ネットワークからは読まない。リンクの先も調べる。npx によるパッケージの取得は止めない |
+
+終了コードは、エラーがなければ 0（警告だけでも 0）、エラーがあれば 1、使い方の誤りや検証できなかったときは 2 です。0.4.0 では、検証できなかったときも 1 でした。
 
 esbuild でバンドルする場合は、`dist/runtime.wasm` をバンドルの隣に置いてください（Vite などは自動で含めます）。
 

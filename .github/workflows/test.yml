@@ -169,7 +169,7 @@ jobs:
   traces:
     name: every system gives the same trace
     needs: native
-    if: "!cancelled()"
+    if: "!cancelled() && needs.native.result != 'skipped'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

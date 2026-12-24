@@ -1,0 +1,127 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "attachment/attachment.hpp"
+#include "core/controller.hpp"
+#include "core/frame.hpp"
+#include "model/model.hpp"
+#include "session/render_snapshot.hpp"
+
+namespace ace {
+
+inline constexpr size_t kMaxAssetBytes = 64u << 20;
+
+/** What a host says about a model, next to the bytes of the GLB. */
+struct ModelDescription {
+  std::vector<Binding> bindings;
+  std::vector<AnchorSpec> anchors;
+  MotionConfig config;
+  /** The height is taken from the model. */
+  CharacterFit fit;
+};
+
+/** The result of checking a model without showing it. */
+struct Inspection {
+  LoadResult result;
+  std::vector<std::string> anchors;
+  std::vector<std::string> materials;
+  float height = 0.0f;
+};
+
+Inspection inspectModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings,
+                        const std::vector<AnchorSpec>& anchors);
+
+/** Parses the GLB of an accessory. The caller uploads the data and then gives it to Session::addAsset. */
+LoadResult loadAccessory(const uint8_t* bytes, size_t size, ModelData& out);
+
+/**
+ * One character without its GPU resources: behavior, pose, attachments, the table of assets and the framing.
+ *
+ * A host changes the model in two steps, so that a failed upload leaves the old model in place: it parses the bytes with
+ * loadModel, uploads the result, and then calls setModel. The session never keeps meshes.
+ */
+class Session {
+ public:
+  /** `release` is called with the handle of an asset that nothing uses any more. The host frees its GPU resources. */
+  explicit Session(uint64_t seed, std::function<void(int)> release = {});
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+
+  /** Shows a parsed model. Returns the warnings about anchors that attachments use and the model lacks. */
+  std::vector<Warning> setModel(const ModelData& data, ModelDescription description);
+  bool hasModel() const { return generation_ > 0; }
+  const ModelDescription& description() const { return description_; }
+  const std::vector<std::string>& anchorNames() const { return anchorNames_; }
+  bool hasMeasurement(const std::string& name) const;
+
+  /** Returns the handle, or 0 when kMaxAssets are alive. */
+  int addAsset(AssetDefaults defaults, const ModelData& data, bool held);
+  void holdAsset(int handle, bool held);
+  void dropLeaving(int handle);
+  bool assetAlive(int handle) const { return attachments_.alive(handle); }
+  /** The names of the materials, or null when the asset is not alive. */
+  const std::vector<std::string>* assetMaterials(int handle) const;
+  CompatibilityResult compatibility(int handle) const { return attachments_.compatibility(handle); }
+
+  AttachStatus attach(int id, const AttachSpec& spec);
+  bool detach(int id);
+  bool setVisible(int id, bool visible);
+  bool setTransform(int id, const std::optional<glm::vec3>& position, const std::optional<glm::quat>& rotation,
+                    const std::optional<glm::vec3>& scale);
+  bool setMaterials(int id, std::vector<MaterialOverride> materials);
+  bool shown(int id) const { return attachments_.shown(id); }
+  /** Puts swaying attachments at rest, for when the host could not draw for a while. */
+  void resetDynamics() { attachments_.resetDynamics(); }
+
+  /** False when a slot names an asset that is not alive, or there are too many slots. */
+  bool setBehavior(Activity activity, BehaviorDefinition definition);
+  void resetBehavior(Activity activity);
+
+  void setActivity(Activity activity);
+  PlayResult play(Motion motion, float speed, float intensity) { return controller_.play(motion, speed, intensity); }
+  bool setExpression(int face, std::optional<float> weight) { return controller_.setExpression(face, weight); }
+  void setProfile(const Profile& profile) { controller_.setProfile(profile); }
+  bool interact(const std::optional<Group>& group) { return controller_.interact(group); }
+  void setPointer(float yaw, float pitch) { controller_.setPointer(yaw, pitch); }
+  void stop();
+  void setHalted(bool halted);
+  void setReducedMotion(bool reduced);
+  bool supports(Motion motion) const { return controller_.supports(motion); }
+  bool supportsExpression(int face) const { return controller_.supportsExpression(face); }
+
+  /** Moves the clock on. The host limits the step. */
+  void tick(float dt);
+  RenderSnapshot snapshot() const;
+  /** Hands over the events since the last call. They pile up until then. */
+  std::vector<Event> takeEvents() { return controller_.takeEvents(); }
+
+ private:
+  struct Asset {
+    int handle;
+    std::vector<std::string> materials;
+  };
+
+  void sync();
+  void retarget();
+  Extent targetExtent() const { return attachments_.extent(frame_, controller_.behaviorSlots()); }
+
+  std::function<void(int)> release_;
+  Controller controller_;
+  AttachmentManager attachments_;
+  Frame frame_;
+  ModelDescription description_;
+  std::vector<std::string> anchorNames_;
+  std::vector<Asset> assets_;
+  uint32_t accessoriesVersion_ = 0;
+  Extent extent_, extentFrom_, extentTo_;
+  float extentT_;
+  uint64_t frameNo_ = 0;
+  uint64_t generation_ = 0;
+};
+
+}

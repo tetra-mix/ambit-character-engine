@@ -58,6 +58,10 @@ jobs:
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
         run: npm run test:unit 2>&1 | tee "$RUNNER_TEMP/runtime-unit.log"
+      - name: 'runtime: native and Wasm give the same trace'
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: runtime
+        run: npm run test:parity 2>&1 | tee "$RUNNER_TEMP/runtime-parity.log"
       - name: 'runtime: browser tests'
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
@@ -88,7 +92,7 @@ jobs:
           # The end of each log, also as an annotation, so that the result can be read without the full log.
           for log in "$RUNNER_TEMP"/*.log; do
             name=$(basename "$log" .log)
-            text=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(not ok|FAIL|# (pass|fail) |[0-9]+ (tests|failed|passed)|all passed|ok   npm pack)|[Ee]rror|passed$' | tail -30 || true)
+            text=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(not ok|FAIL|# (pass|fail) |[0-9]+ (tests|failed|passed)|all passed|ok   (npm pack|seed))|[Ee]rror|passed$' | tail -30 || true)
             printf '### %s\n```\n%s\n```\n' "$name" "$text" >> "$GITHUB_STEP_SUMMARY"
             text=${text//'%'/'%25'}; text=${text//$'\r'/}; text=${text//$'\n'/'%0A'}
             echo "::notice title=$name::${text:-no summary lines}"
@@ -102,3 +106,79 @@ jobs:
             runtime/test/browser/output/
             examples/chat/test-output/
           retention-days: 3
+
+  # The C library without a browser. macOS and Windows cost more Actions time, so they run by hand only.
+  native:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'claude/project-thread-stv4ah' && github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '[{"name":"linux","os":"ubuntu-24.04"},{"name":"linux-sanitizers","os":"ubuntu-24.04"},{"name":"macos","os":"macos-15"},{"name":"windows","os":"windows-2025"}]'
+          || '[{"name":"linux","os":"ubuntu-24.04"},{"name":"linux-sanitizers","os":"ubuntu-24.04"}]') }}
+    name: native (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          if [ "${{ matrix.name }}" = linux-sanitizers ]; then
+            export CFLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all' CXXFLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all'
+          fi
+          cmake -S cpp -B build/native -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build/native --config RelWithDebInfo --parallel
+      - name: Test
+        run: ctest --test-dir build/native -C RelWithDebInfo --output-on-failure
+      - name: Save a trace
+        run: |
+          "$(find build/native -name parity_trace -type f -o -name parity_trace.exe | head -1)" .. 1 > "trace-${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trace-${{ matrix.name }}
+          path: runtime/trace-${{ matrix.name }}.txt
+          retention-days: 1
+      - name: Only the C interface is visible
+        if: matrix.name == 'linux'
+        run: |
+          nm -D --defined-only build/native/libambit.so | awk '$2 == "T" { print $3 }' | tee symbols.txt
+          ! grep -v '^ambit_' symbols.txt
+          diff <(sort symbols.txt) <(grep -oE '\bambit_[a-z_]+\(' cpp/api/ambit.h | tr -d '(' | sort -u)
+      - name: The headless example against the installed library, shared and static
+        if: matrix.name != 'linux-sanitizers'
+        run: |
+          cmake --install build/native --config RelWithDebInfo --prefix "$RUNNER_TEMP/shared"
+          cmake -S cpp -B build/static -DAMBIT_SHARED=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build/static --config RelWithDebInfo --parallel --target ambit_native
+          cmake --install build/static --config RelWithDebInfo --prefix "$RUNNER_TEMP/static"
+          for kind in shared static; do
+            cmake -S native/examples/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=RelWithDebInfo
+            cmake --build "build/headless-$kind" --config RelWithDebInfo
+            exe=$(find "build/headless-$kind" -name 'headless' -type f -o -name 'headless.exe' | head -1)
+            PATH="$RUNNER_TEMP/$kind/bin:$PATH" "$exe" ../3Dmodels/boy/model.glb | tee "$RUNNER_TEMP/$kind.txt"
+          done
+          diff "$RUNNER_TEMP/shared.txt" "$RUNNER_TEMP/static.txt"
+
+  traces:
+    name: every system gives the same trace
+    needs: native
+    if: "!cancelled()"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trace-*
+          path: traces
+          merge-multiple: true
+      - run: node runtime/test/parity/compare.mjs traces/trace-linux.txt $(ls traces/*.txt | grep -v trace-linux.txt)

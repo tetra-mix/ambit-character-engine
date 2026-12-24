@@ -34,6 +34,7 @@
     "test": "npm run test:native && npm run test:unit && npm run test:browser",
     "test:native": "cmake -S cpp -B build/native && cmake --build build/native && build/native/ace_tests",
     "test:unit": "node --test test/unit/*.test.mjs",
+    "test:parity": "emcmake cmake -S cpp -B build/parity -DCMAKE_BUILD_TYPE=Release -DACE_PARITY=ON && cmake --build build/parity --target parity_trace && node test/parity/compare.mjs",
     "test:browser": "node test/browser/run.mjs",
     "example": "node test/browser/serve.mjs",
     "prepublishOnly": "npm run build && npm run test:unit"

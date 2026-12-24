@@ -24,11 +24,18 @@ add_library(ace_core STATIC
   core/frame.cpp
   core/motions.cpp
   model/model.cpp
-  attachment/attachment.cpp)
+  attachment/attachment.cpp
+  session/session.cpp)
 target_include_directories(ace_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 target_link_libraries(ace_core PUBLIC glm::glm-header-only)
 target_compile_definitions(ace_core PUBLIC GLM_FORCE_SILENT_WARNINGS)
-target_compile_options(ace_core PRIVATE -Wall -Wextra)
+if(MSVC)
+  target_compile_options(ace_core PUBLIC /utf-8 PRIVATE /W3)
+  target_compile_definitions(ace_core PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+  # Fused operations round differently. Without this, a motion can end one frame earlier on ARM than in the browser.
+  target_compile_options(ace_core PUBLIC -ffp-contract=off PRIVATE -Wall -Wextra)
+endif()
 
 if(EMSCRIPTEN)
   add_executable(runtime render/renderer.cpp wasm/exports.cpp)
@@ -47,12 +54,57 @@ if(EMSCRIPTEN)
     -sMAX_WEBGL_VERSION=2
     -sEXPORTED_FUNCTIONS=_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString,stringToUTF8,lengthBytesUTF8,GL)
+
+  option(ACE_PARITY "Build the trace that is compared with the native build" OFF)
+  if(ACE_PARITY)
+    add_executable(parity_trace tests/parity_trace.cpp)
+    target_link_libraries(parity_trace PRIVATE ace_core)
+    set_target_properties(parity_trace PROPERTIES SUFFIX ".cjs")
+    target_link_options(parity_trace PRIVATE -sENVIRONMENT=node -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+  endif()
 else()
   enable_testing()
   add_executable(ace_tests tests/main.cpp tests/core_test.cpp tests/behavior_test.cpp tests/attachment_test.cpp tests/fitting_test.cpp
-    tests/dynamics_test.cpp
+    tests/dynamics_test.cpp tests/session_test.cpp tests/abi_behavior_test.cpp api/ambit.cpp
     tests/model_test.cpp tests/profile_interaction_test.cpp)
   target_link_libraries(ace_tests PRIVATE ace_core)
-  target_compile_definitions(ace_tests PRIVATE ACE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../..")
+  target_compile_definitions(ace_tests PRIVATE AMBIT_STATIC ACE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../..")
   add_test(NAME ace_tests COMMAND ace_tests)
+  add_executable(parity_trace tests/parity_trace.cpp)
+  target_link_libraries(parity_trace PRIVATE ace_core)
+
+  # The C library. See ../native/README.md.
+  option(AMBIT_SHARED "Build the C library as a shared library" ON)
+  set(AMBIT_VERSION 0.1.0)
+  set(AMBIT_ABI 1)
+  set_target_properties(ace_core PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+  if(AMBIT_SHARED)
+    add_library(ambit_native SHARED api/ambit.cpp $<TARGET_OBJECTS:ace_core>)
+    target_compile_definitions(ambit_native PRIVATE AMBIT_BUILD)
+  else()
+    add_library(ambit_native STATIC api/ambit.cpp $<TARGET_OBJECTS:ace_core>)
+    target_compile_definitions(ambit_native PUBLIC AMBIT_STATIC)
+  endif()
+  target_include_directories(ambit_native PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/api>
+    $<INSTALL_INTERFACE:include> PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_compile_options(ambit_native PRIVATE $<TARGET_PROPERTY:ace_core,INTERFACE_COMPILE_OPTIONS>)
+  target_link_libraries(ambit_native PRIVATE $<BUILD_INTERFACE:glm::glm-header-only>)
+  set_target_properties(ambit_native PROPERTIES OUTPUT_NAME ambit EXPORT_NAME ambit VERSION ${AMBIT_VERSION}
+    SOVERSION ${AMBIT_ABI} CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+  install(TARGETS ambit_native EXPORT ambit)
+  install(FILES api/ambit.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  install(EXPORT ambit NAMESPACE ambit:: FILE ambitConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ambit)
+  write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/ambitConfigVersion.cmake VERSION ${AMBIT_VERSION}
+    COMPATIBILITY SameMinorVersion)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ambitConfigVersion.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ambit)
+
+  # A client in C that knows nothing but the header and the library.
+  add_executable(abi_test tests/abi_test.c)
+  set_target_properties(abi_test PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+  target_link_libraries(abi_test PRIVATE ambit_native)
+  add_test(NAME abi_test COMMAND abi_test ${CMAKE_CURRENT_SOURCE_DIR}/../test/fixtures/face-sphere.glb)
 endif()

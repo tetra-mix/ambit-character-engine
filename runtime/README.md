@@ -64,7 +64,9 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | `cpp/attachment` | Asset の寿命、Base と Behavior の 2 層、Rigid・Deform の変換、出現の演出（v0.2 §12〜§16）。WebGL に依存しない |
 | `cpp/model` | cgltf による GLB の検査と解析、モーフの割り当て、Anchor の解決、境界箱 |
 | `cpp/render` | WebGL2 への転送と描画。不透明の後に半透明を描く |
-| `cpp/wasm` | TypeScript から呼ぶ C 関数 |
+| `cpp/session` | 上の 3 つをまとめた 1 体分の状態。更新の順序、Asset の台帳、画面に収める範囲、描画に渡す値。WebGL に依存しない |
+| `cpp/wasm` | TypeScript から呼ぶ C 関数。`Session` に WebGL2 の資源を足したもの |
+| `cpp/api` | ブラウザ以外から使う C の関数（[C ライブラリ](native/README.md)） |
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
 | `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |
 | `src/web-component.ts` | `<ambit-character>` 要素。Session の薄い包み |
@@ -86,7 +88,8 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 | テスト | 対象 |
 |---|---|
-| `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従 |
+| `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従、Session、C ライブラリの引数・イベント・ABI |
+| `npm run test:parity` | 同じ 1 分間の入力で、ネイティブと Wasm の姿勢・行列・イベント・Asset の解放が一致すること（`npm run test:native` の後に実行） |
 | `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則・Material と Dynamics の値の検査、検証コマンド、Session の反映の順序・競合・失敗・破棄 |
 | `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ、v0.4 の Fitting・Patch・Material・Dynamics・プリセット・画面外での停止・`validateAsset`。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.4` のように名前で絞れる |
 

@@ -8,7 +8,7 @@ export type {
   Customization, CustomizationMaterial, CustomizationMorph, CustomizationPreset, CustomizationSlot, PartCatalog, PartInfo,
   CompatibilityStatus, Activity, AnchorDefinition, AnimationAction, AnimationGroup,
   AnimationName, AttachmentInfo, AttachmentOptions, AttachmentSource, AttachmentTransition, BehaviorController,
-  BehaviorDefinition, Binding, Channel, CharacterConfig, CharacterProfile, Config, ErrorCode, Expression, FollowMode,
+  BehaviorDefinition, Binding, Channel, CharacterConfig, CharacterProfile, CharacterView, Config, ErrorCode, Expression, FollowMode,
   IdleBehavior, Interaction, InteractionConfig, MaterialOverride, MaterialOverrides, InteractionController, InteractionSettings, LoadOptions, Model, Motion, MotionInfo,
   Options, Posture, Quaternion, Result, RuntimeEvent, Transform, ValidationIssue, ValidationKind, ValidationOptions,
   ValidationReport, Vector3, WarningCode, WeightedAnimationAction,

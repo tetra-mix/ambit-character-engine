@@ -10,7 +10,7 @@ import { PartLibrary } from './parts.js'
 import { ProfileLayers, parseProfile } from './profile.js'
 import {
   ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
-  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type Config, type Customization, type Expression,
+  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type CharacterView, type Config, type Customization, type Expression,
   type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
 import { Runtime, type Warning } from './wasm.js'
@@ -344,6 +344,14 @@ export class Character {
     const speed = inRange(options.speed ?? 1, 0.25, 3, 'speed')
     const intensity = inRange(options.intensity ?? 1, 0, 1, 'intensity')
     return RESULTS[this.#runtime.play(index, speed, intensity)]
+  }
+
+  /** Looks at the character from another side, for example in an editor. Motions, sizes and presets do not change. */
+  setView({ yaw = 0, pitch = 0, zoom = 1 }: CharacterView): void {
+    this.#alive()
+    const angle = Math.PI / 180
+    this.#runtime.view(inRange(yaw, -360, 360, 'yaw') * angle, inRange(pitch, -90, 90, 'pitch') * angle, inRange(zoom, 0.25, 8, 'zoom'))
+    this.#requestDraw()
   }
 
   setExpression(key: Expression, weight: number | null): boolean {

@@ -48,6 +48,7 @@ const bad = {
   'two morphs with one target': c => { c.morphs.again = { target: 'FaceWidth' } },
   'two keys for one material': c => { c.materials.again = { material: 'Skin' } },
   'a swatch that is not a color': c => { c.materials.skin.swatches = ['red'] },
+  'a color for a slot it does not have': c => { c.materials.skin.slot = 'tail' },
   'a preset with an unknown morph': c => { c.presets.wide.morphs.nose = 1 },
   'a preset out of range': c => { c.presets.wide.morphs.faceWidth = 1.5 },
 }

@@ -213,6 +213,8 @@ export interface AppearanceStyle {
 export interface CustomizationSlot { name?: string; default: string | null; required: boolean }
 export interface CustomizationMorph {
   name?: string
+  /** The slot whose parts it is about. An editor shows it there. */
+  slot?: string
   /** The morph target, on the character and on every part that has it. */
   target: string
   min: number
@@ -221,7 +223,13 @@ export interface CustomizationMorph {
   /** What a weight of 1 adds to the measurements of the character. */
   measurements: Record<string, number>
 }
-export interface CustomizationMaterial { name?: string; material: string; swatches: string[] }
+export interface CustomizationMaterial {
+  name?: string
+  /** As for a morph. */
+  slot?: string
+  material: string
+  swatches: string[]
+}
 export interface CustomizationPreset { name?: string; morphs: Record<string, number> }
 /** What can be changed about a character. */
 export interface Customization {
@@ -256,6 +264,15 @@ export interface AppearanceController {
   setMaterial(key: string, override: MaterialOverride | null): void
   /** Replaces all morphs and materials at once. What is left out has its default. */
   setStyle(style: AppearanceStyle): void
+}
+/** How the page looks at the character. What is left out has its default. */
+export interface CharacterView {
+  /** Degrees from -360 to 360 around the vertical axis. Positive turns the character to the right of the picture. */
+  yaw?: number
+  /** Degrees from -90 to 90. Positive shows the top. */
+  pitch?: number
+  /** From 0.25 to 8, around the middle of the character. */
+  zoom?: number
 }
 export type Model = string | ArrayBuffer
 export type Config = string | CharacterConfig

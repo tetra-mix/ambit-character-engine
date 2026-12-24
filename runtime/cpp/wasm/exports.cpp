@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <glm/gtc/matrix_transform.hpp>
 #include <memory>
 #include <string>
 #include <utility>
@@ -117,6 +118,9 @@ struct Instance {
   std::vector<std::string> targets;
   PartDescription pendingPart;
   int nextPart = 1;
+  /** How the page looks at the character. It is not part of the pose. */
+  glm::mat4 orbit{1.0f};
+  float zoom = 1.0f;
   Look look, stagedLook;
 
   ModelDescription pending;
@@ -567,24 +571,32 @@ EMSCRIPTEN_KEEPALIVE void ace_set_reduced_motion(Instance* in, int reduced) { in
 
 EMSCRIPTEN_KEEPALIVE void ace_update(Instance* in, float dt) { in->session.tick(dt); }
 
+EMSCRIPTEN_KEEPALIVE void ace_view(Instance* in, float yaw, float pitch, float zoom) {
+  in->orbit = glm::rotate(glm::mat4(1.0f), pitch, {1, 0, 0}) * glm::rotate(glm::mat4(1.0f), yaw, {0, 1, 0});
+  in->zoom = zoom;
+}
+
 EMSCRIPTEN_KEEPALIVE void ace_render(Instance* in, int width, int height) {
   if (width <= 0 || height <= 0) return;
   const RenderSnapshot frame = in->session.snapshot();
+  // The character turns and the light stays, so that its back is lit too.
+  const glm::mat4 root = in->orbit * frame.root;
   std::vector<const GpuModel*> meshes{&in->gpu};
-  std::vector<DrawItem> items{{0, &in->gpu.looks, frame.root, frame.face, &frame.materials}};
+  std::vector<DrawItem> items{{0, &in->gpu.looks, root, frame.face, &frame.materials}};
   for (const PartItem& r : frame.parts) {
     PartAsset* p = in->part(r.part);
     if (!p || !p->uploaded) continue;
-    items.push_back({int(meshes.size()), &p->gpu.looks, frame.root, frame.face, &r.materials, &r.hidden});
+    items.push_back({int(meshes.size()), &p->gpu.looks, root, frame.face, &r.materials, &r.hidden});
     meshes.push_back(&p->gpu);
   }
   for (const RenderItem& r : frame.items) {
     GpuAsset* a = in->asset(r.asset);
     if (!a || !a->uploaded) continue;
-    items.push_back({int(meshes.size()), &a->gpu.looks, r.matrix, nullptr, &r.materials});
+    items.push_back({int(meshes.size()), &a->gpu.looks, in->orbit * r.matrix, nullptr, &r.materials});
     meshes.push_back(&a->gpu);
   }
-  const Ortho o = framing(frame, float(width) / float(height));
+  Ortho o = framing(frame, float(width) / float(height));
+  for (float* edge : {&o.left, &o.right, &o.bottom, &o.top}) *edge /= in->zoom;
   in->renderer.draw(meshes, {makeView({0, 0, width, height}, viewProjection(o, ClipDepth::MinusOneToOne), items)}, height);
 }
 

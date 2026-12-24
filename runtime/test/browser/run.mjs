@@ -1172,6 +1172,26 @@ test('appearance: parts, colors and a shape change the picture, and blinking sti
   assert.ok(blink.changedRight > 100)
 })
 
+test('a view turns and enlarges the character, and the default view is the picture from before', async page => {
+  await page.evaluate((pkg, catalog) => make('a', { package: pkg, catalog }), DOLL, CATALOG)
+  await still(page)
+  const front = await shot(page, 'view-front')
+  const look = async (name, view) => {
+    await page.evaluate(v => a.setView(v), view)
+    await still(page)
+    return analyze(page, front, await shot(page, name))
+  }
+  const back = await look('view-back', { yaw: 180 })
+  assert.ok(back.changedLeft > 1000 && back.changedRight > 1000)
+  assert.ok((await look('view-near', { zoom: 2 })).silhouetteDiff > 0.5)
+  assert.ok((await look('view-top', { pitch: 60 })).changedLeft > 1000)
+  const same = await look(null, {})
+  assert.equal(same.changedLeft + same.changedRight, 0)
+  assert.deepEqual(await page.evaluate(() => [{ yaw: 400 }, { pitch: NaN }, { zoom: 0 }].map(v => {
+    try { a.setView(v) } catch (e) { return e.name }
+  })), ['RangeError', 'RangeError', 'RangeError'])
+})
+
 test('appearance: a saved look comes back the same, also as the first look', async page => {
   const result = await page.evaluate(async (pkg, catalog, hat) => {
     await make('a', { package: pkg, catalog, assets: [hat] })

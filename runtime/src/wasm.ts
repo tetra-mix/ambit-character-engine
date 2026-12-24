@@ -158,6 +158,7 @@ export class Runtime {
   setHalted(halted: boolean) { this.m._ace_set_halted(this.ptr, halted ? 1 : 0) }
   setReducedMotion(reduced: boolean) { this.m._ace_set_reduced_motion(this.ptr, reduced ? 1 : 0) }
   update(dt: number) { this.m._ace_update(this.ptr, dt) }
+  view(yaw: number, pitch: number, zoom: number) { this.m._ace_view(this.ptr, yaw, pitch, zoom) }
   render(width: number, height: number) { this.m._ace_render(this.ptr, width, height) }
 
   motionChannels(index: number): number { return this.m._ace_motion_channels(index) }

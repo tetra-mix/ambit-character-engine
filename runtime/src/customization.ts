@@ -11,6 +11,10 @@ function label(value: unknown, where: string): { name?: string } {
   return { name: value }
 }
 
+function home(value: unknown, where: string): { slot?: string } {
+  return value === undefined ? {} : { slot: check.text(value, `${where}.slot`, NAME) }
+}
+
 function each<T>(value: unknown, where: string, max: number, parse: (value: unknown, where: string, key: string) => T): Record<string, T> {
   if (value === undefined) return {}
   if (!isRecord(value)) check.fail(`${where} must be an object`)
@@ -37,11 +41,12 @@ function parseSlot(value: unknown, where: string): CustomizationSlot {
 }
 
 function parseMorph(value: unknown, where: string): CustomizationMorph {
-  const m = check.record(value, where, ['name', 'target', 'min', 'max', 'default', 'measurements'])
+  const m = check.record(value, where, ['name', 'slot', 'target', 'min', 'max', 'default', 'measurements'])
   const min = m.min === undefined ? -1 : check.number(m.min, `${where}.min`, -4, 4)
   const max = m.max === undefined ? 1 : check.number(m.max, `${where}.max`, min, 4, true)
   return {
     ...label(m.name, where),
+    ...home(m.slot, where),
     target: check.text(m.target, `${where}.target`),
     min,
     max,
@@ -51,11 +56,12 @@ function parseMorph(value: unknown, where: string): CustomizationMorph {
 }
 
 function parseMaterial(value: unknown, where: string): CustomizationMaterial {
-  const m = check.record(value, where, ['name', 'material', 'swatches'])
+  const m = check.record(value, where, ['name', 'slot', 'material', 'swatches'])
   const swatches = m.swatches ?? []
   if (!Array.isArray(swatches) || swatches.length > MAX.swatches) check.fail(`${where}.swatches must be an array of up to ${MAX.swatches} colors`)
   return {
     ...label(m.name, where),
+    ...home(m.slot, where),
     material: check.text(m.material, `${where}.material`),
     swatches: swatches.map((c, i) => parseColor(c, `${where}.swatches[${i}]`, check)),
   }
@@ -72,10 +78,14 @@ export function parseCustomization(value: unknown, characterId: string): Customi
   const materials = each(c.materials, 'customization.materials', MAX.materials, parseMaterial)
   unique(Object.fromEntries(Object.entries(morphs).map(([k, m]) => [k, m.target])), 'customization.morphs')
   unique(Object.fromEntries(Object.entries(materials).map(([k, m]) => [k, m.material])), 'customization.materials')
+  const slots = each(c.slots, 'customization.slots', MAX.slots, parseSlot)
+  for (const { slot } of [...Object.values(morphs), ...Object.values(materials)]) {
+    if (slot !== undefined && !Object.hasOwn(slots, slot)) check.fail(`${slot} is not in customization.slots`)
+  }
   return {
     characterId,
     family: check.text(c.family, 'customization.family', NAME),
-    slots: each(c.slots, 'customization.slots', MAX.slots, parseSlot),
+    slots,
     morphs,
     materials,
     presets: each(c.presets, 'customization.presets', MAX.presets, (v, where): CustomizationPreset => {

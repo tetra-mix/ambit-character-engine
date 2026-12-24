@@ -87,19 +87,20 @@ anr_surface_destroy(&surface);
 - **数:** `anr_ctx` は同時に 1 つだけです。個体はいくつでも読み込めますが、1 回に描けるのは 2 体までです。
 - **座標:** 描画先の左上を原点とする物理ピクセルです。
 - **時間:** 配置した個体だけが、最大 0.1 秒ずつ進みます。
-- **失敗:** 状態コードを返し、理由を `anr_get_error` で読めます。`ANR_NO_TARGET` は次のフレームでやり直してください。
+- **失敗:** 状態コードを返し、理由を `anr_get_error` で読めます。`ANR_NO_TARGET` は次のフレームでやり直してください。`ANR_GPU_ERROR` は、Windows でドライバーが入れ替わったときなどに起きます。`anr_ctx` と `anr_surface` を作り直してください。
 - **カタログ:** [3Dmodels/catalog.json](../../3Dmodels/catalog.json) のように、使うパッケージを並べます。ファイルはそのディレクトリの中に置きます。
 
 CMake からは `find_package(ambit_renderer REQUIRED)` と `ambit::ambit_renderer` で使います。Linux でのビルドには OpenGL と EGL のヘッダー（Ubuntu では `libgl-dev` と `libegl-dev`）が要り、無ければこのライブラリだけを飛ばします。
 
 シェーダーを変えたら `tools/build_shaders.sh` を実行し、`cpp/render/renderer.cpp` の GLSL も同じように変えてください。
 
-### 透過窓の見本（macOS）
+### 透過窓の見本
 
-[examples/overlay-macos](examples/overlay-macos/main.mm) は、透過窓に 2 体を出します。個体の上だけがクリックを受け、ドラッグで動かせます。スリープと画面の消灯の間は止まります。macOS で上のとおりにビルドすると、一緒にできます。
+[overlay-macos](examples/overlay-macos/main.mm) と [overlay-windows](examples/overlay-windows/main.cpp) は、透過窓に 2 体を出します。個体の上だけがクリックを受け、ドラッグで動かせます。スリープと画面の消灯の間は止まります。上のとおりにビルドすると、その OS の見本も一緒にできます。
 
-    build/overlay-macos/overlay
+    build/overlay-macos/overlay                   # Windows は build/Release/overlay.exe
     build/overlay-macos/overlay --idle-fps 5 --measure 60    # 60 秒測って、CPU・メモリ・フレーム間隔を出して終わる
+    build/Release/overlay.exe --check screen.bmp  # Windows だけ。画面の画素を見て、本物のマウスを動かして検査する
 
 ### 確かめたこと
 
@@ -112,7 +113,8 @@ CMake からは `find_package(ambit_renderer REQUIRED)` と `ambit::ambit_render
   | 5 fps | 1.0% | 85 MiB | 200 ms |
   | 15 fps | 3.0% | 84 MiB | 69 ms |
   | 30 fps | 5.6% | 84 MiB | 35 ms |
-- Windows の窓（`anr_surface_window`）は、コンパイルだけで、動かしていません。Linux の窓はありません。
+- Windows の見本は、GitHub Actions の Windows Server 2025 の画面で検査しています。透過、個体の横と上へのクリックの行き先、ドラッグ、スリープの通知での停止と復帰、描画先の作り直しです。この環境には GPU が無いので、実機での CPU とメモリは測れていません。画面の拡大率の変更と、本当のスリープも確かめていません。
+- Linux の窓はありません。
 
 ## ライセンス
 

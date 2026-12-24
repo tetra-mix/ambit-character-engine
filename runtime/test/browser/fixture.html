@@ -8,9 +8,10 @@
   <canvas id="a"></canvas>
   <canvas id="b"></canvas>
   <script type="module">
-    import { Character, CharacterError } from '../../dist/index.js'
+    import { Character, CharacterError, createCharacterSession } from '../../dist/index.js'
     window.Character = Character
     window.CharacterError = CharacterError
+    window.createCharacterSession = createCharacterSession
     window.ready = true
   </script>
 </body>

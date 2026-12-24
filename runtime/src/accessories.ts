@@ -163,6 +163,7 @@ export class Accessories implements AccessoryController {
   readonly #assets = new Map<string, Asset>()
   readonly #attachments = new Map<string, Attachment>()
   readonly #pending = new Map<string, Request>()
+  readonly #manifests = new Set<AbortController>()
   #nextId = 1
   #nextNum = 1
 
@@ -183,7 +184,14 @@ export class Accessories implements AccessoryController {
     if (typeof options === 'string') {
       base = new URL(options, document.baseURI).href
       const controller = new AbortController()
-      const fetched = await this.host.fetchJson(base, controller.signal)
+      this.#manifests.add(controller)
+      let fetched
+      try {
+        fetched = await this.host.fetchJson(base, controller.signal)
+        controller.signal.throwIfAborted()
+      } finally {
+        this.#manifests.delete(controller)
+      }
       source = fetched.value
       if (isPackage(source)) {
         within = manifestUrl(options)
@@ -468,6 +476,7 @@ export class Accessories implements AccessoryController {
 
   destroy() {
     for (const id of [...this.#pending.keys()]) this.#cancel(id, 'The character was destroyed.')
+    for (const manifest of this.#manifests) manifest.abort(abortError('The character was destroyed.'))
     for (const asset of this.#assets.values()) asset.abort?.abort(abortError('The character was destroyed.'))
   }
 

@@ -7,13 +7,18 @@ import { ProfileLayers, parseProfile } from './profile.js'
 import {
   ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
   type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type Config, type Expression,
-  type InteractionController, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
+  type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
 import { Runtime, type Warning } from './wasm.js'
 
 const RESULTS: Result[] = ['started', 'unsupported', 'blocked']
 const MAX_PIXEL_RATIO = 2
 const MAX_STEP = 0.1
+
+function frameInterval(fps: unknown): number {
+  if (fps !== 30 && fps !== 60) throw new RangeError('fps must be 30 or 60')
+  return 1000 / fps - 1
+}
 
 type StopReason = 'sdk' | 'hidden' | 'lost' | 'offscreen'
 
@@ -103,7 +108,7 @@ export class Character {
   readonly #profile = new ProfileLayers()
   readonly #runtime: Runtime
   readonly #canvas: HTMLCanvasElement
-  readonly #minFrameMs: number
+  #minFrameMs: number
   readonly #listeners = new Set<(event: RuntimeEvent) => void>()
   readonly #stopped = new Set<StopReason>()
   readonly #cleanup: (() => void)[] = []
@@ -120,7 +125,7 @@ export class Character {
   private constructor(runtime: Runtime, canvas: HTMLCanvasElement, fps: 30 | 60) {
     this.#runtime = runtime
     this.#canvas = canvas
-    this.#minFrameMs = 1000 / fps - 1
+    this.#minFrameMs = frameInterval(fps)
     const alive = () => this.#alive()
     const changed = () => this.#requestDraw()
     this.#accessories = new Accessories(runtime, {
@@ -164,7 +169,7 @@ export class Character {
 
   static async create(options: Options): Promise<Character> {
     const {
-      canvas, model, config, package: pkg, autoPlay = true, fps = 60, assets = [], behaviors = {}, profile = {},
+      canvas, model, config, package: pkg, autoPlay = true, fps = 60, assets = [], behaviors = {}, profile = {}, signal,
     } = options ?? ({} as Options)
     if (!(canvas instanceof HTMLCanvasElement)) throw new TypeError('canvas must be an HTMLCanvasElement')
     if (pkg !== undefined && (model !== undefined || config !== undefined)) {
@@ -172,19 +177,24 @@ export class Character {
     }
     if (pkg === undefined && model === undefined) throw new TypeError('model or package is required')
     const created = parseProfile(profile, 'profile')
-    if (fps !== 30 && fps !== 60) throw new RangeError('fps must be 30 or 60')
+    frameInterval(fps)
     if (typeof autoPlay !== 'boolean') throw new TypeError('autoPlay must be a boolean')
     if (!Array.isArray(assets)) throw new TypeError('assets must be an array')
     if (typeof behaviors !== 'object' || behaviors === null) throw new TypeError('behaviors must be an object')
     for (const activity of Object.keys(behaviors)) activityIndex(activity)
+    signal?.throwIfAborted()
 
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
     if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
 
-    const source = pkg === undefined ? await fetchSource(model!, config) : await fetchPackage(pkg)
+    const source = pkg === undefined ? await fetchSource(model!, config, signal) : await fetchPackage(pkg, signal)
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
     const runtime = await Runtime.create(gl, seed)
     if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
+    if (signal?.aborted) {
+      runtime.destroy()
+      throw signal.reason
+    }
     const outcome = runtime.load(source.bytes, source.config)
     if (!outcome.ok) {
       runtime.destroy()
@@ -195,14 +205,19 @@ export class Character {
     character.#profile.created = created
     character.#profile.model = source.config.profile
     character.#applyProfile()
+    const cancel = () => character.destroy()
+    signal?.addEventListener('abort', cancel)
     try {
       await Promise.all(assets.map(a => character.accessories.preload(a)))
+      signal?.throwIfAborted()
       for (const [activity, definition] of Object.entries(behaviors)) {
         character.behaviors.override(activity as Activity, definition!)
       }
     } catch (error) {
       character.destroy()
-      throw error
+      throw signal?.aborted ? signal.reason : error
+    } finally {
+      signal?.removeEventListener('abort', cancel)
     }
     character.#queue.push(...warningsToEvents(outcome.warnings))
     character.#watch()
@@ -213,24 +228,28 @@ export class Character {
     return character
   }
 
-  loadModel(model: Model, config?: Config): Promise<void> {
-    return this.#swap(signal => fetchSource(model, config, signal))
+  loadModel(model: Model, config?: Config, options: LoadOptions = {}): Promise<void> {
+    return this.#swap(signal => fetchSource(model, config, signal), options.signal)
   }
 
-  loadPackage(url: string): Promise<void> {
-    return this.#swap(signal => fetchPackage(url, signal))
+  loadPackage(url: string, options: LoadOptions = {}): Promise<void> {
+    return this.#swap(signal => fetchPackage(url, signal), options.signal)
   }
 
-  async #swap(fetchIt: (signal: AbortSignal) => Promise<Source>): Promise<void> {
+  async #swap(fetchIt: (signal: AbortSignal) => Promise<Source>, outer?: AbortSignal): Promise<void> {
     this.#alive()
+    outer?.throwIfAborted()
     this.#load?.abort(abortError('A newer loadModel or loadPackage call replaced this one.'))
     const controller = new AbortController()
     this.#load = controller
     const { signal } = controller
+    const cancel = () => controller.abort(outer!.reason)
+    outer?.addEventListener('abort', cancel)
     let source: Source
     try {
       source = await fetchIt(signal)
     } finally {
+      outer?.removeEventListener('abort', cancel)
       if (this.#load === controller && !signal.aborted) this.#load = undefined
     }
     if (signal.aborted) throw signal.reason
@@ -328,6 +347,12 @@ export class Character {
     this.#alive()
     this.#stopped.delete('sdk')
     this.#applyStop()
+  }
+
+  setFps(fps: 30 | 60): void {
+    this.#alive()
+    this.#minFrameMs = frameInterval(fps)
+    this.#lastTime = null
   }
 
   stop(): void {

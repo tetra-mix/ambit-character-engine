@@ -206,7 +206,9 @@ interface CommonOptions {
   assets?: (AccessoryAssetOptions | string)[]
   behaviors?: Partial<Record<Activity, BehaviorDefinition>>
   profile?: CharacterProfile
+  signal?: AbortSignal
 }
+export interface LoadOptions { signal?: AbortSignal }
 export type Options = CommonOptions & (
   | { model: Model; config?: Config; package?: never }
   | { package: string; model?: never; config?: never }

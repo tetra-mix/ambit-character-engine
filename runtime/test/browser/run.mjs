@@ -976,6 +976,52 @@ test('v0.4: validateAsset reports the same problems in the browser', async page 
 })
 
 let failed = 0
+test('session: create and loadPackage stop on their signal, and setFps checks its value', async page => {
+  const result = await page.evaluate(async p => {
+    const canvas = document.getElementById('a')
+    const name = promise => promise.then(() => 'done', e => e.name)
+    const early = new AbortController()
+    const creating = name(Character.create({ canvas, package: p + 'sphere/character.json', signal: early.signal }))
+    early.abort()
+    const c = await Character.create({ canvas, package: p + 'sphere/character.json' })
+    const late = new AbortController()
+    const loading = name(c.loadPackage(p + 'face/character.json', { signal: late.signal }))
+    late.abort()
+    const out = [await creating, await loading, c.getAnimations().length]
+    await c.loadPackage(p + 'face/character.json')
+    out.push(c.getAnimations().length)
+    c.setFps(30)
+    try { c.setFps(24) } catch (e) { out.push(e.name) }
+    c.destroy()
+    return out
+  }, PKG)
+  assert.deepEqual(result, ['AbortError', 'AbortError', 48, 55, 'RangeError'])
+})
+
+test('session: an asset with the same ID is swapped while the old one plays its leaving transition', async page => {
+  const result = await page.evaluate(async acc => {
+    const state = scale => ({
+      source: { package: '/3Dmodels/test/round/character.json' }, activity: 'Working',
+      assets: [{ id: 'hat', model: `${acc}hat/model.glb`, anchor: 'head', transform: { scale: [scale, scale, scale] } }],
+      accessories: { headwear: { asset: 'hat', transition: 'pop' } },
+    })
+    const session = createCharacterSession(state(1))
+    const failures = []
+    session.subscribe(() => { if (session.getSnapshot().failure) failures.push(session.getSnapshot().failure.error.code) })
+    await session.mount(document.getElementById('a'))
+    const { character } = session.getSnapshot()
+    session.update(state(2))
+    await new Promise(done => {
+      const check = () => (session.getSnapshot().phase === 'ready' && !session.getSnapshot().pending ? done() : setTimeout(check, 20))
+      check()
+    })
+    const out = { failures, scale: character.accessories.list().map(i => i.transform.scale[0]), same: session.getSnapshot().character === character }
+    session.dispose()
+    return { ...out, phase: session.getSnapshot().phase }
+  }, ACC)
+  assert.deepEqual(result, { failures: [], scale: [2], same: true, phase: 'disposed' })
+})
+
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))
 for (const { name, fn } of selected) {

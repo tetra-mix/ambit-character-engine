@@ -86,9 +86,18 @@ set_target_properties(renderer_abi_test PROPERTIES C_STANDARD 11 C_STANDARD_REQU
 target_link_libraries(renderer_abi_test PRIVATE ambit_renderer)
 add_test(NAME renderer_abi_test COMMAND renderer_abi_test)
 
-if(APPLE)
+if(APPLE OR WIN32)
+  # They need a session with a screen.
   add_library(ambit::ambit_renderer ALIAS ambit_renderer)
+endif()
+if(APPLE)
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../native/examples/overlay-macos overlay-macos)
-  # Needs a session with a screen. It draws for a few seconds and asks the system where clicks would land.
+  # Draws for a few seconds and asks the system where clicks would land.
   add_test(NAME overlay COMMAND overlay --measure 3)
+elseif(WIN32)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../native/examples/overlay-windows overlay-windows)
+  # Next to the DLL.
+  set_target_properties(overlay PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  # Looks at the screen and moves the real mouse.
+  add_test(NAME overlay COMMAND overlay --check ${CMAKE_CURRENT_BINARY_DIR}/overlay.bmp)
 endif()

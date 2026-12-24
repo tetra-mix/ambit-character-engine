@@ -140,6 +140,13 @@ jobs:
           cmake --build build/native --config RelWithDebInfo --parallel
       - name: Test
         run: ctest --test-dir build/native -C RelWithDebInfo --output-on-failure
+      - name: Keep what the screen showed
+        if: "!cancelled() && runner.os == 'Windows'"
+        uses: actions/upload-artifact@v4
+        with:
+          name: overlay-windows
+          path: runtime/build/native/*.bmp
+          retention-days: 3
       - name: Save a trace
         run: |
           "$(find build/native -name parity_trace -type f -o -name parity_trace.exe | head -1)" .. 1 > "trace-${{ matrix.name }}.txt"

@@ -10,6 +10,13 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 [Ambit Chat](examples/chat/) は assistant-ui と Ambit を組み合わせた React アプリです。男の子のモデル Soft Boy が、応答待ちや回答中に動きます。顔を押すとメガネや小物を試着して保存できます。API キーなしで動くデモと、OpenAI 互換 API に接続するモードがあります。
 
+## v0.5 設計資料
+
+あるべき状態を渡すだけで差分が反映される Session と、その上の React コンポーネント・Web Component を追加する版です。
+
+- [設計書](docs/v0.5/Design.md)
+- [TypeScript 公開 API](docs/v0.5/index.d.ts)
+
 ## v0.4 設計資料
 
 アクセサリーをキャラクター間で共有できるようにし（寸法に合わせた大きさ、キャラクターごとの補正）、色の変更、揺れ、Behavior の部分変更、装備の保存と復元、検証を追加する版です。

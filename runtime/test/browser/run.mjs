@@ -1022,6 +1022,35 @@ test('session: an asset with the same ID is swapped while the old one plays its 
   assert.deepEqual(result, { failures: [], scale: [2], same: true, phase: 'disposed' })
 })
 
+test('web component: attributes and properties drive one character, and leaving the page destroys it', async page => {
+  const result = await page.evaluate(async p => {
+    defineAmbitCharacter()
+    const el = document.createElement('ambit-character')
+    const errors = []
+    el.addEventListener('ambit-error', e => errors.push(e.detail.name))
+    const ready = new Promise(done => el.addEventListener('ambit-ready', done, { once: true }))
+    el.setAttribute('src', p + 'sphere/character.json')
+    el.size = 64
+    el.profile = { animationSpeed: 1.5 }
+    document.body.append(el)
+    await ready
+    const { character } = el
+    const box = el.getBoundingClientRect()
+    const out = [box.width, box.height, character.getProfile().animationSpeed]
+    document.body.prepend(el)
+    await new Promise(requestAnimationFrame)
+    out.push(el.character === character)
+    el.model = '/x.glb'
+    await new Promise(requestAnimationFrame)
+    el.remove()
+    await new Promise(requestAnimationFrame)
+    let destroyed = false
+    try { character.getAnchors() } catch { destroyed = true }
+    return [...out, errors, el.character, destroyed]
+  }, PKG)
+  assert.deepEqual(result, [64, 64, 1.5, true, ['TypeError'], null, true])
+})
+
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const selected = tests.filter(t => !only || only.test(t.name))
 for (const { name, fn } of selected) {

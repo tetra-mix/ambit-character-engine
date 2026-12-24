@@ -9,6 +9,8 @@
   <canvas id="b"></canvas>
   <script type="module">
     import { Character, CharacterError, createCharacterSession } from '../../dist/index.js'
+    import { defineAmbitCharacter } from '../../dist/web-component.js'
+    window.defineAmbitCharacter = defineAmbitCharacter
     window.Character = Character
     window.CharacterError = CharacterError
     window.createCharacterSession = createCharacterSession

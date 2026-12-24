@@ -40,6 +40,18 @@ session.dispose()
 - 1 つが失敗しても、ほかは続けます。失敗は `getSnapshot().failure` に入ります。同じ失敗は、その項目（`assets`・`behaviors`・`accessories` はそのどれか）が変わるか `retry()` を呼ぶまで繰り返しません。
 - `phase` は、最初の状態がすべて入ると `ready` になります。モデルを読めた後は、装備が失敗していても `character` を使えます。
 
+## HTML の要素として置く（Web Component）
+
+```html
+<ambit-character src="/3Dmodels/boy/character.json" activity="Thinking" size="64"></ambit-character>
+<script type="module">
+  import { defineAmbitCharacter } from "ambit-character/web-component"
+  defineAmbitCharacter()
+</script>
+```
+
+属性は `src`・`activity`・`paused`・`fps`・`size`。`paused` は付いていれば止まります（`paused="false"` でも止まります）。`model`・`config`・`profile`・`assets`・`behaviors`・`behaviorPatches`・`accessories`・`interactions` は JavaScript のプロパティで渡します。`ambit-ready`・`ambit-error`・`ambit-statechange`・`ambit-event` を `CustomEvent` で知らせ、値は `detail` に入ります。ページから外すとキャラクターを破棄し、戻すと作り直します。
+
 サンプルには [Soft Boy](../3Dmodels/boy/) を使っています。アプリに組み込むときは、別途 `character.json` と `model.glb` を同じ公開ディレクトリに配置してください。
 
 React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使います。
@@ -55,6 +67,7 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | `cpp/wasm` | TypeScript から呼ぶ C 関数 |
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
 | `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |
+| `src/web-component.ts` | `<ambit-character>` 要素。Session の薄い包み |
 | `examples/basic` | 全動作・全状態・表情を試せるページ |
 | `examples/accessories` | 帽子・メガネ・ヘッドホンの着せ替えと、Activity 連動の一時装着 |
 | `examples/behavior-customization` | 状態ごとの定義を JSON で編集して上書きするページ |

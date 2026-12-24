@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "nose-line",
+  "revision": 1,
+  "name": "くの字",
+  "family": "human-v1",
+  "slot": "nose",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

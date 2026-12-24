@@ -1,0 +1,18 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "hair-long",
+  "revision": 1,
+  "name": "ロング",
+  "family": "human-v1",
+  "slot": "hair",
+  "model": "./model.glb",
+  "under": {
+    "headwear": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  },
+  "license": "CC0-1.0"
+}

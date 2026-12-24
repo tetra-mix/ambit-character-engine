@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "mouth-grin",
+  "revision": 1,
+  "name": "にかっ",
+  "family": "human-v1",
+  "slot": "mouth",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

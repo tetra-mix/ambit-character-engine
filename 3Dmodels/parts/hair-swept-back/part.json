@@ -1,0 +1,18 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "hair-swept-back",
+  "revision": 1,
+  "name": "オールバック",
+  "family": "human-v1",
+  "slot": "hair",
+  "model": "./model.glb",
+  "under": {
+    "headwear": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  },
+  "license": "CC0-1.0"
+}

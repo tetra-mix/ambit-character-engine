@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "mouth-wavy",
+  "revision": 1,
+  "name": "あわわ",
+  "family": "human-v1",
+  "slot": "mouth",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

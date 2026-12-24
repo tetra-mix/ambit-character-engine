@@ -127,9 +127,9 @@ manifest(ROOT / "packages/doll/customization.json", {
 part = {"packageVersion": 1, "kind": "part", "family": "doll-v1", "model": "./model.glb"}
 BLINK = {"blinkLeft": [{"node": "Eye.L", "target": "Blink"}], "blinkRight": [{"node": "Eye.R", "target": "Blink"}]}
 manifest(ROOT / "parts/hair-cap/part.json", {**part, "id": "hair-cap", "name": "Cap", "slot": "hair",
-                                             "under": {"headwear": {"hide": ["HairTop"]}}})
+                                             "under": {"scalp": {"hide": ["HairTop"]}}})
 manifest(ROOT / "parts/hair-tall/part.json", {**part, "id": "hair-tall", "revision": 3, "slot": "hair",
-                                              "under": {"headwear": {"hide": ["Hair"], "show": ["HairUnderHat"]}}})
+                                              "under": {"scalp": {"hide": ["Hair"], "show": ["HairUnderHat"]}}})
 manifest(ROOT / "parts/eyes-round/part.json", {**part, "id": "eyes-round", "slot": "eyes", "expressions": BLINK})
 manifest(ROOT / "parts/eyes-flat/part.json", {**part, "id": "eyes-flat", "slot": "eyes", "expressions": BLINK})
 manifest(ROOT / "parts/hair-other/part.json", {**part, "id": "hair-other", "family": "cat-v1", "slot": "hair", "model": "./model.glb"})

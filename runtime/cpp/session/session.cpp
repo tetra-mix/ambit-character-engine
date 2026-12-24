@@ -126,6 +126,8 @@ int Session::addAsset(AssetDefaults defaults, const ModelData& data, bool held) 
   return handle;
 }
 
+void Session::addCover(int handle, std::string place) { attachments_.addCover(handle, std::move(place)); }
+
 void Session::holdAsset(int handle, bool held) {
   attachments_.setHeld(handle, held);
   sync();
@@ -236,7 +238,7 @@ RenderSnapshot Session::snapshot() const {
   s.materials = &modelColors_;
   for (const WornPart& w : parts_) {
     s.parts.push_back({w.part.id, &w.materials,
-                       hiddenPrimitives(w.part, [this](const std::string& slot) { return attachments_.covers(slot); })});
+                       hiddenPrimitives(w.part, [this](const std::string& place) { return attachments_.covers(place); })});
   }
   s.items = attachments_.renderItems(pose, frame_);
   s.extent = extent_;

@@ -17,6 +17,7 @@ constexpr size_t kMaxCatalogEntries = 256;
 constexpr size_t kMaxAnchors = 32;
 constexpr size_t kMaxMeasurements = 32;
 constexpr size_t kMaxOverrides = 64;
+constexpr size_t kMaxCovers = 8;
 
 [[noreturn]] void fail(const std::string& message) { throw PackageError(message); }
 
@@ -310,11 +311,11 @@ AccessoryPackage readAccessoryPackage(const fs::path& manifest) {
   const Json m = readJson(manifest);
   const std::string where = utf8(manifest);
   record(m, where, {"packageVersion", "kind", "id", "name", "model", "license", "licenseFile", "thumbnail", "anchor", "slot",
-                    "followMode", "transform", "fit", "dynamics"});
+                    "followMode", "transform", "fit", "dynamics", "covers"});
   AccessoryPackage out;
   out.id = common(m, manifest, "accessory", 2);
   out.model = reference(get(m, "model"), manifest.parent_path(), where + ": model");
-  for (const char* key : {"fit", "dynamics"}) {
+  for (const char* key : {"fit", "dynamics", "covers"}) {
     if (get(m, key) && m["packageVersion"] == 1) fail(where + ": " + key + " needs packageVersion 2");
   }
   out.defaults.key = out.id;
@@ -327,6 +328,10 @@ AccessoryPackage readAccessoryPackage(const fs::path& manifest) {
   }
   if (const Json* v = get(m, "fit")) out.defaults.fit = parseFit(*v, where + ": fit");
   if (const Json* v = get(m, "dynamics")) out.dynamics = parseDynamics(*v, where + ": dynamics");
+  if (const Json* v = get(m, "covers")) {
+    if (!v->is_array() || v->size() > kMaxCovers) fail(where + ": covers must be an array of up to 8 names");
+    for (const Json& place : *v) out.defaults.covers.push_back(name(place, where + ": covers"));
+  }
   return out;
 }
 

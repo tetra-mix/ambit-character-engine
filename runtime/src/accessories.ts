@@ -16,6 +16,7 @@ const FOLLOW: FollowMode[] = ['rigid', 'deform']
 const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
 const MAX_ASSET_BYTES = 64 * 1024 * 1024
 const MAX_BASE = 16
+const MAX_COVERS = 8
 const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials', 'dynamics']
 const ATTACH_KEYS = ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials',
   'dynamics'] as const
@@ -31,6 +32,7 @@ export interface Defaults {
   followMode?: FollowMode
   fit?: Required<AccessoryFit>
   dynamics?: AttachmentDynamics
+  covers?: string[]
 }
 
 interface Asset {
@@ -139,6 +141,11 @@ function parseFit(value: unknown, where: string): Required<AccessoryFit> {
   }
 }
 
+function parseCovers(value: unknown, where: string): string[] {
+  if (!Array.isArray(value) || value.length > MAX_COVERS) check.fail(`${where} must be an array of up to ${MAX_COVERS} names`)
+  return value.map((name, i) => check.text(name, `${where}[${i}]`, NAME))
+}
+
 function parseModel(value: unknown, where: string): string | ArrayBuffer {
   if (value instanceof ArrayBuffer) return value
   if (typeof value !== 'string' || value === '') check.fail(`${where} must be a URL string or an ArrayBuffer`)
@@ -146,12 +153,13 @@ function parseModel(value: unknown, where: string): string | ArrayBuffer {
 }
 
 export function parseAsset(source: unknown, where: string): { id: string; model: string | ArrayBuffer; defaults: Defaults } {
-  const o = check.record(source, where, ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
+  const o = check.record(source, where, ['id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics', 'covers'])
   const id = check.text(o.id, `${where}.id`)
   const model = parseModel(o.model, `${where}.model`)
   const defaults = parseDefaults(o, where)
   if (o.fit !== undefined) defaults.fit = parseFit(o.fit, `${where}.fit`)
   if (o.dynamics !== undefined) defaults.dynamics = parseDynamics(o.dynamics, `${where}.dynamics`, check)
+  if (o.covers !== undefined) defaults.covers = parseCovers(o.covers, `${where}.covers`)
   return { id, model, defaults }
 }
 
@@ -199,7 +207,7 @@ export class Accessories implements AccessoryController {
         source = parseAccessoryManifest(source, within)
       } else {
         const o = check.record(source, options,
-          ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics'])
+          ['version', 'id', 'model', 'anchor', 'slot', 'transform', 'followMode', 'fit', 'dynamics', 'covers'])
         if (o.version !== 1) check.fail(`${options}: version must be 1`)
         const { version: _, ...rest } = o
         source = rest
@@ -588,7 +596,7 @@ export class Accessories implements AccessoryController {
   #load(bytes: ArrayBuffer, defaults: Defaults, held: boolean, key: string): number {
     const t: Full = { ...identity(), ...defaults.transform }
     const out = this.runtime.loadAsset(bytes, key, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
-      toArray(t), defaults.fit ?? null, held)
+      toArray(t), defaults.fit ?? null, defaults.covers ?? [], held)
     if (!out.ok) throw new CharacterError(out.code, out.message)
     if (!out.uploaded && !this.host.lost()) {
       this.runtime.holdAsset(out.handle, false)

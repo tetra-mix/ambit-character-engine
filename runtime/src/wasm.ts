@@ -193,7 +193,7 @@ export class Runtime {
   }
 
   loadAsset(bytes: ArrayBuffer, key: string, anchor: string, follow: number, transform: TransformArray,
-    fit: Required<AccessoryFit> | null, held: boolean): AssetOutcome {
+    fit: Required<AccessoryFit> | null, covers: string[], held: boolean): AssetOutcome {
     const { m, ptr } = this
     const data = this.copy(bytes)
     if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the accessory' }
@@ -202,6 +202,7 @@ export class Runtime {
     const handle = this.withStrings([key, anchor, fit?.measurement ?? ''], ([k, a, f]) =>
       m._ace_asset_load(ptr, data, bytes.byteLength, k, a, follow, floats, f, held ? 1 : 0))
     if (handle < 0) return { ok: false, code: LOAD_STATUS[-handle], message: m.UTF8ToString(m._ace_message(ptr)) }
+    for (const name of covers) this.withStrings([name], ([n]) => m._ace_asset_cover(ptr, handle, n))
     return { ok: true, handle, uploaded: m._ace_asset_uploaded(ptr, handle) !== 0 }
   }
 
@@ -210,9 +211,9 @@ export class Runtime {
     const { m, ptr } = this
     m._ace_part_begin(ptr)
     for (const b of part.bindings) this.withStrings([b.node, b.target], ([node, target]) => m._ace_part_bind(ptr, b.face, node, target))
-    for (const { slot, hide, show } of part.under) {
+    for (const { place, hide, show } of part.under) {
       for (const [list, on] of [[hide, 0], [show, 1]] as const) {
-        for (const name of list) this.withStrings([slot, name], ([s, n]) => m._ace_part_cover(ptr, s, n, on))
+        for (const name of list) this.withStrings([place, name], ([p, n]) => m._ace_part_cover(ptr, p, n, on))
       }
     }
     const data = this.copy(bytes)

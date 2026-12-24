@@ -404,15 +404,17 @@ EMSCRIPTEN_KEEPALIVE int ace_asset_load(Instance* in, uint8_t* bytes, size_t siz
   return handle;
 }
 
+EMSCRIPTEN_KEEPALIVE void ace_asset_cover(Instance* in, int handle, const char* place) { in->session.addCover(handle, place); }
+
 EMSCRIPTEN_KEEPALIVE void ace_part_begin(Instance* in) { in->pendingPart = {}; }
 
 EMSCRIPTEN_KEEPALIVE void ace_part_bind(Instance* in, int face, const char* node, const char* target) {
   in->pendingPart.bindings.push_back({face, node, target});
 }
 
-EMSCRIPTEN_KEEPALIVE void ace_part_cover(Instance* in, const char* slot, const char* node, int show) {
+EMSCRIPTEN_KEEPALIVE void ace_part_cover(Instance* in, const char* place, const char* node, int show) {
   std::vector<Cover>& under = in->pendingPart.under;
-  if (under.empty() || under.back().slot != slot) under.push_back({slot, {}, {}});
+  if (under.empty() || under.back().place != place) under.push_back({place, {}, {}});
   (show ? under.back().show : under.back().hide).push_back(node);
 }
 

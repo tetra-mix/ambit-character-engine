@@ -60,8 +60,8 @@ test('a part manifest is read, and its files stay in its directory', () => {
   const part = parsePartManifest(json('parts/hair-tall/part.json'), url)
   assert.equal(part.revision, 3)
   assert.equal(part.model, `${base}parts/hair-tall/model.glb`)
-  assert.deepEqual(part.under, [{ slot: 'headwear', hide: ['Hair'], show: ['HairUnderHat'] }])
-  for (const change of [{ model: '../x.glb' }, { revision: 1.5 }, { revision: 0 }, { slot: undefined }, { under: { headwear: { fold: [] } } },
+  assert.deepEqual(part.under, [{ place: 'scalp', hide: ['Hair'], show: ['HairUnderHat'] }])
+  for (const change of [{ model: '../x.glb' }, { revision: 1.5 }, { revision: 0 }, { slot: undefined }, { under: { scalp: { fold: [] } } },
     { expressions: { smile: [] } }, { kind: 'accessory' }]) {
     rejects(() => parsePartManifest({ ...json('parts/hair-tall/part.json'), ...change }, url), 'INVALID_PACKAGE')
   }

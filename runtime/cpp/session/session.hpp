@@ -75,6 +75,7 @@ class Session {
 
   /** Returns the handle, or 0 when kMaxAssets are alive. */
   int addAsset(AssetDefaults defaults, const ModelData& data, bool held);
+  void addCover(int handle, std::string place);
   void holdAsset(int handle, bool held);
   void dropLeaving(int handle);
   bool assetAlive(int handle) const { return attachments_.alive(handle); }

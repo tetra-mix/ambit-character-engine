@@ -7,7 +7,7 @@
   "name": "Cap",
   "slot": "hair",
   "under": {
-    "headwear": {
+    "scalp": {
       "hide": [
         "HairTop"
       ]

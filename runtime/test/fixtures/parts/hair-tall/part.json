@@ -7,7 +7,7 @@
   "revision": 3,
   "slot": "hair",
   "under": {
-    "headwear": {
+    "scalp": {
       "hide": [
         "Hair"
       ],

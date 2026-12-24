@@ -11,11 +11,12 @@
 
 namespace ace {
 
-/** What changes on a part while an accessory is in `slot`, such as the hair under a hat. The names are those of nodes. */
+/** What changes on a part while an accessory covers a place, such as the hair under a hat. The names are those of nodes. */
 struct Cover {
-  std::string slot;
+  /** One of the names in AssetDefaults::covers. */
+  std::string place;
   std::vector<std::string> hide;
-  /** Only drawn while the slot is in use. */
+  /** Only drawn while the place is covered. */
   std::vector<std::string> show;
 };
 
@@ -53,12 +54,12 @@ struct NamedColor {
 
 std::vector<MaterialOverride> resolveColors(const std::vector<NamedColor>& colors, const std::vector<std::string>& materials);
 
-/** One flag for each primitive. `covered` tells whether a slot is in use. */
+/** One flag for each primitive. `covered` tells whether a place is. */
 template <typename Covered>
 std::vector<uint8_t> hiddenPrimitives(const Part& part, Covered covered) {
   std::vector<uint8_t> hidden(part.nodes.size(), 0);
   for (const Cover& c : part.under) {
-    const bool on = covered(c.slot);
+    const bool on = covered(c.place);
     for (size_t i = 0; i < part.nodes.size(); i++) {
       for (const std::string& n : on ? c.hide : c.show) {
         if (n == part.nodes[i]) hidden[i] = 1;

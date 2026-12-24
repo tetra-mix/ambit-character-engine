@@ -17,7 +17,7 @@ export interface CharacterManifest {
 export interface ParsedPart extends PartInfo {
   model: string
   bindings: FaceBinding[]
-  under: { slot: string; hide: string[]; show: string[] }[]
+  under: { place: string; hide: string[]; show: string[] }[]
 }
 
 export function manifestUrl(input: unknown): URL {
@@ -118,7 +118,7 @@ export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
   if (!Number.isInteger(revision)) check.fail(`${where}: revision must be a whole number`)
   const under = m.under === undefined ? {} : m.under
   if (!isRecord(under)) check.fail(`${where}: under must be an object`)
-  if (Object.keys(under).length > MAX_UNDER) check.fail(`${where}: under has more than ${MAX_UNDER} slots`)
+  if (Object.keys(under).length > MAX_UNDER) check.fail(`${where}: under has more than ${MAX_UNDER} places`)
   const out: ParsedPart = {
     id: m.id as string,
     revision,
@@ -127,11 +127,11 @@ export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
     url: where,
     model: reference(m.model, manifest, `${where}: model`),
     bindings: m.expressions === undefined ? [] : parseExpressions(m.expressions, `${where}: expressions`, EXPRESSIONS, check),
-    under: Object.entries(under).map(([slot, v]) => {
-      const at = `${where}: under.${slot}`
-      check.text(slot, `${at} slot`, NAME)
+    under: Object.entries(under).map(([place, v]) => {
+      const at = `${where}: under.${place}`
+      check.text(place, `${at} name`, NAME)
       const u = check.record(v, at, ['hide', 'show'])
-      return { slot, hide: nodes(u.hide, `${at}.hide`), show: nodes(u.show, `${at}.show`) }
+      return { place, hide: nodes(u.hide, `${at}.hide`), show: nodes(u.show, `${at}.show`) }
     }),
   }
   if (m.name !== undefined) out.name = m.name as string
@@ -160,7 +160,7 @@ export function isPackage(value: unknown): boolean {
 }
 
 const ACCESSORY_V1 = ['anchor', 'slot', 'followMode', 'transform'] as const
-const ACCESSORY_V2 = ['fit', 'dynamics'] as const
+const ACCESSORY_V2 = ['fit', 'dynamics', 'covers'] as const
 
 export function parseAccessoryManifest(value: unknown, manifest: URL): AccessoryAssetOptions {
   const m = common(value, manifest, 'accessory', [...ACCESSORY_V1, ...ACCESSORY_V2], 2)

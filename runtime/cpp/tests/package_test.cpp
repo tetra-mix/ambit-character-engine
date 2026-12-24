@@ -102,6 +102,8 @@ TEST("package: what the config and the manifest may hold") {
             "zero length"));
   CHECK(has(why(character(R"(, "config": {"version": 4, "accessoryOverrides": {"hat": {"position": [2, 0, 0]}}})")), "up to 1"));
   CHECK(why(accessory(R"(, "anchor": "head", "dynamics": {"maxAngle": 5, "rotationAxes": [true, false, true]})"), true) == "");
+  CHECK(why(accessory(R"(, "covers": ["scalp"])"), true) == "");
+  CHECK(why(accessory(R"(, "covers": "scalp")"), true) != "");
   CHECK(has(why(accessory(R"(, "slot": "a b")"), true), "slot"));
   CHECK(has(why(accessory(R"(, "followMode": "loose")"), true), "followMode"));
   CHECK(has(why(accessory(R"(, "transform": {"scale": [0, 1, 1]})"), true), "above 0"));

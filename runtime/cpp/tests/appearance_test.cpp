@@ -147,17 +147,24 @@ TEST("tall hair widens the picture but does not scale the character") {
 
 TEST("hair changes under a hat, also when a behavior puts the hat on") {
   Dressed d;
-  d.session.setParts({d.part(1, "parts/hair-tall", {{}, {{"headwear", {"Hair"}, {"HairUnderHat"}}}})});
+  d.session.setParts({d.part(1, "parts/hair-tall", {{}, {{"scalp", {"Hair"}, {"HairUnderHat"}}}})});
   const std::vector<uint8_t> loose = {0, 1}, covered = {1, 0};
   CHECK(d.session.snapshot().parts[0].hidden == loose);
   const std::vector<uint8_t> bytes = fixture("sphere.glb");
   ModelData ball;
   CHECK(loadAccessory(bytes.data(), bytes.size(), ball).status == LoadStatus::Ok);
   const int hat = d.session.addAsset({"head"}, ball, true);
+  d.session.addCover(hat, "scalp");
+  const int band = d.session.addAsset({"head"}, ball, true);
   AttachSpec spec;
   spec.asset = hat;
   spec.anchor = "head";
   spec.slot = "headwear";
+  spec.asset = band;
+  CHECK(d.session.attach(2, spec) == AttachStatus::Ok);
+  d.session.tick(0.3f);
+  CHECK(d.session.snapshot().parts[0].hidden == loose);
+  spec.asset = hat;
   spec.transition = Transition::Scale;
   CHECK(d.session.attach(1, spec) == AttachStatus::Ok);
   CHECK(d.session.snapshot().parts[0].hidden == loose);

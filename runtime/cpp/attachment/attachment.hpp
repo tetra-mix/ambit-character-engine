@@ -29,6 +29,8 @@ struct AssetDefaults {
   FollowMode follow = FollowMode::Rigid;
   std::string key;
   std::optional<Fit> fit;
+  /** The places it covers, such as the scalp. The parts of a character say what changes there. */
+  std::vector<std::string> covers{};
 };
 
 struct CharacterFit {
@@ -73,6 +75,7 @@ float fitScale(const Fit& fit, float height, std::optional<float> measurement);
 class AttachmentManager {
  public:
   int addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held);
+  void addCover(int asset, std::string place);
   void setHeld(int asset, bool held);
   bool alive(int asset) const;
   /** Ends the leaving transitions that still show the asset. What is attached stays. */
@@ -87,8 +90,8 @@ class AttachmentManager {
                     const std::optional<glm::vec3>& scale);
   bool setMaterials(int id, std::vector<MaterialOverride> materials);
   bool shown(int id) const;
-  /** True once something in the slot has at least half its size. */
-  bool covers(const std::string& slot) const;
+  /** True once something that covers the place has at least half its size. */
+  bool covers(const std::string& place) const;
 
   void setBehaviorAttachments(const std::vector<SlotAsset>& slots);
   std::vector<std::string> setAnchors(std::vector<Anchor> anchors);

@@ -79,6 +79,12 @@ int AttachmentManager::addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 
   return handle;
 }
 
+void AttachmentManager::addCover(int handle, std::string place) {
+  for (Asset& a : assets_) {
+    if (a.handle == handle) a.defaults.covers.push_back(std::move(place));
+  }
+}
+
 void AttachmentManager::setHeld(int handle, bool held) {
   for (Asset& a : assets_) {
     if (a.handle == handle) a.held = held;
@@ -182,9 +188,13 @@ bool AttachmentManager::shown(int id) const {
                      [&](const Visual& v) { return !v.behavior && v.id == id && !v.leaving; });
 }
 
-bool AttachmentManager::covers(const std::string& slot) const {
-  return std::any_of(visuals_.begin(), visuals_.end(),
-                     [&](const Visual& v) { return v.slot == slot && anchor(v.anchor) && scaleOf(v) >= 0.5f; });
+bool AttachmentManager::covers(const std::string& place) const {
+  return std::any_of(visuals_.begin(), visuals_.end(), [&](const Visual& v) {
+    const Asset* a = asset(v.asset);
+    if (!a || !anchor(v.anchor) || scaleOf(v) < 0.5f) return false;
+    const std::vector<std::string>& names = a->defaults.covers;
+    return std::find(names.begin(), names.end(), place) != names.end();
+  });
 }
 
 void AttachmentManager::setBehaviorAttachments(const std::vector<SlotAsset>& slots) {

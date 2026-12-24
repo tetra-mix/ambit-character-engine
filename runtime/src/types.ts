@@ -141,6 +141,8 @@ export interface AccessoryAssetOptions {
   followMode?: FollowMode
   fit?: AccessoryFit
   dynamics?: AttachmentDynamics
+  /** The places it covers, such as `scalp`. The `under` of a part says what changes there. */
+  covers?: string[]
 }
 export type CompatibilityStatus = 'compatible' | 'requires-adjustment' | 'incompatible'
 export interface AccessoryCompatibility {

@@ -75,7 +75,8 @@ export interface RuntimeModule {
   _ace_asset_material_name(instance: number, asset: number, index: number): number
   _ace_part_begin(instance: number): void
   _ace_part_bind(instance: number, face: number, node: number, target: number): void
-  _ace_part_cover(instance: number, slot: number, node: number, show: number): void
+  _ace_part_cover(instance: number, place: number, node: number, show: number): void
+  _ace_asset_cover(instance: number, handle: number, place: number): void
   _ace_part_load(instance: number, bytes: number, size: number): number
   _ace_look_begin(instance: number): void
   _ace_look_part(instance: number, handle: number): void

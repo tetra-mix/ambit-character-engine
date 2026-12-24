@@ -1,0 +1,104 @@
+name: Test
+
+# Only for the pull request of #26 and by hand, to keep the use of Actions time low.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'claude/project-thread-stv4ah' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EMSDK_VERSION: 4.0.10
+      CHROME_PATH: /usr/bin/google-chrome
+    defaults:
+      run:
+        # Without -o pipefail a failing test would be hidden by tee.
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}
+      - name: Install Emscripten
+        run: |
+          [ -d ~/emsdk/.git ] || git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
+          ~/emsdk/emsdk install "$EMSDK_VERSION"
+          ~/emsdk/emsdk activate "$EMSDK_VERSION"
+          echo "$HOME/emsdk" >> "$GITHUB_PATH"
+          echo "$HOME/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+
+      - name: 'runtime: build'
+        id: runtime
+        working-directory: runtime
+        run: npm ci && npm run build 2>&1 | tee "$RUNNER_TEMP/runtime-build.log"
+      - name: 'runtime: native tests'
+        if: '!cancelled()'
+        working-directory: runtime
+        run: npm run test:native 2>&1 | tee "$RUNNER_TEMP/runtime-native.log"
+      - name: 'runtime: unit tests'
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: runtime
+        run: npm run test:unit 2>&1 | tee "$RUNNER_TEMP/runtime-unit.log"
+      - name: 'runtime: browser tests'
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: runtime
+        run: npm run test:browser 2>&1 | tee "$RUNNER_TEMP/runtime-browser.log"
+
+      - name: 'react: build'
+        id: react
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: react
+        run: npm ci && npm run build 2>&1 | tee "$RUNNER_TEMP/react-build.log"
+      - name: 'react: SSR and browser tests'
+        if: "!cancelled() && steps.react.outcome == 'success'"
+        working-directory: react
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/react-test.log"
+      - name: 'react: pack test'
+        if: "!cancelled() && steps.react.outcome == 'success'"
+        working-directory: react
+        run: npm run test:pack 2>&1 | tee "$RUNNER_TEMP/react-pack.log"
+
+      - name: 'chat example: build and test'
+        if: "!cancelled() && steps.runtime.outcome == 'success'"
+        working-directory: examples/chat
+        run: npm ci && { npm run build && npm test; } 2>&1 | tee "$RUNNER_TEMP/chat.log"
+
+      - name: Summary
+        if: always()
+        run: |
+          # The end of each log, also as an annotation, so that the result can be read without the full log.
+          for log in "$RUNNER_TEMP"/*.log; do
+            name=$(basename "$log" .log)
+            text=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(not ok|FAIL|# (pass|fail) |[0-9]+ (tests|failed|passed)|all passed|ok   npm pack)|[Ee]rror|passed$' | tail -30 || true)
+            printf '### %s\n```\n%s\n```\n' "$name" "$text" >> "$GITHUB_STEP_SUMMARY"
+            text=${text//'%'/'%25'}; text=${text//$'\r'/}; text=${text//$'\n'/'%0A'}
+            echo "::notice title=$name::${text:-no summary lines}"
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-output
+          path: |
+            ${{ runner.temp }}/*.log
+            runtime/test/browser/output/
+            examples/chat/test-output/
+          retention-days: 3

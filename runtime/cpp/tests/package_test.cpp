@@ -1,5 +1,6 @@
 #include "package/package.hpp"
 
+#include <algorithm>
 #include <fstream>
 
 #include "check.hpp"
@@ -136,4 +137,76 @@ TEST("catalog: finds packages by ID and refuses one that comes twice") {
   dir.write("c.json", R"({"catalogVersion": 2})");
   CHECK(has(refusal([&] { Catalog(dir.path / "c.json"); }), "catalogVersion"));
   CHECK(has(refusal([&] { Catalog(dir.path / "none.json"); }), "could not be opened"));
+}
+
+TEST("catalog: a character with a customization has a default look, and a preset changes it") {
+  const Catalog c(kRoot / "3Dmodels/catalog.json");
+  const CharacterPackage& human = *c.character("human-v1");
+  CHECK(human.customization && human.customization->family == "human-v1");
+  CHECK(!c.character("soft-boy")->customization && c.look(*c.character("soft-boy")).parts.empty());
+  const ResolvedLook plain = c.look(human);
+  CHECK(plain.parts.size() == human.customization->slots.size() && plain.colors.empty() && plain.accessories.empty());
+  CHECK(plain.measurements == human.description.fit.measurements);
+
+  const ResolvedLook look = c.look(human, R"({"version": 2, "characterId": "human-v1", "parts": {"hair": "hair-bob@7", "cheeks": null},
+    "morphs": {"faceWidth": 1}, "materials": {"hair": {"color": "#f00", "opacity": 0.5}},
+    "accessories": {"headwear": {"asset": "hat", "transform": {"position": [0, 1, 0]}, "materials": {"Hat": {"color": "#00ff00"}}}}})");
+  CHECK(look.parts.size() == plain.parts.size() - 1);
+  CHECK(std::any_of(look.parts.begin(), look.parts.end(), [](const PartPackage* p) { return p->id == "hair-bob"; }));
+  CHECK(std::find(look.shape.begin(), look.shape.end(), std::pair<std::string, float>("FaceWidth", 1.0f)) != look.shape.end());
+  CHECK(look.colors.size() == 1 && look.colors[0].material == "Hair" && look.colors[0].color == glm::vec3(1, 0, 0) &&
+        look.colors[0].opacity == 0.5f);
+  for (size_t i = 0; i < look.measurements.size(); i++) {
+    if (look.measurements[i].first == "headWidth") CHECK(look.measurements[i].second > plain.measurements[i].second + 0.1f);
+  }
+  CHECK(look.accessories.size() == 1 && look.accessories[0].anchor == "head" && look.accessories[0].transform.position.y == 1.0f);
+  CHECK(look.accessories[0].package->defaults.covers == std::vector<std::string>{"scalp"});
+}
+
+TEST("catalog: a preset that does not fit is refused with a reason") {
+  const Catalog c(kRoot / "3Dmodels/catalog.json");
+  const CharacterPackage& human = *c.character("human-v1");
+  auto why = [&](const std::string& more, const std::string& id = "human-v1") {
+    return refusal([&] { c.look(human, R"({"version": 2, "characterId": ")" + id + "\"" + more + "}"); });
+  };
+  const std::string none = R"(, "accessories": {})";
+  CHECK(why(none) == "");
+  CHECK(has(why(""), "accessories"));
+  CHECK(has(why(none, "soft-boy"), "not for human-v1"));
+  CHECK(has(why(none + R"(, "parts": {"tail": null})"), "no slot tail"));
+  CHECK(has(why(none + R"(, "parts": {"eyes": null})"), "cannot be empty"));
+  CHECK(has(why(none + R"(, "parts": {"hair": "hair-none"})"), "not in the catalog"));
+  CHECK(has(why(none + R"(, "parts": {"hair": "eyes-big"})"), "slot eyes"));
+  CHECK(has(why(none + R"(, "parts": {"hair": "https://example.com/a.glb"})"), "ID of a part"));
+  CHECK(has(why(none + R"(, "parts": {"hair": "hair-bob@0"})"), "ID of a part"));
+  CHECK(has(why(none + R"(, "morphs": {"faceWidth": 1.5})"), "faceWidth"));
+  CHECK(has(why(none + R"(, "materials": {"hair": {"color": "red"}})"), "#RRGGBB"));
+  CHECK(has(why(R"(, "accessories": {"headwear": {"asset": "crown"}})"), "crown"));
+  CHECK(has(refusal([&] { c.look(human, "{"); }), "not valid JSON"));
+  CHECK(has(refusal([&] { c.look(*c.character("soft-boy"), R"({"version": 2, "characterId": "soft-boy", "accessories": {}})"); }), "no customization"));
+}
+
+TEST("package: the parts and the customization of the web tests are read, and the ID must be that of the catalog") {
+  const PartPackage tall = readPartPackage(kFixtures / "../parts/hair-tall/part.json");
+  CHECK(tall.revision == 3 && tall.slot == "hair" && tall.description.under.size() == 1);
+  CHECK(tall.description.under[0].place == "scalp" && tall.description.under[0].show == std::vector<std::string>{"HairUnderHat"});
+  CHECK(Catalog(kFixtures / "../catalog.json").part("eyes-round")->description.bindings.size() == 2);
+  Directory dir;
+  auto part = [&](const std::string& more) {
+    dir.write("p.json", R"({"packageVersion": 1, "kind": "part", "id": "a", "model": "./model.glb", "family": "f", "slot": "s")" + more + "}");
+    return refusal([&] { readPartPackage(dir.path / "p.json"); });
+  };
+  CHECK(part("") == "" && has(part(R"(, "revision": 1.5)"), "whole") && has(part(R"(, "under": {"scalp": {"fold": []}})"), "fold"));
+  part("");
+  dir.write("c.json", R"({"catalogVersion": 1, "parts": {"b": "p.json"}})");
+  CHECK(has(refusal([&] { Catalog(dir.path / "c.json"); }), "the ID is a"));
+  auto custom = [&](const std::string& c) {
+    dir.write("a.json", R"({"packageVersion": 2, "kind": "character", "id": "a", "model": "./model.glb", "customization": {"version": 1, "family": "f")" + c + "}}");
+    return refusal([&] { readCharacterPackage(dir.path / "a.json"); });
+  };
+  CHECK(custom("") == "");
+  CHECK(has(custom(R"(, "slots": {"eyes": {"required": true}})"), "default"));
+  CHECK(has(custom(R"(, "morphs": {"a": {"target": "T"}, "b": {"target": "T"}})"), "twice"));
+  CHECK(has(custom(R"(, "materials": {"a": {"material": "M", "slot": "tail"}})"), "tail"));
+  CHECK(has(custom(R"(, "presets": {"a": {"morphs": {"b": 1}}})"), "customization.morphs"));
 }

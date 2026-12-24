@@ -38,6 +38,34 @@ struct AccessoryAsset {
   ReadBytes read;
 };
 
+struct PartAsset {
+  std::string key;
+  PartDescription description;
+  ReadBytes read;
+};
+
+/** An accessory in its slot, with what is different from its defaults. */
+struct WornAsset {
+  std::string slot;
+  AccessoryAsset asset;
+  std::string anchor;
+  Placement transform;
+  FollowMode follow = FollowMode::Rigid;
+  Transition transition = Transition::Instant;
+  bool visible = true;
+  std::optional<Dynamics> dynamics;
+  std::vector<NamedColor> colors;
+};
+
+/** All that makes a character look different from its model. */
+struct SceneLook {
+  std::vector<PartAsset> parts;
+  Shape shape;
+  std::vector<NamedColor> colors;
+  std::vector<std::pair<std::string, float>> measurements;
+  std::vector<WornAsset> accessories;
+};
+
 struct SceneError : std::runtime_error {
   enum class Kind { Invalid, Stale, Unsupported, Gpu };
   SceneError(Kind kind, const std::string& message) : std::runtime_error(message), kind(kind) {}
@@ -66,7 +94,11 @@ class Scene {
   Scene& operator=(const Scene&) = delete;
 
   /** Shows a model as a new generation. The one before stays until this has worked. What it wore is not taken over. */
-  void load(ActorRef ref, const CharacterAsset& asset);
+  void load(ActorRef ref, const CharacterAsset& asset, const SceneLook* look = nullptr);
+  /** CharacterAsset::key of what is on show. */
+  const std::string& characterKey(ActorRef ref) { return current(ref).key; }
+  /** Replaces the whole look, with the accessories. */
+  void dress(ActorRef ref, const SceneLook& look);
   /** Does nothing when the generation is not the current one. */
   void unload(ActorRef ref);
 
@@ -95,6 +127,14 @@ class Scene {
   };
   using MeshRef = std::shared_ptr<const Mesh>;
 
+  using FileRef = std::shared_ptr<const ModelAsset>;
+
+  /** A part that is worn. Its place in the list, from 1, is Part::id. */
+  struct PartMesh {
+    FileRef file;
+    MeshRef mesh;
+  };
+
   struct Worn {
     int handle;
     std::string key;
@@ -104,7 +144,11 @@ class Scene {
   struct Actor {
     explicit Actor(ActorRef ref);
     uint64_t generation;
+    /** Null when nothing can change the shape of the model. */
+    FileRef file;
+    std::string key;
     MeshRef mesh;
+    std::vector<PartMesh> parts;
     std::vector<Worn> worn;
     std::map<std::string, int> slots;
     int nextAttachment = 1;
@@ -114,9 +158,14 @@ class Scene {
 
   Actor& current(ActorRef ref);
   MeshRef mesh(const std::string& key, const ModelData& data);
+  /** Characters that look the same share these too. */
+  FileRef file(const std::string& key, const ReadBytes& read);
+  void dress(Actor& actor, const SceneLook& look);
+  void wear(Actor& actor, const WornAsset& item, const ModelData* data, MeshRef mesh);
 
   MeshStore& store_;
   std::map<std::string, std::weak_ptr<const Mesh>> meshes_;
+  std::map<std::string, std::weak_ptr<const ModelAsset>> files_;
   std::map<uint64_t, std::unique_ptr<Actor>> actors_;
 };
 

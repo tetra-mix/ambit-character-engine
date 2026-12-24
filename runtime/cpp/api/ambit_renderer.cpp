@@ -34,6 +34,7 @@ struct anr_ctx {
 namespace {
 
 constexpr int32_t kMaxSize = 8192;
+constexpr size_t kMaxPreset = 64 * 1024;
 constexpr int32_t kMaxPosition = 1 << 20;
 
 thread_local std::string lastError;
@@ -130,12 +131,24 @@ ReadBytes reader(const std::filesystem::path& path, size_t limit) {
   return [path, limit] { return readFileUpTo(path, limit); };
 }
 
+AccessoryAsset assetOf(const AccessoryPackage& p) { return {p.id, p.defaults, p.dynamics, reader(p.model, kMaxAssetBytes)}; }
+
+SceneLook lookOf(ResolvedLook&& look) {
+  SceneLook out{{}, std::move(look.shape), std::move(look.colors), std::move(look.measurements), {}};
+  for (const PartPackage* p : look.parts) out.parts.push_back({p->id, p->description, reader(p->model, kMaxAssetBytes)});
+  for (WornAccessory& a : look.accessories) {
+    out.accessories.push_back({std::move(a.slot), assetOf(*a.package), std::move(a.anchor), a.transform, a.follow, a.transition, a.visible,
+                               a.dynamics, std::move(a.colors)});
+  }
+  return out;
+}
+
 int32_t equip(anr_ctx* ctx, ActorRef ref, const std::string& key, std::string slot) {
   const AccessoryPackage* p = ctx->catalog.accessory(key);
   if (!p) fail(ANR_INVALID, "the catalog has no accessory " + key);
   if (slot.empty()) slot = p->slot;
   if (!validName(slot)) fail(ANR_INVALID, "a slot must be 1 to 64 letters, digits, \"_\", \".\" or \"-\"");
-  ctx->scene.equip(ref, slot, {p->id, p->defaults, p->dynamics, reader(p->model, kMaxAssetBytes)});
+  ctx->scene.equip(ref, slot, assetOf(*p));
   return ANR_OK;
 }
 
@@ -228,7 +241,21 @@ int32_t anr_load(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str key)
     const std::string id = text(key, "key");
     const CharacterPackage* p = ctx->catalog.character(id);
     if (!p) fail(ANR_INVALID, "the catalog has no character " + id);
-    ctx->scene.load({actor, generation}, {p->id, p->description, p->profile, reader(p->model, kMaxModelBytes)});
+    std::optional<SceneLook> look;
+    if (p->customization) look = lookOf(ctx->catalog.look(*p));
+    ctx->scene.load({actor, generation}, {p->id, p->description, p->profile, reader(p->model, kMaxModelBytes)}, look ? &*look : nullptr);
+    return ANR_OK;
+  });
+}
+
+int32_t anr_dress(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str preset) {
+  if (!ctx) return guard([]() -> int32_t { fail(ANR_INVALID, "ctx is NULL"); });
+  return guardOn(ctx->surface, [&] {
+    require(preset.ptr != nullptr && preset.len > 0, "preset is empty");
+    require(preset.len <= kMaxPreset, "preset is larger than 64 KiB");
+    const ActorRef ref{actor, generation};
+    const CharacterPackage* p = ctx->catalog.character(ctx->scene.characterKey(ref));
+    ctx->scene.dress(ref, lookOf(ctx->catalog.look(*p, {preset.ptr, preset.len})));
     return ANR_OK;
   });
 }

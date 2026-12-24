@@ -4,6 +4,7 @@
 #include <cmath>
 #include <fstream>
 #include <initializer_list>
+#include <map>
 #include <nlohmann/json.hpp>
 
 namespace ace {
@@ -18,6 +19,10 @@ constexpr size_t kMaxAnchors = 32;
 constexpr size_t kMaxMeasurements = 32;
 constexpr size_t kMaxOverrides = 64;
 constexpr size_t kMaxCovers = 8;
+constexpr size_t kMaxParts = 1024;
+constexpr size_t kMaxPlaces = 16;
+constexpr size_t kMaxNodes = 64;
+constexpr size_t kMaxColors = 16;
 
 [[noreturn]] void fail(const std::string& message) { throw PackageError(message); }
 
@@ -167,15 +172,15 @@ Profile parseProfile(const Json& v) {
   return out;
 }
 
-std::vector<Binding> parseExpressions(const Json& v, int version) {
+std::vector<Binding> parseExpressions(const Json& v, int version, const std::string& name = "config.expressions") {
   constexpr const char* kFaces[kFaceCount] = {"blinkLeft", "blinkRight", "browLeft", "browRight"};
-  if (version >= 3) record(v, "config.expressions", {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
-  else record(v, "config.expressions", {kFaces[0], kFaces[1]});
+  if (version >= 3) record(v, name, {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
+  else record(v, name, {kFaces[0], kFaces[1]});
   std::vector<Binding> out;
   for (int face = 0; face < kFaceCount; face++) {
     const Json* list = get(v, kFaces[face]);
     if (!list) continue;
-    const std::string where = std::string("config.expressions.") + kFaces[face];
+    const std::string where = name + "." + kFaces[face];
     if (!list->is_array()) fail(where + " must be an array");
     for (size_t i = 0; i < list->size(); i++) {
       const std::string at = where + "[" + std::to_string(i) + "]";
@@ -271,6 +276,183 @@ Dynamics parseDynamics(const Json& v, const std::string& where) {
   return out;
 }
 
+bool boolean(const Json& v, const std::string& where) {
+  if (!v.is_boolean()) fail(where + " must be a boolean");
+  return v.get<bool>();
+}
+
+/** Calls `fn(key, value, where)` for every entry of an object, which may be missing. The keys are names. */
+template <class Fn>
+void each(const Json* v, const std::string& where, size_t max, Fn&& fn) {
+  if (!v) return;
+  if (!v->is_object()) fail(where + " must be an object");
+  if (v->size() > max) fail(where + " has more than " + std::to_string(max) + " entries");
+  for (const auto& [key, value] : v->items()) {
+    fn(name(Json(key), "the key " + Json(key).dump() + " in " + where), value, where + "." + key);
+  }
+}
+
+template <class T>
+const T* named(const std::vector<T>& list, std::string_view name) {
+  auto it = std::find_if(list.begin(), list.end(), [&](const T& entry) { return entry.name == name; });
+  return it == list.end() ? nullptr : &*it;
+}
+
+void label(const Json& v, const std::string& where) {
+  const Json* n = get(v, "name");
+  if (n && (!n->is_string() || utf16Length(n->get_ref<const std::string&>()) > 256)) {
+    fail(where + ".name must be a string of up to 256 characters");
+  }
+}
+
+/** #RRGGBB or #RGB, in linear light. */
+glm::vec3 color(const Json& v, const std::string& where) {
+  const std::string s = v.is_string() ? v.get<std::string>() : "";
+  const bool hex = (s.size() == 4 || s.size() == 7) && s[0] == '#' && s.find_first_not_of("0123456789abcdefABCDEF", 1) == std::string::npos;
+  if (!hex) fail(where + " must be #RRGGBB or #RGB");
+  glm::vec3 out;
+  for (size_t i = 0; i < 3; i++) {
+    const std::string digits = s.size() == 4 ? std::string(2, s[1 + i]) : s.substr(1 + 2 * i, 2);
+    const float c = float(std::stoi(digits, nullptr, 16)) / 255.0f;
+    out[int(i)] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+  }
+  return out;
+}
+
+NamedColor parseColor(std::string material, const Json& v, const std::string& where) {
+  record(v, where, {"color", "opacity"});
+  NamedColor out{std::move(material), {}, {}};
+  if (const Json* c = get(v, "color")) out.color = color(*c, where + ".color");
+  if (const Json* o = get(v, "opacity")) out.opacity = number(*o, where + ".opacity", 0, 1);
+  return out;
+}
+
+FollowMode followMode(const Json& v, const std::string& where) {
+  if (v != "rigid" && v != "deform") fail(where + " must be one of rigid, deform");
+  return v == "deform" ? FollowMode::Deform : FollowMode::Rigid;
+}
+
+Customization parseCustomization(const Json& c) {
+  const std::string where = "customization";
+  record(c, where, {"version", "family", "slots", "morphs", "materials", "presets"});
+  const Json* version = get(c, "version");
+  if (!version || *version != 1) fail(where + ".version must be 1");
+  Customization out;
+  const Json* family = get(c, "family");
+  out.family = name(family ? *family : Json(), where + ".family");
+  each(get(c, "slots"), where + ".slots", 16, [&](const std::string& key, const Json& v, const std::string& at) {
+    record(v, at, {"name", "default", "required"});
+    label(v, at);
+    Customization::Slot slot{key, "", false};
+    if (const Json* r = get(v, "required")) slot.required = boolean(*r, at + ".required");
+    if (const Json* d = get(v, "default"); d && !d->is_null()) slot.part = name(*d, at + ".default");
+    if (slot.required && slot.part.empty()) fail(at + " is required and needs a default");
+    out.slots.push_back(std::move(slot));
+  });
+  auto home = [&](const Json& v, const std::string& at) {
+    const Json* slot = get(v, "slot");
+    if (slot && !named(out.slots, name(*slot, at + ".slot"))) fail(slot->get<std::string>() + " is not in customization.slots");
+  };
+  each(get(c, "morphs"), where + ".morphs", 64, [&](const std::string& key, const Json& v, const std::string& at) {
+    record(v, at, {"name", "slot", "target", "min", "max", "default", "measurements"});
+    label(v, at);
+    home(v, at);
+    Customization::Morph m{key, "", -1.0f, 1.0f, 0.0f, {}};
+    const Json* target = get(v, "target");
+    m.target = text(target ? *target : Json(), at + ".target");
+    if (const Json* n = get(v, "min")) m.min = number(*n, at + ".min", -4, 4);
+    if (const Json* n = get(v, "max")) m.max = number(*n, at + ".max", m.min, 4, true);
+    if (m.max <= m.min) fail(at + ".max must be above min");
+    const Json* rest = get(v, "default");
+    m.rest = number(rest ? *rest : Json(0), at + ".default", m.min, m.max);
+    each(get(v, "measurements"), at + ".measurements", 32, [&](const std::string& k, const Json& n, const std::string& nAt) {
+      m.measurements.push_back({k, number(n, nAt, -4, 4)});
+    });
+    for (const Customization::Morph& other : out.morphs) {
+      if (other.target == m.target) fail(where + ".morphs names " + m.target + " twice");
+    }
+    out.morphs.push_back(std::move(m));
+  });
+  each(get(c, "materials"), where + ".materials", 32, [&](const std::string& key, const Json& v, const std::string& at) {
+    record(v, at, {"name", "slot", "material", "swatches"});
+    label(v, at);
+    home(v, at);
+    const Json *material = get(v, "material"), *swatches = get(v, "swatches");
+    Customization::Material m{key, text(material ? *material : Json(), at + ".material")};
+    if (swatches) {
+      if (!swatches->is_array() || swatches->size() > 64) fail(at + ".swatches must be an array of up to 64 colors");
+      for (const Json& s : *swatches) color(s, at + ".swatches");
+    }
+    for (const Customization::Material& other : out.materials) {
+      if (other.material == m.material) fail(where + ".materials names " + m.material + " twice");
+    }
+    out.materials.push_back(std::move(m));
+  });
+  each(get(c, "presets"), where + ".presets", 64, [&](const std::string&, const Json& v, const std::string& at) {
+    record(v, at, {"name", "morphs"});
+    label(v, at);
+    each(get(v, "morphs"), at + ".morphs", 64, [&](const std::string& key, const Json& n, const std::string& nAt) {
+      const Customization::Morph* m = named(out.morphs, key);
+      if (!m) fail(nAt + " is not in customization.morphs");
+      number(n, nAt, m->min, m->max);
+    });
+  });
+  return out;
+}
+
+/** The ID in "hair-bob@2". */
+std::string partId(const Json& v, const std::string& where) {
+  const std::string s = v.is_string() ? v.get<std::string>() : "";
+  const size_t at = s.find('@');
+  const std::string id = s.substr(0, at);
+  bool ok = validName(id);
+  if (at != std::string::npos) {
+    const std::string revision = s.substr(at + 1);
+    ok = ok && !revision.empty() && revision.size() <= 6 && revision[0] != '0' &&
+         revision.find_first_not_of("0123456789") == std::string::npos;
+  }
+  if (!ok) fail(where + " must be the ID of a part or null");
+  return id;
+}
+
+WornAccessory parseWorn(const Catalog& catalog, const std::string& slot, const Json& v, const std::string& where) {
+  record(v, where, {"asset", "anchor", "transform", "followMode", "transition", "visible", "materials", "dynamics"});
+  const Json* asset = get(v, "asset");
+  const std::string id = text(asset ? *asset : Json(), where + ".asset");
+  WornAccessory out;
+  out.slot = slot;
+  out.package = catalog.accessory(id);
+  if (!out.package) fail("the catalog has no accessory " + id);
+  const AssetDefaults& d = out.package->defaults;
+  out.anchor = d.anchor;
+  out.transform = d.transform;
+  out.follow = d.follow;
+  out.dynamics = out.package->dynamics;
+  if (const Json* a = get(v, "anchor")) out.anchor = text(*a, where + ".anchor");
+  if (out.anchor.empty()) fail(where + ".anchor is required when the asset has no anchor");
+  if (const Json* t = get(v, "transform")) {
+    const Placement p = transform(*t, where + ".transform", {1e6});
+    if (get(*t, "position")) out.transform.position = p.position;
+    if (get(*t, "rotation")) out.transform.rotation = p.rotation;
+    if (get(*t, "scale")) out.transform.scale = p.scale;
+  }
+  if (const Json* f = get(v, "followMode")) out.follow = followMode(*f, where + ".followMode");
+  if (const Json* t = get(v, "transition")) {
+    if (*t == "pop") out.transition = Transition::Pop;
+    else if (*t == "scale") out.transition = Transition::Scale;
+    else if (*t != "instant") fail(where + ".transition must be one of instant, pop, scale");
+  }
+  if (const Json* b = get(v, "visible")) out.visible = boolean(*b, where + ".visible");
+  if (const Json* n = get(v, "dynamics")) {
+    out.dynamics = n->is_null() ? std::nullopt : std::optional(parseDynamics(*n, where + ".dynamics"));
+  }
+  if (const Json* m = get(v, "materials")) {
+    if (!m->is_object() || m->size() > kMaxColors) fail(where + ".materials must be an object of up to 16 materials");
+    for (const auto& [key, o] : m->items()) out.colors.push_back(parseColor(key, o, where + ".materials." + key));
+  }
+  return out;
+}
+
 }
 
 bool validName(std::string_view name) {
@@ -293,14 +475,19 @@ std::vector<uint8_t> readFileUpTo(const fs::path& path, size_t limit) {
 CharacterPackage readCharacterPackage(const fs::path& manifest) {
   const Json m = readJson(manifest);
   const std::string where = utf8(manifest);
-  record(m, where, {"packageVersion", "kind", "id", "name", "model", "license", "licenseFile", "thumbnail", "config"});
+  record(m, where, {"packageVersion", "kind", "id", "name", "model", "license", "licenseFile", "thumbnail", "config",
+                    "customization"});
   CharacterPackage out;
-  out.id = common(m, manifest, "character", 1);
+  out.id = common(m, manifest, "character", 2);
   out.model = reference(get(m, "model"), manifest.parent_path(), where + ": model");
   const Json* config = get(m, "config");
   try {
     if (config && config->is_string()) parseConfig(readJson(reference(config, manifest.parent_path(), "config")), out);
     else if (config) parseConfig(*config, out);
+    if (const Json* c = get(m, "customization")) {
+      if (m["packageVersion"] == 1) fail("customization needs packageVersion 2");
+      out.customization = parseCustomization(c->is_string() ? readJson(reference(c, manifest.parent_path(), "customization")) : *c);
+    }
   } catch (const PackageError& e) {
     fail(where + ": " + e.what());
   }
@@ -323,8 +510,7 @@ AccessoryPackage readAccessoryPackage(const fs::path& manifest) {
   if (const Json* v = get(m, "slot")) out.slot = name(*v, where + ": slot");
   if (const Json* v = get(m, "transform")) out.defaults.transform = transform(*v, where + ": transform", {1e6});
   if (const Json* v = get(m, "followMode")) {
-    if (*v != "rigid" && *v != "deform") fail(where + ": followMode must be one of rigid, deform");
-    out.defaults.follow = *v == "deform" ? FollowMode::Deform : FollowMode::Rigid;
+    out.defaults.follow = followMode(*v, where + ": followMode");
   }
   if (const Json* v = get(m, "fit")) out.defaults.fit = parseFit(*v, where + ": fit");
   if (const Json* v = get(m, "dynamics")) out.dynamics = parseDynamics(*v, where + ": dynamics");
@@ -335,28 +521,143 @@ AccessoryPackage readAccessoryPackage(const fs::path& manifest) {
   return out;
 }
 
+PartPackage readPartPackage(const fs::path& manifest) {
+  const Json m = readJson(manifest);
+  const std::string where = utf8(manifest);
+  record(m, where, {"packageVersion", "kind", "id", "name", "model", "license", "licenseFile", "thumbnail", "revision", "family",
+                    "slot", "expressions", "under"});
+  PartPackage out;
+  out.id = common(m, manifest, "part", 1);
+  out.model = reference(get(m, "model"), manifest.parent_path(), where + ": model");
+  if (const Json* r = get(m, "revision")) {
+    const float value = number(*r, where + ": revision", 1, 999999);
+    if (value != std::floor(value)) fail(where + ": revision must be a whole number");
+    out.revision = int(value);
+  }
+  const Json *family = get(m, "family"), *slot = get(m, "slot");
+  out.family = name(family ? *family : Json(), where + ": family");
+  out.slot = name(slot ? *slot : Json(), where + ": slot");
+  if (const Json* e = get(m, "expressions")) out.description.bindings = parseExpressions(*e, 3, where + ": expressions");
+  each(get(m, "under"), where + ": under", kMaxPlaces, [&](const std::string& place, const Json& v, const std::string& at) {
+    record(v, at, {"hide", "show"});
+    auto nodes = [&](const char* key) {
+      std::vector<std::string> names;
+      const Json* list = get(v, key);
+      if (!list) return names;
+      if (!list->is_array() || list->size() > kMaxNodes) fail(at + "." + key + " must be an array of up to 64 names");
+      for (const Json& n : *list) names.push_back(text(n, at + "." + key));
+      return names;
+    };
+    out.description.under.push_back({place, nodes("hide"), nodes("show")});
+  });
+  return out;
+}
+
 Catalog::Catalog(const fs::path& file) {
   const Json c = readJson(file);
   const std::string where = utf8(file);
-  record(c, where, {"catalogVersion", "characters", "accessories"});
+  record(c, where, {"catalogVersion", "characters", "accessories", "parts"});
   const Json* version = get(c, "catalogVersion");
   if (!version || !version->is_number_integer() || *version != 1) fail(where + ": catalogVersion must be 1");
-  auto each = [&](const char* key, auto&& read, auto& out) {
-    const Json* list = get(c, key);
-    if (!list) return;
-    if (!list->is_array()) fail(where + ": " + key + " must be an array");
-    if (list->size() > kMaxCatalogEntries) fail(where + ": " + key + " has more than 256 entries");
-    for (size_t i = 0; i < list->size(); i++) {
+  auto list = [&](const char* key, auto&& read, auto& out) {
+    const Json* paths = get(c, key);
+    if (!paths) return;
+    if (!paths->is_array()) fail(where + ": " + key + " must be an array");
+    if (paths->size() > kMaxCatalogEntries) fail(where + ": " + key + " has more than 256 entries");
+    for (size_t i = 0; i < paths->size(); i++) {
       const std::string at = where + ": " + key + "[" + std::to_string(i) + "]";
-      auto package = read(reference(&(*list)[i], file.parent_path(), at));
+      auto package = read(reference(&(*paths)[i], file.parent_path(), at));
       for (const auto& other : out) {
         if (other.id == package.id) fail(at + ": the ID " + package.id + " is already used");
       }
       out.push_back(std::move(package));
     }
   };
-  each("characters", readCharacterPackage, characters_);
-  each("accessories", readAccessoryPackage, accessories_);
+  list("characters", readCharacterPackage, characters_);
+  list("accessories", readAccessoryPackage, accessories_);
+  each(get(c, "parts"), where + ": parts", kMaxParts, [&](const std::string& id, const Json& path, const std::string& at) {
+    PartPackage part = readPartPackage(reference(&path, file.parent_path(), at));
+    if (part.id != id) fail(at + ": the ID is " + part.id + ", but the catalog says " + id);
+    parts_.push_back(std::move(part));
+  });
+}
+
+ResolvedLook Catalog::look(const CharacterPackage& character) const {
+  if (!character.customization) return {};
+  return look(character, Json{{"version", 2}, {"characterId", character.id}, {"accessories", Json::object()}}.dump());
+}
+
+ResolvedLook Catalog::look(const CharacterPackage& character, std::string_view preset) const {
+  Json p;
+  try {
+    p = Json::parse(preset);
+  } catch (const Json::exception&) {
+    fail("the preset is not valid JSON");
+  }
+  record(p, "preset", {"version", "characterId", "parts", "morphs", "materials", "accessories"});
+  const Json *version = get(p, "version"), *id = get(p, "characterId");
+  if (!version || *version != 2) fail("preset.version must be 2");
+  const std::string wanted = name(id ? *id : Json(), "preset.characterId");
+  if (!character.customization) fail("this character has no customization");
+  if (wanted != character.id) fail("the preset is for " + wanted + ", not for " + character.id);
+  const Customization& custom = *character.customization;
+
+  std::map<std::string, std::string> chosen;
+  for (const Customization::Slot& s : custom.slots) chosen[s.name] = s.part;
+  each(get(p, "parts"), "preset.parts", custom.slots.size(), [&](const std::string& key, const Json& v, const std::string& at) {
+    const Customization::Slot* slot = named(custom.slots, key);
+    if (!slot) fail("this character has no slot " + key);
+    if (v.is_null() && slot->required) fail("the slot " + key + " cannot be empty");
+    chosen[key] = v.is_null() ? "" : partId(v, at);
+  });
+  ResolvedLook out;
+  for (const Customization::Slot& s : custom.slots) {
+    const std::string& name = chosen[s.name];
+    if (name.empty()) continue;
+    const PartPackage* found = part(name);
+    if (!found) fail("the part " + name + " is not in the catalog");
+    if (found->family != custom.family || found->slot != s.name) {
+      fail("the part " + name + " is for the slot " + found->slot + " of " + found->family + ", not for the slot " + s.name + " of " +
+           custom.family);
+    }
+    out.parts.push_back(found);
+  }
+
+  std::map<std::string, float> morphs;
+  for (const Customization::Morph& m : custom.morphs) morphs[m.name] = m.rest;
+  each(get(p, "morphs"), "preset.morphs", custom.morphs.size(), [&](const std::string& key, const Json& v, const std::string& at) {
+    const Customization::Morph* m = named(custom.morphs, key);
+    if (!m) fail("this character has no morph " + key);
+    morphs[key] = number(v, at, m->min, m->max);
+  });
+  out.measurements = character.description.fit.measurements;
+  for (const Customization::Morph& m : custom.morphs) {
+    out.shape.push_back({m.target, morphs[m.name]});
+    for (const auto& [name, change] : m.measurements) {
+      for (auto& [key, value] : out.measurements) {
+        if (key == name) value += change * morphs[m.name];
+      }
+    }
+  }
+  for (auto& [key, value] : out.measurements) value = std::max(value, 1e-3f);
+
+  each(get(p, "materials"), "preset.materials", custom.materials.size(), [&](const std::string& key, const Json& v, const std::string& at) {
+    const Customization::Material* m = named(custom.materials, key);
+    if (!m) fail("this character has no material " + key);
+    out.colors.push_back(parseColor(m->material, v, at));
+  });
+
+  const Json* accessories = get(p, "accessories");
+  if (!accessories) fail("preset.accessories must be an object");
+  each(accessories, "preset.accessories", kMaxBaseAttachments, [&](const std::string& slot, const Json& v, const std::string& at) {
+    out.accessories.push_back(parseWorn(*this, slot, v, at));
+  });
+  return out;
+}
+
+const PartPackage* Catalog::part(std::string_view id) const {
+  auto it = std::find_if(parts_.begin(), parts_.end(), [&](const auto& p) { return p.id == id; });
+  return it == parts_.end() ? nullptr : &*it;
 }
 
 const CharacterPackage* Catalog::character(std::string_view id) const {

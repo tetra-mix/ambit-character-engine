@@ -21,6 +21,7 @@ int main(void) {
   if (anr_create(NULL, none, &ctx) != ANR_INVALID || ctx != NULL) return 2;
   if (anr_get_error(NULL, 0, &size) != ANR_OK || size < 2) return 3;
   if (anr_frame(NULL, NULL, 0, 0.0) != ANR_INVALID) return 4;
+  if (anr_dress(NULL, 1, 1, none) != ANR_INVALID) return 5;
   anr_unload(NULL, 1, 1);
   anr_destroy(&ctx);
   anr_destroy(NULL);

@@ -111,6 +111,14 @@ ANR_API int32_t anr_create(anr_surface* surface, anr_str catalog, anr_ctx** out)
  */
 ANR_API int32_t anr_load(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str key);
 
+/*
+ * Dresses a character that has a customization, which starts in its default look. `preset` is the JSON of an appearance of
+ * version 2, up to 64 KiB, as appearance.export({ version: 2 }) and the Creator write it. It is the whole look: what it leaves
+ * out has its default, and accessories it does not name come off. It only names IDs, and all of them must be in the catalog.
+ * When it fails, nothing changes. Work with files and the GPU is done here, so do not call it with every frame.
+ */
+ANR_API int32_t anr_dress(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str preset);
+
 ANR_API int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t kind, anr_str key, anr_str slot);
 
 /*

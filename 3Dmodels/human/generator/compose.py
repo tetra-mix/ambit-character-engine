@@ -30,6 +30,7 @@ def compose(folder, look, turn=0.0, wear=None):
     blob, expressions, index = b"", {}, {}
     sources, hide = [ROOT / "human" / "model.glb"], set()
     accessory = json.loads((ROOT / "accessories" / wear / "accessory.json").read_text()) if wear else {}
+    covers = accessory.get("covers", ["scalp"] if wear == "hat" else [])
     if wear:
         (folder / wear).mkdir(exist_ok=True)
         for file in ("accessory.json", "model.glb"):
@@ -40,7 +41,8 @@ def compose(folder, look, turn=0.0, wear=None):
             manifest = json.loads((ROOT / "parts" / part / "part.json").read_text())
             for key, bindings in manifest.get("expressions", {}).items():
                 expressions.setdefault(key, []).extend(bindings)
-            hide.update(manifest.get("under", {}).get(accessory.get("slot"), {}).get("hide", []) if wear == "hat" else [])
+            for place in covers:
+                hide.update(manifest.get("under", {}).get(place, {}).get("hide", []))
     morphs = look.get("morphs", {})
     for source in sources:
         d, b = read(source)

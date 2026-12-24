@@ -169,7 +169,7 @@ def build(job):
         path = ROOT / "parts" / f"{slot}-{style}"
         if slot == "hair":
             title, nodes = hair.STYLES[style][0], build_hair(style)
-            extra["under"] = {"headwear": {"hide": ["HairTop"]}}
+            extra["under"] = {"scalp": {"hide": ["HairTop"]}}
         elif slot == "eyes":
             title, eye = face.eyes()[style]
             nodes = place(eye.pieces, shape.EYE, LR, moves=eye_moves)

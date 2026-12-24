@@ -20,7 +20,7 @@
 - `EarSize`・`EarPoint` は耳だけ、`EyeSize` は目だけ、`EyeSpacing`・`EyeHeight` は目と眉だけにある。
 - まばたきは目の全ノードの `Blink`、眉上げは眉の `BrowUp`。`part.json` の `expressions` に書く。
 - 色はマテリアル名で決まる: `Skin` `Hair` `Brow` `Iris` `Cheek` `Mouth`（変えられる色）、`EyeWhite` `EyeLine` `Glint` `MouthInner` `Tongue` `Teeth`。頂点カラーは灰色の陰影だけ。
-- 髪は y = 0.52 で `Hair` と `HairTop` に分かれる。帽子をかぶるときは `HairTop` を隠し、切り口は帽子のつばが覆う。
+- 髪は y = 0.52 で `Hair` と `HairTop` に分かれる。`covers` に `scalp` を持つ装備（帽子）を付けると `under` の指定で `HairTop` を隠し、切り口は帽子のつばが覆う。
 
 ## 作り直す
 

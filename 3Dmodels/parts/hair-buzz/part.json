@@ -8,7 +8,7 @@
   "slot": "hair",
   "model": "./model.glb",
   "under": {
-    "headwear": {
+    "scalp": {
       "hide": [
         "HairTop"
       ]

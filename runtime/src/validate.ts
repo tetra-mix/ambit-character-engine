@@ -1,7 +1,8 @@
 import { parseAsset, type Defaults } from './accessories.js'
 import { isRecord } from './check.js'
 import { parseConfig, type ParsedConfig } from './config.js'
-import { isPackage, parseAccessoryManifest, parseCharacterManifest } from './package.js'
+import { checkFinalUrl, isPackage, parseAccessoryManifest, parseCharacterManifest } from './package.js'
+import { readLimited } from './read.js'
 import {
   CharacterError,
   type ErrorCode, type ValidationIssue, type ValidationKind, type ValidationOptions, type ValidationReport, type WarningCode,
@@ -52,21 +53,36 @@ function absolute(url: string): string {
   return new URL(url, (globalThis as { document?: Document }).document?.baseURI).href
 }
 
-async function read(url: string, limit: number, code: ErrorCode): Promise<ArrayBuffer> {
-  const response = await fetch(url)
-  if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
-  const bytes = await response.arrayBuffer()
-  if (bytes.byteLength > limit) throw new CharacterError(code, `${url} is larger than ${limit / 1024 / 1024} MiB`)
-  return bytes
+interface Fetched {
+  bytes: ArrayBuffer
+  final: string
 }
 
-async function readJson(url: string, code: ErrorCode): Promise<unknown> {
-  const bytes = await read(url, MAX_JSON_BYTES, code)
+/** With `within`, a redirect must not leave the directory of that package, as in the loader. */
+async function read(url: string, limit: number, code: ErrorCode, within?: URL): Promise<Fetched> {
+  const response = await fetch(url)
   try {
-    return JSON.parse(new TextDecoder().decode(bytes))
+    if (!response.ok) throw new CharacterError('FETCH_FAILED', `Fetching ${url} returned ${response.status}`)
+    if (within) checkFinalUrl(response.url, within)
+  } catch (error) {
+    await response.body?.cancel()
+    throw error
+  }
+  const tooLarge = () => new CharacterError(code, `${url} is larger than ${limit / 1024 / 1024} MiB`)
+  return { bytes: await readLimited(response, limit, tooLarge), final: response.url }
+}
+
+async function readJson(url: string, code: ErrorCode, within?: URL): Promise<unknown> {
+  const { bytes, final } = await read(url, MAX_JSON_BYTES, code, within)
+  let value: unknown
+  try {
+    value = JSON.parse(new TextDecoder().decode(bytes))
   } catch (error) {
     throw new CharacterError(code, `${url} is not valid JSON`, { cause: error })
   }
+  // Only the content tells whether it is a package.
+  if (final !== url && isPackage(value)) checkFinalUrl(final, new URL(url))
+  return value
 }
 
 function kindOf(value: unknown): ValidationKind {
@@ -98,10 +114,10 @@ async function check(source: unknown, runtime: Runtime, issues: Issues): Promise
     const m = await issues.attempt(undefined, () => parseCharacterManifest(value, manifest))
     if (!m) return { kind }
     const config = await issues.attempt('config', async () =>
-      parseConfig(typeof m.config === 'string' ? await readJson(m.config, 'INVALID_CONFIG') : m.config))
-    const bytes = await issues.attempt('model', () => read(m.model, MAX_MODEL_BYTES, 'UNSUPPORTED_MODEL'))
-    if (!bytes) return { kind, config }
-    return { kind, config, inspection: inspect(runtime, bytes, config ?? parseConfig(undefined), issues) }
+      parseConfig(typeof m.config === 'string' ? await readJson(m.config, 'INVALID_CONFIG', manifest) : m.config))
+    const file = await issues.attempt('model', () => read(m.model, MAX_MODEL_BYTES, 'UNSUPPORTED_MODEL', manifest))
+    if (!file) return { kind, config }
+    return { kind, config, inspection: inspect(runtime, file.bytes, config ?? parseConfig(undefined), issues) }
   }
 
   const options = await issues.attempt(undefined, () => {
@@ -114,9 +130,10 @@ async function check(source: unknown, runtime: Runtime, issues: Issues): Promise
   const defaults = (await issues.attempt(undefined, () => parseAsset(options, 'options')))?.defaults
   const model = (options as { model?: unknown }).model
   if (typeof model !== 'string' || model === '') return { kind, defaults }
-  const bytes = await issues.attempt('model', () => read(new URL(model, manifest).href, MAX_ASSET_BYTES, 'UNSUPPORTED_MODEL'))
-  if (!bytes) return { kind, defaults }
-  const inspection = inspect(runtime, bytes, parseConfig(undefined), issues)
+  const within = isPackage(value) ? manifest : undefined
+  const file = await issues.attempt('model', () => read(new URL(model, manifest).href, MAX_ASSET_BYTES, 'UNSUPPORTED_MODEL', within))
+  if (!file) return { kind, defaults }
+  const inspection = inspect(runtime, file.bytes, parseConfig(undefined), issues)
   if (inspection.ok) {
     const seen = new Set<string>()
     for (const name of inspection.materials) {

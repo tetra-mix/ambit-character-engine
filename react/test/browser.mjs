@@ -165,6 +165,52 @@ await step('assets, behavior patches and accessories go in order, failures are r
   assert.deepEqual((await state()).errors, ['UNKNOWN_ASSET'])
 })
 
+await step('onReady comes once, after every prop is applied, and activity does not wait for a slow accessory', async () => {
+  await page.evaluate(() => {
+    unmount()
+    window.readyCount = 0
+    window.errors.length = 0
+    const real = window.fetch
+    window.fetch = async (...args) => {
+      if (String(args[0]).includes('glasses/model.glb')) await new Promise(done => { window.release = done })
+      return real(...args)
+    }
+    window.restoreFetch = () => { window.fetch = real }
+  })
+  const props = { ...BOY, activity: 'Working', profile: { animationSpeed: 1.5 }, accessories: { eyewear: GLASSES } }
+  await page.evaluate(p => render(p), props)
+  await until('window.release && window.ref.current', 'the character is shown while the glasses load')
+  await page.evaluate(p => {
+    window.activities = []
+    const { setActivity } = window.ref.current
+    window.ref.current.setActivity = function (activity) { window.activities.push(activity); setActivity.call(this, activity) }
+    render(p)
+  }, { ...props, activity: 'Error' })
+  await until('window.activities.length === 1', 'the activity changes before the glasses arrive')
+  assert.equal((await state()).ready, 0)
+  await page.evaluate(() => { window.restoreFetch(); window.release() })
+  await until('window.readyCount === 1', 'the character is ready')
+  assert.deepEqual(await page.evaluate(() => [window.atReady.ref, window.atReady.accessories, window.atReady.profile.animationSpeed]), [true, 1, 1.5])
+  await page.evaluate(p => render(p), { ...props, activity: undefined })
+  await until("window.activities.at(-1) === 'None'", 'a removed activity returns to None')
+  const s = await state()
+  assert.deepEqual([s.live, s.ready, s.errors], [1, 1, []])
+})
+
+await step('packages changed in a row end on the last one', async () => {
+  const { created } = await state()
+  await page.evaluate(async p => {
+    for (const name of ['sphere', 'face', 'sphere']) {
+      render({ package: `${p}${name}/character.json` })
+      await new Promise(requestAnimationFrame)
+    }
+  }, PKG)
+  await until('window.ref.current.getAnimations().length === 48', 'the sphere loads')
+  await sleep(300)
+  const s = await state()
+  assert.deepEqual([s.animations, s.live, s.created, s.errors], [48, 1, created, []])
+})
+
 await step('unmounting destroys the character', async () => {
   await page.evaluate(() => unmount())
   await until("window.lifecycle.created === window.lifecycle.destroyed", "the character is destroyed")

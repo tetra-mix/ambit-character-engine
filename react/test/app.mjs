@@ -12,7 +12,10 @@ window.render = props => (root ??= createRoot(document.getElementById('root'))).
   style: { width: 256, height: 256, display: 'block' },
   onError: e => window.errors.push(e.code ?? e.name),
   onEvent: e => window.events.push(e),
-  onReady: () => window.readyCount++,
+  onReady: c => {
+    window.readyCount++
+    window.atReady = { ref: window.ref.current === c, accessories: c.accessories.list().length, profile: c.getProfile() }
+  },
   ...props,
 })))
 window.unmount = () => {

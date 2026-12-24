@@ -1,0 +1,8 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "family": "cat-v1",
+  "model": "./model.glb",
+  "id": "hair-other",
+  "slot": "hair"
+}

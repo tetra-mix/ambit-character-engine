@@ -25,6 +25,7 @@ add_library(ace_core STATIC
   core/motions.cpp
   core/names.cpp
   model/model.cpp
+  appearance/appearance.cpp
   attachment/attachment.cpp
   render/draw_list.cpp
   session/session.cpp
@@ -69,7 +70,7 @@ else()
   enable_testing()
   add_executable(ace_tests tests/main.cpp tests/core_test.cpp tests/behavior_test.cpp tests/attachment_test.cpp tests/fitting_test.cpp
     tests/dynamics_test.cpp tests/session_test.cpp tests/abi_behavior_test.cpp api/ambit.cpp
-    tests/model_test.cpp tests/profile_interaction_test.cpp tests/scene_test.cpp)
+    tests/model_test.cpp tests/profile_interaction_test.cpp tests/scene_test.cpp tests/appearance_test.cpp)
   target_link_libraries(ace_tests PRIVATE ace_core)
   target_compile_definitions(ace_tests PRIVATE AMBIT_STATIC ACE_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../..")
   add_test(NAME ace_tests COMMAND ace_tests)

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "appearance/appearance.hpp"
 #include "attachment/attachment.hpp"
 #include "core/controller.hpp"
 #include "core/frame.hpp"
@@ -54,6 +55,16 @@ class Session {
 
   /** Shows a parsed model. Returns the warnings about anchors that attachments use and the model lacks. */
   std::vector<Warning> setModel(const ModelData& data, ModelDescription description);
+  /**
+   * Puts the same model in another shape: `data` is what loadModel gives for it. The measurements replace those of the
+   * description. Nothing that is playing stops.
+   */
+  void setShape(const ModelData& data, std::vector<std::pair<std::string, float>> measurements);
+  /** Replaces all parts. A new model starts without parts, in its own shape and colors. */
+  void setParts(std::vector<Part> parts);
+  void setColors(std::vector<NamedColor> colors);
+  const Frame& frame() const { return frame_; }
+
   bool hasModel() const { return generation_ > 0; }
   const ModelDescription& description() const { return description_; }
   const std::vector<std::string>& anchorNames() const { return anchorNames_; }
@@ -106,9 +117,15 @@ class Session {
     std::vector<std::string> materials;
   };
 
+  struct WornPart {
+    Part part;
+    std::vector<MaterialOverride> materials;
+  };
+
   void sync();
   void retarget();
-  Extent targetExtent() const { return attachments_.extent(frame_, controller_.behaviorSlots()); }
+  void recolor();
+  Extent targetExtent() const;
 
   std::function<void(int)> release_;
   Controller controller_;
@@ -117,6 +134,12 @@ class Session {
   ModelDescription description_;
   std::vector<std::string> anchorNames_;
   std::vector<Asset> assets_;
+  Capabilities modelCaps_;
+  std::vector<std::string> modelMaterials_;
+  Extent shapeExtent_{0.0f, -0.5f};
+  std::vector<WornPart> parts_;
+  std::vector<NamedColor> colors_;
+  std::vector<MaterialOverride> modelColors_;
   uint32_t accessoriesVersion_ = 0;
   Extent extent_, extentFrom_, extentTo_;
   float extentT_;

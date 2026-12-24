@@ -42,6 +42,12 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   controller_.setModel(data.caps, description_.config);
   attachments_.setCharacter(description_.fit);
   anchorNames_ = namesOf(data.anchors);
+  modelCaps_ = data.caps;
+  modelMaterials_ = data.materials;
+  shapeExtent_ = {0.0f, -0.5f};
+  parts_.clear();
+  colors_.clear();
+  modelColors_.clear();
   std::vector<Warning> warnings;
   for (const std::string& name : attachments_.setAnchors(data.anchors)) {
     warnings.push_back({WarningCode::AnchorMissing, "anchor " + name + " is not on this model"});
@@ -51,6 +57,48 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   extentT_ = kExtentEase;
   generation_++;
   return warnings;
+}
+
+void Session::setShape(const ModelData& data, std::vector<std::pair<std::string, float>> measurements) {
+  description_.fit.measurements = measurements;
+  attachments_.setMeasurements(std::move(measurements));
+  attachments_.setAnchors(data.anchors);
+  shapeExtent_ = extentIn(data, frame_);
+  sync();
+  retarget();
+}
+
+void Session::setParts(std::vector<Part> parts) {
+  parts_.clear();
+  Capabilities caps = modelCaps_;
+  for (Part& p : parts) {
+    for (int f = 0; f < kFaceCount; f++) caps.face[f] = caps.face[f] || p.caps.face[f];
+    parts_.push_back({std::move(p), {}});
+  }
+  controller_.setCapabilities(caps);
+  recolor();
+  retarget();
+}
+
+void Session::setColors(std::vector<NamedColor> colors) {
+  colors_ = std::move(colors);
+  recolor();
+}
+
+void Session::recolor() {
+  modelColors_ = resolveColors(colors_, modelMaterials_);
+  for (WornPart& w : parts_) w.materials = resolveColors(colors_, w.part.materials);
+}
+
+Extent Session::targetExtent() const {
+  Extent e = attachments_.extent(frame_, controller_.behaviorSlots());
+  auto include = [&e](const Extent& other) {
+    e.radius = std::max(e.radius, other.radius);
+    e.top = std::max(e.top, other.top);
+  };
+  include(shapeExtent_);
+  for (const WornPart& w : parts_) include(w.part.extent);
+  return e;
 }
 
 bool Session::hasMeasurement(const std::string& name) const {
@@ -170,6 +218,11 @@ RenderSnapshot Session::snapshot() const {
   s.modelGeneration = generation_;
   s.root = rootMatrix(pose, frame_);
   std::copy(std::begin(pose.face), std::end(pose.face), s.face);
+  s.materials = &modelColors_;
+  for (const WornPart& w : parts_) {
+    s.parts.push_back({w.part.id, &w.materials,
+                       hiddenPrimitives(w.part, [this](const std::string& slot) { return attachments_.covers(slot); })});
+  }
   s.items = attachments_.renderItems(pose, frame_);
   s.extent = extent_;
   s.jumpHeight = controller_.config().jumpHeight;

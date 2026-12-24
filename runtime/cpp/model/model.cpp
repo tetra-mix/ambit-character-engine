@@ -150,8 +150,16 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
   return bound;
 }
 
+std::optional<float> weightIn(const Shape& shape, const char* target) {
+  for (const auto& [name, weight] : shape) {
+    if (target && name == target) return weight;
+  }
+  return std::nullopt;
+}
+
+/** `moved` is how far the shape moves each vertex, or empty when it does not touch this primitive. */
 Check buildPrimitive(const cgltf_node* node, const cgltf_primitive& p, const std::map<size_t, int>* targets,
-                     Primitive& out) {
+                     const Shape& shape, Primitive& out, std::vector<float>& moved, std::vector<std::string>& names) {
   const cgltf_mesh* mesh = node->mesh;
   const cgltf_accessor *pos = nullptr, *nrm = nullptr, *col = nullptr;
   for (size_t i = 0; i < p.attributes_count; i++) {
@@ -204,11 +212,18 @@ Check buildPrimitive(const cgltf_node* node, const cgltf_primitive& p, const std
       out.morphs.push_back(std::move(m));
       continue;
     }
-    float w = t < weightsCount ? weights[t] : 0.0f;
-    if (w == 0.0f) continue;
+    const char* name = t < mesh->target_names_count ? mesh->target_names[t] : nullptr;
+    if (name && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+    const float rest = t < weightsCount ? weights[t] : 0.0f;
+    const float w = weightIn(shape, name).value_or(rest);
+    if (w == 0.0f && rest == 0.0f) continue;
     if (dp) {
       std::vector<float> d = unpack(dp, 3);
       for (size_t i = 0; i < d.size(); i++) out.position[i] += w * d[i];
+      if (w != rest) {
+        moved.resize(out.position.size(), 0.0f);
+        for (size_t i = 0; i < d.size(); i++) moved[i] += (w - rest) * d[i];
+      }
     }
     if (dn) {
       std::vector<float> d = unpack(dn, 3);
@@ -304,11 +319,54 @@ void smoothNormals(std::vector<Primitive>& prims) {
   }
 }
 
-Frame computeFrame(const std::vector<Primitive>& prims) {
+/** Where vertex `i` is in the scene, without what the shape has `moved` it. */
+glm::vec3 restPosition(const Primitive& p, const std::vector<float>& moved, size_t i) {
+  glm::vec3 v = glm::make_vec3(&p.position[i * 3]);
+  if (!moved.empty()) v -= glm::make_vec3(&moved[i * 3]);
+  return glm::vec3(p.world * glm::vec4(v, 1));
+}
+
+/** Moves each anchor by the mean of what the vertices nearest to it moved, the nearer the more. */
+void followShape(std::vector<Anchor>& anchors, const std::vector<Primitive>& prims,
+                 const std::vector<std::vector<float>>& moved) {
+  constexpr size_t kNearest = 8;
+  struct Near {
+    float d2;
+    glm::vec3 delta;
+  };
+  for (Anchor& a : anchors) {
+    const glm::vec3 at(a.matrix[3]);
+    std::vector<Near> nearest;
+    for (size_t k = 0; k < prims.size(); k++) {
+      const glm::mat3 world(prims[k].world);
+      for (size_t i = 0; i * 3 < prims[k].position.size(); i++) {
+        const glm::vec3 d = restPosition(prims[k], moved[k], i) - at;
+        const float d2 = glm::dot(d, d);
+        if (nearest.size() == kNearest && d2 >= nearest.back().d2) continue;
+        const glm::vec3 delta = moved[k].empty() ? glm::vec3(0) : world * glm::make_vec3(&moved[k][i * 3]);
+        auto place = std::upper_bound(nearest.begin(), nearest.end(), d2, [](float v, const Near& n) { return v < n.d2; });
+        nearest.insert(place, {d2, delta});
+        if (nearest.size() > kNearest) nearest.pop_back();
+      }
+    }
+    // An anchor on a vertex would divide by zero.
+    const float soft = nearest.back().d2 * 1e-3f + 1e-12f;
+    glm::vec3 sum(0);
+    float weights = 0.0f;
+    for (const Near& n : nearest) {
+      const float w = 1.0f / (n.d2 + soft);
+      sum += w * n.delta;
+      weights += w;
+    }
+    a.matrix[3] += glm::vec4(sum / weights, 0);
+  }
+}
+
+Frame computeFrame(const std::vector<Primitive>& prims, const std::vector<std::vector<float>>& moved) {
   glm::vec3 lo(std::numeric_limits<float>::max()), hi(-std::numeric_limits<float>::max());
-  for (const Primitive& p : prims) {
-    for (uint32_t i : p.index) {
-      glm::vec3 v = glm::vec3(p.world * glm::vec4(p.position[i * 3], p.position[i * 3 + 1], p.position[i * 3 + 2], 1));
+  for (size_t k = 0; k < prims.size(); k++) {
+    for (uint32_t i : prims[k].index) {
+      glm::vec3 v = restPosition(prims[k], moved[k], i);
       lo = glm::min(lo, v);
       hi = glm::max(hi, v);
     }
@@ -320,9 +378,9 @@ Frame computeFrame(const std::vector<Primitive>& prims) {
   f.minY = lo.y;
   f.height = std::max(hi.y - lo.y, 1e-6f);
   float r2 = 0.0f;
-  for (const Primitive& p : prims) {
-    for (size_t i = 0; i < p.position.size(); i += 3) {
-      glm::vec3 v = glm::vec3(p.world * glm::vec4(p.position[i], p.position[i + 1], p.position[i + 2], 1));
+  for (size_t k = 0; k < prims.size(); k++) {
+    for (size_t i = 0; i * 3 < prims[k].position.size(); i++) {
+      glm::vec3 v = restPosition(prims[k], moved[k], i);
       glm::vec3 d = v - f.center;
       r2 = std::max(r2, glm::dot(d, d));
     }
@@ -362,7 +420,7 @@ std::vector<Anchor> resolveAnchors(const cgltf_data* d, const std::vector<const 
 }
 
 LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
-                     const std::vector<AnchorSpec>& anchors) {
+                     const std::vector<AnchorSpec>& anchors, const Shape& shape) {
   LoadResult result;
   auto fail = [&result](Failure f) {
     result.status = f.status;
@@ -388,6 +446,7 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
   ModelData model;
   for (size_t i = 0; i < raw->materials_count; i++) model.materials.push_back(raw->materials[i].name ? raw->materials[i].name : "");
   BoundTargets bound = resolveBindings(raw, bindings, result, model.caps);
+  std::vector<std::vector<float>> moved;
   for (const cgltf_node* node : nodes) {
     if (node->skin) return fail(unsupported("skins are not supported"));
     if (!node->mesh) continue;
@@ -396,9 +455,15 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
       const cgltf_primitive& p = node->mesh->primitives[i];
       if (Check c = checkPrimitive(p, nameOf(node->mesh->name))) return fail(*c);
       Primitive prim;
-      if (Check c = buildPrimitive(node, p, it == bound.end() ? nullptr : &it->second, prim)) return fail(*c);
+      std::vector<float> delta;
+      if (Check c = buildPrimitive(node, p, it == bound.end() ? nullptr : &it->second, shape, prim, delta, model.targets)) {
+        return fail(*c);
+      }
       if (p.material) prim.material = int(p.material - raw->materials);
-      if (!prim.index.empty()) model.primitives.push_back(std::move(prim));
+      if (node->name) prim.node = node->name;
+      if (prim.index.empty()) continue;
+      model.primitives.push_back(std::move(prim));
+      moved.push_back(std::move(delta));
     }
   }
   if (model.primitives.empty()) return fail(invalid("scene has no triangles"));
@@ -411,8 +476,10 @@ LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Bindin
     }
   }
   smoothNormals(model.primitives);
-  model.frame = computeFrame(model.primitives);
+  model.frame = computeFrame(model.primitives, moved);
   model.anchors = resolveAnchors(raw, nodes, anchors, result);
+  const bool shaped = std::any_of(moved.begin(), moved.end(), [](const auto& m) { return !m.empty(); });
+  if (shaped) followShape(model.anchors, model.primitives, moved);
   out = std::move(model);
   return result;
 }

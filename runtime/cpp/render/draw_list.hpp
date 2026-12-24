@@ -31,6 +31,8 @@ struct DrawItem {
   /** kFaceCount weights, or null for none. */
   const float* face = nullptr;
   const std::vector<MaterialOverride>* materials = nullptr;
+  /** A flag for each primitive that is left out, or null to draw them all. */
+  const std::vector<uint8_t>* hidden = nullptr;
 };
 
 struct DrawCall {

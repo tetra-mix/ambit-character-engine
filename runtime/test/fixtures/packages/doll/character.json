@@ -1,0 +1,31 @@
+{
+  "packageVersion": 2,
+  "kind": "character",
+  "id": "doll",
+  "model": "./model.glb",
+  "config": {
+    "version": 4,
+    "anchors": {
+      "head": {
+        "node": "Head",
+        "position": [
+          0,
+          1,
+          0
+        ]
+      },
+      "ear.left": {
+        "node": "Head",
+        "position": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "measurements": {
+      "headWidth": 1
+    }
+  },
+  "customization": "./customization.json"
+}

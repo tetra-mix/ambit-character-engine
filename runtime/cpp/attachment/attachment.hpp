@@ -87,12 +87,15 @@ class AttachmentManager {
                     const std::optional<glm::vec3>& scale);
   bool setMaterials(int id, std::vector<MaterialOverride> materials);
   bool shown(int id) const;
+  /** True once something in the slot has at least half its size. */
+  bool covers(const std::string& slot) const;
 
   void setBehaviorAttachments(const std::vector<SlotAsset>& slots);
   std::vector<std::string> setAnchors(std::vector<Anchor> anchors);
   bool hasAnchor(const std::string& name) const { return anchor(name) != nullptr; }
   std::vector<std::string> anchorNames() const;
   void setCharacter(CharacterFit character);
+  void setMeasurements(std::vector<std::pair<std::string, float>> measurements);
   CompatibilityResult compatibility(int asset) const;
 
   void setClock(bool halted, bool reduced);

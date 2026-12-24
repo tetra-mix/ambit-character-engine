@@ -1,0 +1,19 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "family": "doll-v1",
+  "model": "./model.glb",
+  "id": "hair-tall",
+  "revision": 3,
+  "slot": "hair",
+  "under": {
+    "headwear": {
+      "hide": [
+        "Hair"
+      ],
+      "show": [
+        "HairUnderHat"
+      ]
+    }
+  }
+}

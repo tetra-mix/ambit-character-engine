@@ -182,6 +182,11 @@ bool AttachmentManager::shown(int id) const {
                      [&](const Visual& v) { return !v.behavior && v.id == id && !v.leaving; });
 }
 
+bool AttachmentManager::covers(const std::string& slot) const {
+  return std::any_of(visuals_.begin(), visuals_.end(),
+                     [&](const Visual& v) { return v.slot == slot && anchor(v.anchor) && scaleOf(v) >= 0.5f; });
+}
+
 void AttachmentManager::setBehaviorAttachments(const std::vector<SlotAsset>& slots) {
   behavior_ = slots;
   sync();
@@ -217,6 +222,11 @@ std::vector<std::string> AttachmentManager::setAnchors(std::vector<Anchor> ancho
 
 void AttachmentManager::setCharacter(CharacterFit character) {
   character_ = std::move(character);
+  sync();
+}
+
+void AttachmentManager::setMeasurements(std::vector<std::pair<std::string, float>> measurements) {
+  character_.measurements = std::move(measurements);
   sync();
 }
 

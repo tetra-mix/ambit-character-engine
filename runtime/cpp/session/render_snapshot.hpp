@@ -9,9 +9,18 @@
 
 namespace ace {
 
+/** A part of the character. It is drawn with the matrix and the face of the character. */
+struct PartItem {
+  /** Part::id. */
+  int part;
+  const std::vector<MaterialOverride>* materials;
+  /** One flag for each primitive. */
+  std::vector<uint8_t> hidden;
+};
+
 /**
  * All a renderer needs for one picture. Matrices are column-major, right-handed and Y-up.
- * The material overrides in `items` belong to the session and stay valid until it changes.
+ * The material overrides belong to the session and stay valid until it changes.
  */
 struct RenderSnapshot {
   /** The number of ticks so far. */
@@ -20,6 +29,9 @@ struct RenderSnapshot {
   uint64_t modelGeneration = 0;
   glm::mat4 root{1.0f};
   float face[kFaceCount] = {0.0f, 0.0f, 0.0f, 0.0f};
+  /** The colors of the character itself. */
+  const std::vector<MaterialOverride>* materials = nullptr;
+  std::vector<PartItem> parts;
   std::vector<RenderItem> items;
   /** With the easing towards new accessories already applied. */
   Extent extent;

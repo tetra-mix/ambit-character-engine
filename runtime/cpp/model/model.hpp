@@ -5,6 +5,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/frame.hpp"
@@ -50,14 +51,25 @@ struct Primitive {
   bool blend = false;
   int material = -1;
   std::vector<Morph> morphs;
+  /** The name of the node, or empty. */
+  std::string node;
 };
+
+/**
+ * Weights for the morph targets that give a model its shape, by the name of the target. They are worked into the vertices, on
+ * every node that has a target with that name. A target that an expression drives is left to the expression.
+ */
+using Shape = std::vector<std::pair<std::string, float>>;
 
 struct ModelData {
   std::vector<Primitive> primitives;
+  /** Of the model before any Shape, so that a character does not move or scale when its shape changes. */
   Frame frame;
   Capabilities caps;
   std::vector<Anchor> anchors;
   std::vector<std::string> materials;
+  /** The names of the morph targets that a Shape can set, each once. */
+  std::vector<std::string> targets;
 };
 
 enum class LoadStatus : uint8_t { Ok, InvalidModel, UnsupportedModel, InvalidConfig };
@@ -75,7 +87,8 @@ struct LoadResult {
   std::vector<Warning> warnings;
 };
 
+/** With a shape, the anchors move along with the surface near them. */
 LoadResult loadModel(const uint8_t* bytes, size_t size, const std::vector<Binding>& bindings, ModelData& out,
-                     const std::vector<AnchorSpec>& anchors = {});
+                     const std::vector<AnchorSpec>& anchors = {}, const Shape& shape = {});
 
 }

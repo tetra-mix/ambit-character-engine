@@ -1,0 +1,22 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "family": "doll-v1",
+  "model": "./model.glb",
+  "id": "eyes-round",
+  "slot": "eyes",
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Eye.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Eye.R",
+        "target": "Blink"
+      }
+    ]
+  }
+}

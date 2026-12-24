@@ -35,6 +35,12 @@ std::string shaped(std::string key, const ModelData& data, const Shape& shape) {
   return key;
 }
 
+/** Two characters may have other numbers for the expressions of the same part. */
+std::string bound(std::string key, const std::vector<Binding>& bindings) {
+  for (const Binding& b : bindings) key += "#" + std::to_string(b.face);
+  return key;
+}
+
 /** The colors of an accessory. Unlike those of a character, every one has to be there. */
 std::vector<MaterialOverride> colorsOf(const WornAsset& item, const std::vector<std::string>& materials) {
   for (const NamedColor& c : item.colors) {
@@ -124,7 +130,7 @@ void Scene::dress(Actor& actor, const SceneLook& look) {
     ModelData data;
     check(bindModel(*model, p.description.bindings, {}, look.shape, data), p.key);
     parts.push_back(makePart(int(parts.size()) + 1, data, p.description, session.frame()));
-    meshes.push_back({std::move(model), mesh(shaped(key, data, look.shape), data)});
+    meshes.push_back({std::move(model), mesh(shaped(bound(key, p.description.bindings), data, look.shape), data)});
   }
   struct Ready {
     ModelData data;

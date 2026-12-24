@@ -169,7 +169,7 @@ std::vector<Frame> run(Host& host, std::vector<int>& released, const Files& file
     const RenderSnapshot s = host.snapshot();
     Frame f;
     append(f.values, s.root);
-    f.values.insert(f.values.end(), std::begin(s.face), std::end(s.face));
+    f.values.insert(f.values.end(), std::begin(s.face), std::begin(s.face) + kFaceCount);
     f.values.insert(f.values.end(), {s.extent.radius, s.extent.top, s.jumpHeight});
     for (const RenderItem& item : s.items) {
       f.assets.push_back(item.asset);

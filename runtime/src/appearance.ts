@@ -1,6 +1,6 @@
 import type { Accessories } from './accessories.js'
 import { encodeMaterial } from './materials.js'
-import { checkPreset, checkStyle, own, type LoadedPart, type Outfit, type PartLibrary } from './parts.js'
+import { checkPreset, checkStyle, own, renumber, type LoadedPart, type Outfit, type PartLibrary } from './parts.js'
 import {
   CharacterError,
   type AppearanceController, type AppearancePreset, type AppearancePresetV2, type AppearanceStyle, type Customization, type MaterialOverride,
@@ -125,7 +125,7 @@ export class Appearance implements AppearanceController {
   }
 
   /** Hands the parts to the runtime. They are not shown yet, and stay out of the way when they never are. */
-  load({ parts }: { parts: ReadonlyMap<string, LoadedPart | null> }): Ready {
+  load({ parts }: { parts: ReadonlyMap<string, LoadedPart | null> }, expressions = this.runtime.ownExpressions): Ready {
     const warnings: Warning[] = []
     const worn: WornParts = new Map()
     for (const [slot, loaded] of parts) {
@@ -134,9 +134,13 @@ export class Appearance implements AppearanceController {
         continue
       }
       const { part, bytes, wanted } = loaded
-      const out = this.runtime.loadPart(bytes, part)
+      const { bindings, unknown } = renumber(part, expressions)
+      const out = this.runtime.loadPart(bytes, { bindings, under: part.under })
       if (!out.ok) throw new CharacterError(out.code, `the part ${part.id}: ${out.message}`)
       warnings.push(...out.warnings)
+      for (const name of unknown) {
+        warnings.push({ code: 'BINDING_MISSING', message: `the part ${part.id} moves with ${name}, an expression this character does not declare` })
+      }
       if (wanted !== undefined) {
         warnings.push({ code: 'PART_REVISION', message: `the part ${part.id} is at revision ${part.revision}, not ${wanted}` })
       }

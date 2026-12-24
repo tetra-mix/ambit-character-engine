@@ -31,6 +31,8 @@ struct Part {
   /** A number the host picks. */
   int id = 0;
   Capabilities caps;
+  /** As ModelData::expressions. */
+  uint32_t expressions = 0;
   /** In the frame of the character that wears it. */
   Extent extent;
   std::vector<std::string> materials;

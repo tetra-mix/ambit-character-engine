@@ -293,7 +293,7 @@ export class Character {
 
   /** Replaces the model and dresses it before anything is drawn. */
   #show({ source, library, outfit }: Prepared): Warning[] {
-    const parts = this.#appearance.load(outfit)
+    const parts = this.#appearance.load(outfit, source.config.expressions)
     const outcome = this.#runtime.load(source.bytes, source.config)
     if (!outcome.ok) throw new CharacterError(outcome.code, outcome.message)
     this.#profile.model = source.config.profile
@@ -354,11 +354,12 @@ export class Character {
     this.#requestDraw()
   }
 
-  setExpression(key: Expression, weight: number | null): boolean {
+  setExpression(key: Expression | (string & {}), weight: number | null): boolean {
     this.#alive()
-    const eye = indexOf(EXPRESSIONS, key, 'expression')
+    if (typeof key !== 'string') throw new TypeError(`Unknown expression: ${String(key)}`)
+    const face = this.#runtime.expression(key)
     const value = weight === null ? null : inRange(weight, 0, 1, 'weight')
-    const ok = this.#runtime.setExpression(eye, value)
+    const ok = face >= 0 && this.#runtime.setExpression(face, value)
     if (ok) this.#requestDraw()
     return ok
   }
@@ -376,6 +377,11 @@ export class Character {
   getExpressions(): Expression[] {
     this.#alive()
     return EXPRESSIONS.filter((_, i) => this.#runtime.supportsExpression(i))
+  }
+
+  getOwnExpressions(): string[] {
+    this.#alive()
+    return this.#runtime.ownExpressions.filter(name => this.#runtime.supportsExpression(this.#runtime.expression(name)))
   }
 
   on(listener: (event: RuntimeEvent) => void): () => void {

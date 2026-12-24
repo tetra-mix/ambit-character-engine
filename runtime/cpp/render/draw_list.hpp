@@ -28,7 +28,7 @@ struct DrawItem {
   int mesh;
   const std::vector<PrimitiveLook>* looks;
   glm::mat4 matrix;
-  /** kFaceCount weights, or null for none. */
+  /** kMaxExpressions weights, or null for none. */
   const float* face = nullptr;
   const std::vector<MaterialOverride>* materials = nullptr;
   /** A flag for each primitive that is left out, or null to draw them all. */

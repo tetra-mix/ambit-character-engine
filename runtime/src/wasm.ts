@@ -5,7 +5,7 @@ import type { ParsedConfig } from './config.js'
 import type { ParsedPart } from './package.js'
 import type { ResolvedProfile } from './profile.js'
 import {
-  CharacterError, MOTIONS,
+  CharacterError, EXPRESSIONS, MOTIONS,
   type AccessoryFit, type CompatibilityStatus, type ErrorCode, type RuntimeEvent, type WarningCode,
 } from './types.js'
 
@@ -70,6 +70,9 @@ export type Inspection =
   | { ok: false; code: ErrorCode; message: string; warnings: Warning[] }
 
 export class Runtime {
+  /** The names of the expressions that only this model has. */
+  ownExpressions: string[] = []
+
   private constructor(
     private readonly m: RuntimeModule,
     private readonly context: number,
@@ -104,6 +107,7 @@ export class Runtime {
     const status = m._ace_load(ptr, data, bytes.byteLength)
     const warnings = this.takeWarnings()
     if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)) }
+    this.ownExpressions = config.expressions
     return { ok: true, warnings }
   }
 
@@ -122,6 +126,11 @@ export class Runtime {
       targets: names(m._ace_inspected_target_count(ptr), i => m._ace_inspected_target_name(ptr, i)),
       nodes: names(m._ace_inspected_node_count(ptr), i => m._ace_inspected_node_name(ptr, i)),
     }
+  }
+
+  /** Gives the number of an expression, or -1 when the model on show does not know the name. */
+  expression(name: string): number {
+    return [...EXPRESSIONS, ...this.ownExpressions].indexOf(name)
   }
 
   private configure(config: ParsedConfig) {

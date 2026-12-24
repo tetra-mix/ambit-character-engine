@@ -117,6 +117,10 @@ test('a part is checked alone and against the character that wears it', async ()
     model: './model.glb', expressions: { blinkLeft: [{ node: 'Part', target: 'Blink' }] }, under: { scalp: { hide: ['Top'] } } }))
   assert.deepEqual(summary(await run(join(dir, 'part.json'), '--against', DOLL, '--format', 'json')),
     [1, 'warning BINDING_MISSING model', 'error INVALID_PACKAGE under.scalp', 'error INCOMPATIBLE_PART slot'])
+
+  await writeFile(join(dir, 'part.json'), JSON.stringify({ packageVersion: 1, kind: 'part', id: 'odd', family: 'doll-v1', slot: 'hair',
+    model: './model.glb', expressions: { wonder: [] } }))
+  assert.deepEqual(summary(await run(join(dir, 'part.json'), '--against', DOLL, '--format', 'json')), [0, 'warning BINDING_MISSING expressions.wonder'])
 })
 
 test('the customization of a character is checked with it', async () => {

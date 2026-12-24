@@ -92,7 +92,10 @@ TEST("package: what the config and the manifest may hold") {
   CHECK(has(why("{"), "not valid JSON"));
   CHECK(has(why("[]"), "must be an object"));
   CHECK(has(why(character(R"(, "extra": 1)")), "unknown key \"extra\""));
-  CHECK(has(why(character(R"(, "config": {"version": 5})")), "config.version"));
+  CHECK(has(why(character(R"(, "config": {"version": 6})")), "config.version"));
+  CHECK(why(character(R"(, "config": {"version": 5, "expressions": {"smile": [], "blinkLeft": []}})")) == "");
+  CHECK(has(why(character(R"(, "config": {"version": 4, "expressions": {"smile": []}})")), "unknown key"));
+  CHECK(has(why(character(R"(, "config": {"version": 5, "expressions": {"big smile": []}})")), "expression name"));
   CHECK(has(why(character(R"(, "config": {"version": 1, "anchors": {}})")), "version 2 or later"));
   CHECK(has(why(character(R"(, "config": {"version": 3, "measurements": {}})")), "version 4"));
   CHECK(has(why(character(R"(, "config": {"version": 2, "expressions": {"browLeft": []}})")), "unknown key"));
@@ -109,6 +112,17 @@ TEST("package: what the config and the manifest may hold") {
   CHECK(has(why(accessory(R"(, "followMode": "loose")"), true), "followMode"));
   CHECK(has(why(accessory(R"(, "transform": {"scale": [0, 1, 1]})"), true), "above 0"));
   CHECK(has(why(accessory(R"(, "fit": {"measurement": "a", "reference": 1})"), true), "referenceHeight"));
+}
+
+TEST("package: expressions with names of their own are numbered after the standard ones") {
+  Directory dir;
+  dir.write("p.json", character(R"(, "config": {"version": 5, "expressions": {
+    "smile": [{"node": "Head", "target": "Smile"}], "browLeft": [{"node": "Head", "target": "Brow"}]}})"));
+  const ModelDescription d = readCharacterPackage(dir.path / "p.json").description;
+  CHECK(d.expressions == std::vector<std::string>{"smile"});
+  CHECK(d.bindings.size() == 2);
+  CHECK(d.bindings[0].face == 2 && d.bindings[0].target == "Brow");
+  CHECK(d.bindings[1].face == kFaceCount && d.bindings[1].target == "Smile");
 }
 
 TEST("package: a file must stay inside the directory of the manifest") {
@@ -152,7 +166,7 @@ TEST("catalog: a character with a customization has a default look, and a preset
     "morphs": {"faceWidth": 1}, "materials": {"hair": {"color": "#f00", "opacity": 0.5}},
     "accessories": {"headwear": {"asset": "hat", "transform": {"position": [0, 1, 0]}, "materials": {"Hat": {"color": "#00ff00"}}}}})");
   CHECK(look.parts.size() == plain.parts.size() - 1);
-  CHECK(std::any_of(look.parts.begin(), look.parts.end(), [](const PartPackage* p) { return p->id == "hair-bob"; }));
+  CHECK(std::any_of(look.parts.begin(), look.parts.end(), [](const auto& p) { return p.package->id == "hair-bob"; }));
   CHECK(std::find(look.shape.begin(), look.shape.end(), std::pair<std::string, float>("FaceWidth", 1.0f)) != look.shape.end());
   CHECK(look.colors.size() == 1 && look.colors[0].material == "Hair" && look.colors[0].color == glm::vec3(1, 0, 0) &&
         look.colors[0].opacity == 0.5f);
@@ -200,6 +214,15 @@ TEST("package: the parts and the customization of the web tests are read, and th
   part("");
   dir.write("c.json", R"({"catalogVersion": 1, "parts": {"b": "p.json"}})");
   CHECK(has(refusal([&] { Catalog(dir.path / "c.json"); }), "the ID is a"));
+  dir.write("p.json", R"({"packageVersion": 1, "kind": "part", "id": "a", "model": "./model.glb", "family": "f", "slot": "s",
+    "expressions": {"blinkRight": [{"node": "N", "target": "R"}], "shout": [{"node": "N", "target": "S"}], "wonder": [{"node": "N", "target": "W"}]}})");
+  dir.write("c.json", R"({"catalogVersion": 1, "characters": ["a.json"], "parts": {"a": "p.json"}})");
+  dir.write("a.json", R"({"packageVersion": 2, "kind": "character", "id": "a", "model": "./model.glb",
+    "config": {"version": 5, "expressions": {"wonder": []}},
+    "customization": {"version": 1, "family": "f", "slots": {"s": {"default": "a"}}}})");
+  const Catalog c(dir.path / "c.json");
+  const std::vector<Binding> numbered = c.look(*c.character("a")).parts.at(0).description.bindings;
+  CHECK(numbered.size() == 2 && numbered[0].face == 1 && numbered[1].face == kFaceCount && numbered[1].target == "W");
   auto custom = [&](const std::string& c) {
     dir.write("a.json", R"({"packageVersion": 2, "kind": "character", "id": "a", "model": "./model.glb", "customization": {"version": 1, "family": "f")" + c + "}}");
     return refusal([&] { readCharacterPackage(dir.path / "a.json"); });

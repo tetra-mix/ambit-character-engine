@@ -55,6 +55,8 @@ struct PartPackage {
   int revision = 1;
   std::string family, slot;
   std::filesystem::path model;
+  /** The expressions with names of their own. In `description` the first one has the number kFaceCount. */
+  std::vector<std::string> expressions;
   PartDescription description;
 };
 
@@ -88,7 +90,12 @@ struct WornAccessory {
 
 /** A preset, worked out for one character. The packages belong to the catalog. */
 struct ResolvedLook {
-  std::vector<const PartPackage*> parts;
+  struct Worn {
+    const PartPackage* package;
+    /** With the numbers the character has for its expressions. */
+    PartDescription description;
+  };
+  std::vector<Worn> parts;
   Shape shape;
   std::vector<NamedColor> colors;
   std::vector<std::pair<std::string, float>> measurements;

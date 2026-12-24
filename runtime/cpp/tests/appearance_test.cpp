@@ -109,6 +109,17 @@ TEST("parts bring their expressions, and take them away again") {
   CHECK(d.session.snapshot().parts.empty());
 }
 
+TEST("a part brings an expression with a name of the character, and takes it away again") {
+  Dressed d;
+  d.session.setParts({d.part(7, "parts/eyes-round", {{{kFaceCount + 1, "Eye.L", "Blink"}}, {}})});
+  CHECK(d.session.supportsExpression(kFaceCount + 1) && !d.session.supportsExpression(kFaceCount));
+  CHECK(d.session.setExpression(kFaceCount + 1, 1.0f));
+  d.session.tick(0.5f);
+  CHECK_NEAR(d.session.snapshot().face[kFaceCount + 1], 1.0, 1e-5);
+  d.session.setParts({});
+  CHECK(!d.session.supportsExpression(kFaceCount + 1));
+}
+
 TEST("exchanging a part does not stop a motion") {
   Dressed d;
   d.session.setParts({d.part(1, "parts/eyes-round", {kEyes, {}})});

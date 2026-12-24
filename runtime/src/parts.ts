@@ -3,7 +3,7 @@ import { checkMorph } from './customization.js'
 import { get } from './fetch.js'
 import { parseMaterial } from './materials.js'
 import { checkFinalUrl, manifestUrl, parseCatalog, parsePartManifest, parseParts, readManifest, type ParsedPart } from './package.js'
-import { CharacterError, type Customization, type MaterialOverrides, type PartCatalog, type PartInfo } from './types.js'
+import { CharacterError, EXPRESSIONS, type Customization, type MaterialOverrides, type PartCatalog, type PartInfo } from './types.js'
 
 const MAX_PART_BYTES = 64 * 1024 * 1024
 /** So that going back and forth between parts, as an editor does, needs no network. */
@@ -24,6 +24,16 @@ export interface Outfit {
   parts: Map<string, LoadedPart | null>
   morphs: Record<string, number>
   materials: MaterialOverrides
+}
+
+/** The numbers a character with these expressions has for those of the part, and the names it does not declare. */
+export function renumber({ expressions, bindings }: Pick<ParsedPart, 'expressions' | 'bindings'>, own: string[]) {
+  const names = (list: string[]) => [...EXPRESSIONS, ...list]
+  const [from, to] = [names(expressions), names(own)]
+  return {
+    bindings: bindings.map(b => ({ ...b, face: to.indexOf(from[b.face]) })).filter(b => b.face >= 0),
+    unknown: expressions.filter(name => !own.includes(name)),
+  }
 }
 
 export function own<T>(record: Record<string, T>, key: string, what: string): T {
@@ -72,7 +82,7 @@ async function readPart(id: string, url: URL, signal?: AbortSignal): Promise<Par
 export async function listParts(catalog: string | PartCatalog, options: { signal?: AbortSignal } = {}): Promise<PartInfo[]> {
   const parts = await readParts(catalog, options.signal)
   return Promise.all([...parts].map(async ([id, url]) => {
-    const { bindings: _, under: _under, model: _model, ...info } = await readPart(id, url, options.signal)
+    const { expressions: _, bindings: _bindings, under: _under, model: _model, ...info } = await readPart(id, url, options.signal)
     return info
   }))
 }

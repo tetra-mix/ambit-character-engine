@@ -20,7 +20,7 @@ Extent extentIn(const ModelData& data, const Frame& character) {
 }
 
 Part makePart(int id, const ModelData& data, const PartDescription& description, const Frame& character) {
-  Part part{id, data.caps, extentIn(data, character), data.materials, {}, description.under};
+  Part part{id, data.caps, data.expressions, extentIn(data, character), data.materials, {}, description.under};
   for (const Primitive& p : data.primitives) part.nodes.push_back(p.node);
   return part;
 }

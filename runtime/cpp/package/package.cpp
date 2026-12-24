@@ -172,21 +172,50 @@ Profile parseProfile(const Json& v) {
   return out;
 }
 
-std::vector<Binding> parseExpressions(const Json& v, int version, const std::string& name = "config.expressions") {
+struct Expressions {
+  /** Those with names of their own. The first one has the number kFaceCount. */
+  std::vector<std::string> names;
+  std::vector<Binding> bindings;
+};
+
+Expressions parseExpressions(const Json& v, int version, const std::string& where) {
   constexpr const char* kFaces[kFaceCount] = {"blinkLeft", "blinkRight", "browLeft", "browRight"};
-  if (version >= 3) record(v, name, {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
-  else record(v, name, {kFaces[0], kFaces[1]});
-  std::vector<Binding> out;
-  for (int face = 0; face < kFaceCount; face++) {
-    const Json* list = get(v, kFaces[face]);
-    if (!list) continue;
-    const std::string where = name + "." + kFaces[face];
-    if (!list->is_array()) fail(where + " must be an array");
-    for (size_t i = 0; i < list->size(); i++) {
-      const std::string at = where + "[" + std::to_string(i) + "]";
-      const Json& b = record((*list)[i], at, {"node", "target"});
-      out.push_back({face, nonEmpty(get(b, "node"), at + ".node"), nonEmpty(get(b, "target"), at + ".target")});
+  Expressions out;
+  std::vector<std::string> names(kFaces, kFaces + kFaceCount);
+  if (version >= 5) {
+    if (!v.is_object()) fail(where + " must be an object");
+    for (const auto& [key, list] : v.items()) {
+      if (std::find(names.begin(), names.end(), key) != names.end()) continue;
+      names.push_back(name(Json(key), "the expression name " + Json(key).dump()));
+      out.names.push_back(key);
     }
+    if (names.size() > size_t(kMaxExpressions)) fail(where + " has more than 28 names of its own");
+  } else if (version >= 3) record(v, where, {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
+  else record(v, where, {kFaces[0], kFaces[1]});
+  for (size_t face = 0; face < names.size(); face++) {
+    const Json* list = get(v, names[face].c_str());
+    if (!list) continue;
+    const std::string listAt = where + "." + names[face];
+    if (!list->is_array()) fail(listAt + " must be an array");
+    for (size_t i = 0; i < list->size(); i++) {
+      const std::string at = listAt + "[" + std::to_string(i) + "]";
+      const Json& b = record((*list)[i], at, {"node", "target"});
+      out.bindings.push_back({int(face), nonEmpty(get(b, "node"), at + ".node"), nonEmpty(get(b, "target"), at + ".target")});
+    }
+  }
+  return out;
+}
+
+/** The numbers of the character for the expressions of a part. What the character does not declare stays still. */
+std::vector<Binding> renumber(const PartPackage& part, const std::vector<std::string>& own) {
+  std::vector<Binding> out;
+  for (Binding b : part.description.bindings) {
+    if (b.face >= kFaceCount) {
+      auto it = std::find(own.begin(), own.end(), part.expressions[size_t(b.face - kFaceCount)]);
+      if (it == own.end()) continue;
+      b.face = kFaceCount + int(it - own.begin());
+    }
+    out.push_back(std::move(b));
   }
   return out;
 }
@@ -212,17 +241,21 @@ std::vector<AnchorSpec> parseAnchors(const Json& v) {
 void parseConfig(const Json& c, CharacterPackage& out) {
   record(c, "config", {"version", "expressions", "motion", "anchors", "profile", "measurements", "accessoryOverrides"});
   const Json* v = get(c, "version");
-  if (!v || !v->is_number_integer() || *v < 1 || *v > 4) fail("config.version must be 1, 2, 3 or 4");
+  if (!v || !v->is_number_integer() || *v < 1 || *v > 5) fail("config.version must be 1, 2, 3, 4 or 5");
   const int version = v->get<int>();
   const Json *anchors = get(c, "anchors"), *profile = get(c, "profile"), *measurements = get(c, "measurements"),
              *overrides = get(c, "accessoryOverrides");
   if (version == 1 && anchors) fail("config.anchors needs config.version 2 or later");
   if (version < 3 && profile) fail("config.profile needs config.version 3 or later");
-  if (version < 4 && measurements) fail("config.measurements needs config.version 4");
-  if (version < 4 && overrides) fail("config.accessoryOverrides needs config.version 4");
+  if (version < 4 && measurements) fail("config.measurements needs config.version 4 or later");
+  if (version < 4 && overrides) fail("config.accessoryOverrides needs config.version 4 or later");
 
   ModelDescription& d = out.description;
-  if (const Json* e = get(c, "expressions")) d.bindings = parseExpressions(*e, version);
+  if (const Json* e = get(c, "expressions")) {
+    Expressions parsed = parseExpressions(*e, version, "config.expressions");
+    d.expressions = std::move(parsed.names);
+    d.bindings = std::move(parsed.bindings);
+  }
   if (const Json* m = get(c, "motion")) {
     record(*m, "config.motion", {"jumpHeight", "tiltDegrees"});
     if (const Json* n = get(*m, "jumpHeight")) d.config.jumpHeight = number(*n, "config.motion.jumpHeight", 0, 0.3);
@@ -537,7 +570,11 @@ PartPackage readPartPackage(const fs::path& manifest) {
   const Json *family = get(m, "family"), *slot = get(m, "slot");
   out.family = name(family ? *family : Json(), where + ": family");
   out.slot = name(slot ? *slot : Json(), where + ": slot");
-  if (const Json* e = get(m, "expressions")) out.description.bindings = parseExpressions(*e, 3, where + ": expressions");
+  if (const Json* e = get(m, "expressions")) {
+    Expressions parsed = parseExpressions(*e, 5, where + ": expressions");
+    out.expressions = std::move(parsed.names);
+    out.description.bindings = std::move(parsed.bindings);
+  }
   each(get(m, "under"), where + ": under", kMaxPlaces, [&](const std::string& place, const Json& v, const std::string& at) {
     record(v, at, {"hide", "show"});
     auto nodes = [&](const char* key) {
@@ -620,7 +657,7 @@ ResolvedLook Catalog::look(const CharacterPackage& character, std::string_view p
       fail("the part " + name + " is for the slot " + found->slot + " of " + found->family + ", not for the slot " + s.name + " of " +
            custom.family);
     }
-    out.parts.push_back(found);
+    out.parts.push_back({found, {renumber(*found, character.description.expressions), found->description.under}});
   }
 
   std::map<std::string, float> morphs;

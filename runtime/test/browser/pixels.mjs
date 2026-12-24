@@ -15,7 +15,7 @@ const FACE = '/runtime/test/fixtures/packages/face/character.json'
 const ACC = '/3Dmodels/accessories/'
 const SCENES = {
   neutral: { package: BOY, frames: [0] },
-  expressions: { package: FACE, frames: [10], run: c => ['blinkLeft', 'browRight'].forEach(e => c.setExpression(e, 0.6)) },
+  expressions: { package: BOY, frames: [10], run: c => (c.setExpression('blinkLeft', 0.6), c.setExpression('blinkRight', 1)) },
   working: { package: BOY, frames: [1, 40, 200], run: c => c.setActivity('Working') },
   jump: { package: BOY, frames: [10, 25, 60], run: c => c.play('LittleHop') },
   worn: {

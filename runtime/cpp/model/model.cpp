@@ -104,9 +104,9 @@ const cgltf_accessor* targetAttribute(const cgltf_morph_target& t, cgltf_attribu
 using BoundTargets = std::map<const cgltf_node*, std::map<size_t, int>>;
 
 BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bindings, LoadResult& result,
-                             Capabilities& caps) {
+                             uint32_t& expressions) {
   BoundTargets bound;
-  for (int face = 0; face < kFaceCount; face++) {
+  for (int face = 0; face < kMaxExpressions; face++) {
     BoundTargets side;
     bool any = false, ok = true;
     for (const Binding& b : bindings) {
@@ -144,7 +144,7 @@ BoundTargets resolveBindings(const cgltf_data* d, const std::vector<Binding>& bi
       side[found][target] = face;
     }
     if (!any || !ok) continue;
-    caps.face[face] = true;
+    expressions |= 1u << face;
     for (auto& [node, targets] : side) bound[node].insert(targets.begin(), targets.end());
   }
   return bound;
@@ -467,7 +467,7 @@ LoadResult bindModel(const ModelAsset& asset, const std::vector<Binding>& bindin
 
   ModelData model;
   for (size_t i = 0; i < raw->materials_count; i++) model.materials.push_back(raw->materials[i].name ? raw->materials[i].name : "");
-  BoundTargets bound = resolveBindings(raw, bindings, result, model.caps);
+  BoundTargets bound = resolveBindings(raw, bindings, result, model.expressions);
   std::vector<std::vector<float>> moved;
   for (const cgltf_node* node : nodes) {
     if (!node->mesh) continue;
@@ -491,10 +491,11 @@ LoadResult bindModel(const ModelAsset& asset, const std::vector<Binding>& bindin
     bool inScene = std::find(nodes.begin(), nodes.end(), node) != nodes.end();
     if (inScene) continue;
     for (auto& [target, face] : targets) {
-      if (model.caps.face[face]) result.warnings.push_back({WarningCode::BindingMissing, "node " + nameOf(node->name) + " is not in the scene"});
-      model.caps.face[face] = false;
+      if (model.expressions & (1u << face)) result.warnings.push_back({WarningCode::BindingMissing, "node " + nameOf(node->name) + " is not in the scene"});
+      model.expressions &= ~(1u << face);
     }
   }
+  for (int face = 0; face < kFaceCount; face++) model.caps.face[face] = model.expressions & (1u << face);
   smoothNormals(model.primitives);
   model.frame = computeFrame(model.primitives, moved);
   model.anchors = resolveAnchors(raw, nodes, anchors, result);

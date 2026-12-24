@@ -363,7 +363,9 @@ EMSCRIPTEN_KEEPALIVE int ace_restore(Instance* in) {
   for (int handle : in->look.parts) {
     PartAsset& p = *in->part(handle);
     ModelData part;
-    status = uploadModel(in, p.asset, {p.description.bindings, {}, {}, {}}, in->look.shape, p.gpu, part);
+    ModelDescription description;
+    description.bindings = p.description.bindings;
+    status = uploadModel(in, p.asset, description, in->look.shape, p.gpu, part);
     in->warnings.clear();
     if (status != kOk) return status;
     p.uploaded = true;

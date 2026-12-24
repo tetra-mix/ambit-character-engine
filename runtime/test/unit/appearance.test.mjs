@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parseCustomization } from '../../dist/customization.js'
 import { parseCatalog, parsePartManifest } from '../../dist/package.js'
-import { PartLibrary, checkPreset, listParts } from '../../dist/parts.js'
+import { PartLibrary, checkPreset, listParts, renumber } from '../../dist/parts.js'
 
 const base = 'https://cdn.example.com/'
 const fixtures = new URL('../fixtures/', import.meta.url)
@@ -63,9 +63,18 @@ test('a part manifest is read, and its files stay in its directory', () => {
   assert.equal(part.model, `${base}parts/hair-tall/model.glb`)
   assert.deepEqual(part.under, [{ place: 'scalp', hide: ['Hair'], show: ['HairUnderHat'] }])
   for (const change of [{ model: '../x.glb' }, { revision: 1.5 }, { revision: 0 }, { slot: undefined }, { under: { scalp: { fold: [] } } },
-    { expressions: { smile: [] } }, { kind: 'accessory' }]) {
+    { expressions: { 'a smile!': [] } }, { kind: 'accessory' }]) {
     rejects(() => parsePartManifest({ ...json('parts/hair-tall/part.json'), ...change }, url), 'INVALID_PACKAGE')
   }
+})
+
+test('the expressions of a part get the numbers of the character', () => {
+  const wink = [{ node: 'Eye.L', target: 'Blink' }]
+  const part = parsePartManifest({ ...json('parts/eyes-round/part.json'), expressions: { shout: wink, wonder: wink, blinkRight: wink } },
+    new URL(`${base}parts/eyes-round/part.json`))
+  assert.deepEqual(part.bindings.map(b => b.face), [1, 4, 5])
+  const { bindings, unknown } = renumber(part, ['wonder', 'pout'])
+  assert.deepEqual([bindings.map(b => b.face), unknown], [[1, 4], ['shout']])
 })
 
 test('a catalog cannot point outside its directory', () => {

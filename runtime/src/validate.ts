@@ -5,6 +5,7 @@ import { parseCustomization } from './customization.js'
 import {
   checkFinalUrl, isPackage, parseAccessoryManifest, parseCharacterManifest, parsePartManifest, type ParsedPart,
 } from './package.js'
+import { renumber } from './parts.js'
 import { readLimited } from './read.js'
 import {
   CharacterError,
@@ -196,7 +197,7 @@ function measured(customization: Customization, config: ParsedConfig, issues: Is
   }
 }
 
-function belongs({ part, inspection }: Checked, { customization }: Checked, issues: Issues) {
+function belongs({ part, inspection }: Checked, { config, customization }: Checked, issues: Issues) {
   if (!part) return
   if (!customization) return issues.error('INCOMPATIBLE_PART', 'the character has no valid customization')
   if (part.family !== customization.family) {
@@ -204,6 +205,9 @@ function belongs({ part, inspection }: Checked, { customization }: Checked, issu
   }
   if (!Object.hasOwn(customization.slots, part.slot)) {
     issues.error('INCOMPATIBLE_PART', `the character has no slot ${part.slot}`, 'slot')
+  }
+  for (const name of config ? renumber(part, config.expressions).unknown : []) {
+    issues.warning('BINDING_MISSING', `the character does not declare the expression ${name}`, `expressions.${name}`)
   }
   if (!inspection?.ok) return
   const bound = part.bindings.map(b => b.target)

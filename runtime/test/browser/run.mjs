@@ -160,7 +160,7 @@ test('stage 4: a failed swap keeps the previous model usable', async page => {
     for (const model of ['/missing.glb', new ArrayBuffer(16)]) {
       try { await a.loadModel(model) } catch (e) { out.push(e.code) }
     }
-    try { await a.loadModel('/3Dmodels/boy/model.glb', { version: 5 }) } catch (e) { out.push(e.code) }
+    try { await a.loadModel('/3Dmodels/boy/model.glb', { version: 6 }) } catch (e) { out.push(e.code) }
     return out
   })
   assert.deepEqual(codes, ['FETCH_FAILED', 'INVALID_MODEL', 'INVALID_CONFIG'])
@@ -1005,6 +1005,38 @@ test('session: create and loadPackage stop on their signal, and setFps checks it
   assert.deepEqual(result, ['AbortError', 'AbortError', 48, 55, 'RangeError'])
 })
 
+test('config 5: an expression with a name of its own is drawn, comes back after a context loss and ends with the model', async page => {
+  const config = {
+    version: 5,
+    expressions: {
+      blinkLeft: [{ node: 'Eye.L', target: 'Blink' }, { node: 'Glint.L', target: 'Blink' }],
+      wonder: [{ node: 'Eye.R', target: 'Blink' }, { node: 'Glint.R', target: 'Blink' }],
+      pout: [],
+    },
+  }
+  await page.evaluate((model, config) => make('a', { model, config, autoPlay: false }), BOY, config)
+  const rest = await shot(page)
+  assert.deepEqual(await page.evaluate(() => [a.getExpressions(), a.getOwnExpressions(), a.setExpression('pout', 1),
+    a.setExpression('unheard', 1), a.setExpression('wonder', 1)]), [['blinkLeft'], ['wonder'], false, false, true])
+  await sleep(100)
+  const wonder = await shot(page)
+  const changed = await analyze(page, rest, wonder)
+  assert.ok(changed.changedLeft > 50 && changed.changedRight === 0, `changed ${changed.changedLeft} left, ${changed.changedRight} right`)
+  await page.evaluate(async () => {
+    const lost = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
+    lost.loseContext()
+    await new Promise(done => setTimeout(done, 100))
+    lost.restoreContext()
+  })
+  await sleep(300)
+  assert.ok(await shot(page) === wonder, 'the same picture after the context loss')
+  await page.evaluate(() => a.setExpression('wonder', null))
+  await sleep(100)
+  assert.ok(await shot(page) === rest, 'the same picture as at the start')
+  await page.evaluate(m => a.loadModel(m), SPHERE)
+  assert.deepEqual(await page.evaluate(() => [a.getOwnExpressions(), a.setExpression('wonder', 1)]), [[], false])
+})
+
 test('session: an asset with the same ID is swapped while the old one plays its leaving transition', async page => {
   const result = await page.evaluate(async acc => {
     const state = scale => ({
@@ -1170,6 +1202,31 @@ test('appearance: parts, colors and a shape change the picture, and blinking sti
   const blink = await change('doll-blink', () => a.setExpression('blinkLeft', 1))
   assert.equal(blink.changedLeft, 0)
   assert.ok(blink.changedRight > 100)
+})
+
+test('appearance: a part draws an expression with a name of the character', async page => {
+  await page.evaluate(async (pkg, catalog) => {
+    const { fetch } = window
+    window.fetch = async (url, options) => {
+      const response = await fetch(url, options)
+      const change = {
+        character: c => { c.config = { ...c.config, version: 5, expressions: { pout: [], wonder: [] } } },
+        part: p => { p.expressions = { wonder: p.expressions.blinkLeft, shout: p.expressions.blinkRight } },
+      }[String(url).match(/doll\/(character)\.json|eyes-round\/(part)\.json/)?.slice(1).find(Boolean)]
+      if (!change) return response
+      const data = await response.json()
+      change(data)
+      return Response.json(data)
+    }
+    await make('a', { package: pkg, catalog })
+  }, DOLL, CATALOG)
+  await still(page)
+  const rest = await shot(page, 'own-rest')
+  assert.deepEqual(await page.evaluate(() => [events.a.map(e => e.code), a.setExpression('pout', 1), a.setExpression('wonder', 1)]),
+    [['BINDING_MISSING'], false, true])
+  await still(page)
+  const wonder = await analyze(page, rest, await shot(page, 'own-wonder'))
+  assert.ok(wonder.changedLeft === 0 && wonder.changedRight > 100)
 })
 
 test('a view turns and enlarges the character, and the default view is the picture from before', async page => {

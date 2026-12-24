@@ -1,6 +1,6 @@
 import { Check, NAME, isRecord } from './check.js'
 import { parseExpressions, type FaceBinding } from './config.js'
-import { EXPRESSIONS, type AccessoryAssetOptions, type CharacterConfig, type PartInfo } from './types.js'
+import { type AccessoryAssetOptions, type CharacterConfig, type PartInfo } from './types.js'
 
 const MAX_MANIFEST_BYTES = 1024 * 1024
 const COMMON = ['packageVersion', 'kind', 'id', 'name', 'model', 'license', 'licenseFile', 'thumbnail'] as const
@@ -16,6 +16,8 @@ export interface CharacterManifest {
 
 export interface ParsedPart extends PartInfo {
   model: string
+  /** The expressions with names of their own. In `bindings` the first one has the number after the standard ones. */
+  expressions: string[]
   bindings: FaceBinding[]
   under: { place: string; hide: string[]; show: string[] }[]
 }
@@ -126,7 +128,7 @@ export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
     slot: check.text(m.slot, `${where}: slot`, NAME),
     url: where,
     model: reference(m.model, manifest, `${where}: model`),
-    bindings: m.expressions === undefined ? [] : parseExpressions(m.expressions, `${where}: expressions`, EXPRESSIONS, check),
+    ...(m.expressions === undefined ? { expressions: [], bindings: [] } : parseExpressions(m.expressions, `${where}: expressions`, 5, check)),
     under: Object.entries(under).map(([place, v]) => {
       const at = `${where}: under.${place}`
       check.text(place, `${at} name`, NAME)

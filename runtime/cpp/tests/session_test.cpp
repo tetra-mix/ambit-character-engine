@@ -3,6 +3,7 @@
 #include <set>
 
 #include "check.hpp"
+#include "render/draw_list.hpp"
 #include "scenario.hpp"
 
 using namespace ace;
@@ -346,4 +347,54 @@ TEST("inspecting a model needs no session and reports the same as loading it") {
 
   Inspection broken = inspectModel(files().boy.data(), 100, {}, {});
   CHECK(broken.result.status == LoadStatus::InvalidModel && !broken.result.message.empty());
+}
+
+TEST("an expression of the character's own stands next to the standard ones") {
+  ModelDescription d = scenario::ballDescription();
+  d.expressions = {"wonder", "pout"};
+  d.bindings[3].face = kFaceCount;
+  ModelData data;
+  CHECK(loadModel(files().ball.data(), files().ball.size(), d.bindings, data, d.anchors).status == LoadStatus::Ok);
+  CHECK(data.expressions == 0b10111u);
+  CHECK(data.caps.face[2] && !data.caps.face[3]);
+
+  Session session(1);
+  session.setModel(data, d);
+  CHECK(session.supportsExpression(kFaceCount) && session.supportsExpression(0));
+  for (int unknown : {-1, 3, kFaceCount + 1, kMaxExpressions}) {
+    CHECK(!session.supportsExpression(unknown) && !session.setExpression(unknown, 1.0f));
+  }
+  CHECK(session.setExpression(kFaceCount, 0.7f) && session.setExpression(0, 0.5f));
+  session.setActivity(Activity::Working);
+  for (int i = 0; i < 120; i++) session.tick(1.0f / 60);
+  RenderSnapshot s = session.snapshot();
+  CHECK(s.face[kFaceCount] == 0.7f && s.face[0] == 0.5f);
+
+  std::vector<PrimitiveLook> looks{lookOf(data.primitives[0])};
+  const View view = makeView({0, 0, 10, 10}, viewProjection(framing(s, 1), ClipDepth::MinusOneToOne), {{0, &looks, s.root, s.face}});
+  for (int m = 0; m < kMaxMorphsPerPrimitive; m++) CHECK(view.opaque[0].weights[m] == s.face[looks[0].morphFace[m]]);
+
+  CHECK(session.setExpression(kFaceCount, std::nullopt));
+  CHECK(session.snapshot().face[kFaceCount] == 0.0f);
+  session.setExpression(kFaceCount, 1.0f);
+  session.setModel(data, d);
+  CHECK(session.snapshot().face[kFaceCount] == 0.0f);
+}
+
+TEST("a snapshot keeps its colors when the session goes on") {
+  Session session(1);
+  ModelData boy, hat;
+  const ModelDescription d = scenario::boyDescription();
+  loadModel(files().boy.data(), files().boy.size(), d.bindings, boy, d.anchors);
+  loadAccessory(files().hat.data(), files().hat.size(), hat);
+  session.setModel(boy, d);
+  AttachSpec spec{session.addAsset({"head"}, hat, false), "head"};
+  spec.materials = {{0, glm::vec3(1, 0, 0), std::nullopt}};
+  CHECK(session.attach(1, spec) == AttachStatus::Ok);
+  const RenderSnapshot s = session.snapshot();
+  session.setMaterials(1, {});
+  session.detach(1);
+  session.tick(1.0f);
+  CHECK(s.items.size() == 1 && s.items[0].materials.size() == 1 && s.items[0].materials[0].color == glm::vec3(1, 0, 0));
+  CHECK(session.assetMaterials(spec.asset) == nullptr);
 }

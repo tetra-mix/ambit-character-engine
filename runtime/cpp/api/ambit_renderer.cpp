@@ -135,7 +135,9 @@ AccessoryAsset assetOf(const AccessoryPackage& p) { return {p.id, p.defaults, p.
 
 SceneLook lookOf(ResolvedLook&& look) {
   SceneLook out{{}, std::move(look.shape), std::move(look.colors), std::move(look.measurements), {}};
-  for (const PartPackage* p : look.parts) out.parts.push_back({p->id, p->description, reader(p->model, kMaxAssetBytes)});
+  for (ResolvedLook::Worn& p : look.parts) {
+    out.parts.push_back({p.package->id, std::move(p.description), reader(p.package->model, kMaxAssetBytes)});
+  }
   for (WornAccessory& a : look.accessories) {
     out.accessories.push_back({std::move(a.slot), assetOf(*a.package), std::move(a.anchor), a.transform, a.follow, a.transition, a.visible,
                                a.dynamics, std::move(a.colors)});

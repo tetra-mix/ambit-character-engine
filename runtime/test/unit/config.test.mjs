@@ -9,6 +9,7 @@ test('the boy config binds both eyes and keeps the motion values', () => {
   assert.deepEqual(parseConfig(boy), {
     jumpHeight: 0.15,
     tiltDegrees: 16,
+    expressions: [],
     bindings: [
       { face: 0, node: 'Eye.L', target: 'Blink' },
       { face: 0, node: 'Glint.L', target: 'Blink' },
@@ -42,7 +43,7 @@ test('the v0.2 boy config resolves seven anchors on the head', () => {
 })
 
 test('a missing config uses the defaults', () => {
-  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, bindings: [], anchors: [], profile: {}, measurements: [], overrides: [] })
+  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, expressions: [], bindings: [], anchors: [], profile: {}, measurements: [], overrides: [] })
 })
 
 test('a version 3 config adds a profile and brow bindings', () => {
@@ -56,7 +57,7 @@ test('a version 3 config adds a profile and brow bindings', () => {
 })
 
 const rejected = {
-  'a version other than 1 to 4': { version: 0 },
+  'a version other than 1 to 5': { version: 0 },
   'a profile in a version 2 config': { version: 2, profile: { animationSpeed: 1 } },
   'brows in a version 2 config': { version: 2, expressions: { browLeft: [{ node: 'Head', target: 'Brow' }] } },
   'a profile speed above 2': { version: 3, profile: { animationSpeed: 2.5 } },
@@ -104,9 +105,24 @@ for (const [name, config] of Object.entries({
   'an override position outside -1..1': { version: 4, accessoryOverrides: { glasses: { position: [0, 1.5, 0] } } },
   'an override with a zero scale': { version: 4, accessoryOverrides: { glasses: { scale: [1, 0, 1] } } },
   'an unknown override key': { version: 4, accessoryOverrides: { glasses: { offset: [0, 0, 0] } } },
-  'version 5': { version: 5 },
+  'version 6': { version: 6 },
+  'an expression of its own in version 4': { version: 4, expressions: { smile: [] } },
+  'an expression name with a space': { version: 5, expressions: { 'big smile': [] } },
+  'more than 28 expressions of its own': { version: 5, expressions: Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`e${i}`, []])) },
 })) {
   test(`rejects ${name} as INVALID_CONFIG`, () => {
     assert.throws(() => parseConfig(config), { code: 'INVALID_CONFIG' })
   })
 }
+
+test('a version 5 config adds expressions with names of its own', () => {
+  const parsed = parseConfig({
+    version: 5,
+    expressions: { smile: [{ node: 'Head', target: 'Smile' }], blinkLeft: [{ node: 'Head', target: 'Blink.L' }], pout: [] },
+  })
+  assert.deepEqual(parsed.expressions, ['smile', 'pout'])
+  assert.deepEqual(parsed.bindings, [
+    { face: 0, node: 'Head', target: 'Blink.L' },
+    { face: 4, node: 'Head', target: 'Smile' },
+  ])
+})

@@ -20,6 +20,19 @@ await boy.loadPackage("/3Dmodels/test/round/character.json")
 
 `Character.create`・`loadModel`・`loadPackage` は `signal`（`AbortSignal`）で取り消せます。描画の上限は `boy.setFps(30)` で後から変えられます。
 
+## 外見を変える
+
+`customization.json` を持つキャラクターは、パーツ・色・顔の形を変えられます。形式は [外見の編集の設計](../docs/v0.6/Appearance.md)、編集画面は [Creator](../creator/) にあります。
+
+```ts
+const human = await Character.create({ canvas, package: "/3Dmodels/human/character.json", catalog: "/3Dmodels/catalog.json" })
+await human.appearance.setPart("hair", "hair-bob")
+human.appearance.setMaterial("hair", { color: "#5a4238" })
+human.appearance.setMorph("faceWidth", 0.3)
+const saved = human.appearance.export({ version: 2 }) // ID と数値だけの JSON
+await human.appearance.apply(saved)                   // すべて入るか、何も変わらないか
+```
+
 ## 状態を渡して任せる（Session）
 
 `createCharacterSession` は、あるべき状態をまとめて受け取り、差分だけをキャラクターに反映します。React などの UI からは、命令を順に呼ぶ代わりにこちらを使います。
@@ -61,6 +74,7 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | 場所 | 中身 |
 |---|---|
 | `cpp/core` | 活動状態・チャンネル・割り込み・55 動作の曲線・Pose の合成（v0.1 §2、v0.3 §4〜§6）、Behavior の定義と実行（v0.2 §5〜§8）、Profile と Interaction の反応・追従（v0.3 §7・§8）。WebGL に依存しない |
+| `cpp/appearance` | パーツ・色・顔の形。変形の頂点への焼き込みと、小物に覆われたときに隠すノード。WebGL に依存しない |
 | `cpp/attachment` | Asset の寿命、Base と Behavior の 2 層、Rigid・Deform の変換、出現の演出（v0.2 §12〜§16）。WebGL に依存しない |
 | `cpp/model` | cgltf による GLB の検査と解析、モーフの割り当て、Anchor の解決、境界箱 |
 | `cpp/render` | `draw_list` が、何をどの順に描くかを決める（GPU に依存しない）。`renderer` は WebGL2、`sokol_renderer` は Metal・Direct3D 11・OpenGL への転送と描画 |

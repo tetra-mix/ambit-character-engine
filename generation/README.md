@@ -71,6 +71,22 @@ character.setActivity("Thinking")
 
 検証に通っても、見た目の品質や安全性、素材の権利が保証されるわけではありません。
 
+## 交換パーツを作る
+
+髪や目などを着せ替えられるキャラクター（[human-v1](../3Dmodels/human/) など）には、パーツだけを足せます。形式の説明は [外見の編集の設計](../docs/v0.6/Appearance.md) にあります。まだ npm に公開していないので、検証コマンドはこのリポジトリの `node runtime/bin/validate.mjs` を使います。
+
+1. [PARTS.md](PARTS.md) の `{{…}}` を書き換え、そこに書いたキャラクターのファイルとパーツの例を添えて AI に渡します。
+2. 受け取った `part.json` と `model.glb` を `3Dmodels/parts/<ID>/` に置きます。
+3. `node runtime/bin/validate.mjs 3Dmodels/parts/<ID>/part.json --against 3Dmodels/human/character.json --format json --local-only` で検査します。
+4. `3Dmodels/catalog.json` の `parts` に `"<ID>": "parts/<ID>/part.json"` を足します。
+5. [Creator](../creator/) で選び、顔の形を端まで動かし、帽子をかぶせて、横からも見ます。
+
+| code | 見るところ |
+|---|---|
+| `INCOMPATIBLE_PART` | `family` か `slot` がキャラクターと合わない |
+| `CUSTOMIZATION_MISSING` | キャラクターの変形にも表情にも使われないモーフがある |
+| `BINDING_MISSING` | 表情の node 名・モーフ名か、キャラクターが宣言していない表情の名前 |
+
 ## サンプル
 
 [example/](example/) に、リポジトリにあるキャラクターで手順を試す方法があります。

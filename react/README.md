@@ -13,6 +13,7 @@ import { AmbitCharacter } from "ambit-character-react"
 - `activity` は読み込みを待たずに反映します。消した props は既定に戻ります（`activity` は `None`）。
 - `onReady` は、最初の props がすべて入った後に 1 回呼ばれます。`ref` はモデルを読めた時点で使えるので、装備の読み込みを待ちません。
 - `fps` は後から変えられます。
+- `catalog` と `appearance` を渡すと、保存した外見（[外見プリセット](../docs/v0.6/Appearance.md)）で表示します。スロットが `accessories` と重なるときは `accessories` を優先します。
 - `src` は `package` の別名です。`package`・`model`・`config` とは一緒に書けません。
 - `size` は CSS の幅と高さをまとめて決めます。`style` に書いた値が優先されます。
 - `onStateChange` は、読み込み中・準備完了・失敗などの状態（Session のスナップショット）が変わるたびに呼ばれます。

@@ -13,6 +13,8 @@
 
 [round-glasses.json](round-glasses.json) は v0.2 形式の設定ファイルの例です（glasses/model.glb を使う）。
 
+帽子の `accessory.json` は `packageVersion` 2 で、`"covers": ["scalp"]` を持ちます。髪のパーツは、これを見て帽子の下になる部分を隠します（[外見の編集の設計](../../docs/v0.6/Appearance.md)）。
+
 ## 再生成
 
 [runtime/tools/make_accessories.py](../../runtime/tools/make_accessories.py) が単純な図形（輪・円柱・円盤）から各フォルダの `model.glb` を書き出します。同じ Material 名の部品は 1 つの Material を共有します。`accessory.json` は手で管理しています。リポジトリのルートから実行します。

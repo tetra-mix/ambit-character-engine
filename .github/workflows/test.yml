@@ -137,6 +137,14 @@ jobs:
           cmake --build build/native --config RelWithDebInfo --parallel
       - name: Test
         run: ctest --test-dir build/native -C RelWithDebInfo --output-on-failure
+      - name: Save a trace
+        run: |
+          "$(find build/native -name parity_trace -type f -o -name parity_trace.exe | head -1)" .. 1 > "trace-${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trace-${{ matrix.name }}
+          path: runtime/trace-${{ matrix.name }}.txt
+          retention-days: 1
       - name: Only the C interface is visible
         if: matrix.name == 'linux'
         run: |
@@ -158,37 +166,19 @@ jobs:
           done
           diff "$RUNNER_TEMP/shared.txt" "$RUNNER_TEMP/static.txt"
 
-  # Temporary: frame times on main and with the shared session. Removed after this run.
-  bench:
-    if: github.event_name == 'workflow_dispatch'
+  traces:
+    name: every system gives the same trace
+    needs: native
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      EMSDK_VERSION: 4.0.10
-      CHROME_PATH: /usr/bin/google-chrome
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/emsdk
-          key: emsdk-${{ env.EMSDK_VERSION }}
-      - run: |
-          [ -d ~/emsdk/.git ] || git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
-          ~/emsdk/emsdk install "$EMSDK_VERSION"
-          ~/emsdk/emsdk activate "$EMSDK_VERSION"
-          echo "$HOME/emsdk" >> "$GITHUB_PATH"
-          echo "$HOME/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
-      - run: |
-          git worktree add ../before 451bb41b2e0a0b0afd2f452a1e845dce03d68c62
-          for d in ../before .; do (cd "$d/runtime" && npm ci && npm run build); done
-          ls -l ../before/runtime/dist/runtime.wasm runtime/dist/runtime.wasm
-          # The same machine, taking turns, so that a slow minute hits both.
-          for turn in 1 2; do
-            for d in ../before .; do echo "=== $d $turn"; (cd "$d/runtime" && env SECONDS=5 LONG_SECONDS=5 node test/browser/bench-v04.mjs); done
-          done
+          pattern: trace-*
+          path: traces
+          merge-multiple: true
+      - run: node runtime/test/parity/compare.mjs traces/trace-linux.txt $(ls traces/*.txt | grep -v trace-linux.txt)

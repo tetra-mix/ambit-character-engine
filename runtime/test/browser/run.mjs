@@ -1029,6 +1029,92 @@ test('session: an asset with the same ID is swapped while the old one plays its 
   assert.deepEqual(result, { failures: [], scale: [2], same: true, phase: 'disposed' })
 })
 
+test('session: after a failed source the old model keeps taking changes, and the new model recovers the failed slot', async page => {
+  const result = await page.evaluate(async ([round, wide], acc) => {
+    const state = (source, accessories) => ({
+      source: { package: source }, activity: 'Working', accessories,
+      assets: ['hat', 'glasses', 'headphones'].map(name => `${acc}${name}/accessory.json`),
+    })
+    const session = createCharacterSession(state(round, { headwear: { asset: 'hat' } }))
+    await session.mount(document.getElementById('a'))
+    const { character } = session.getSnapshot()
+    const settled = () => new Promise(done => {
+      const check = () => (session.getSnapshot().pending ? setTimeout(check, 20) : done())
+      check()
+    })
+    const look = () => {
+      const { phase, failures, appliedRevision, desiredRevision } = session.getSnapshot()
+      return [phase, failures.map(f => [f.step, f.key ?? null, f.error.code]), character.accessories.list().map(i => i.slot).sort(),
+        appliedRevision === desiredRevision, session.getSnapshot().character === character]
+    }
+    const out = [look()]
+    // Only the wide model has a neck.
+    const wanted = { headwear: { asset: 'hat' }, eyewear: { asset: 'glasses' }, neck: { asset: 'headphones', anchor: 'neck' } }
+    session.update(state('/missing/character.json', wanted))
+    await settled()
+    out.push(look())
+    session.update(state(wide, wanted))
+    await settled()
+    out.push(look())
+    session.dispose()
+    return out
+  }, [`${TEST_CHARACTERS}round/character.json`, `${TEST_CHARACTERS}wide/character.json`], ACC)
+  assert.deepEqual(result, [
+    ['ready', [], ['headwear'], true, true],
+    ['error', [['source', null, 'FETCH_FAILED'], ['accessories', 'neck', 'UNKNOWN_ANCHOR']], ['eyewear', 'headwear'], false, true],
+    ['ready', [], ['eyewear', 'headwear', 'neck'], true, true],
+  ])
+})
+
+test('v0.5: another asset takes the ID of an unloaded one that is only leaving, also while the clock stands still', async page => {
+  const result = await page.evaluate(async (pkg, acc) => {
+    const hat = scale => ({ id: 'hat', model: `${acc}hat/model.glb`, anchor: 'head', transform: { scale: [scale, scale, scale] } })
+    const code = promise => promise.then(() => 'ok', e => e.code)
+    await make('a', { package: pkg, assets: [hat(1)] })
+    const canvas = document.getElementById('a')
+    const wait = ms => new Promise(done => setTimeout(done, ms))
+    const wear = () => a.accessories.equip('headwear', { asset: 'hat', transition: 'pop' })
+    const scale = () => a.accessories.list().map(i => i.transform.scale[0])
+    const out = {}
+
+    await wear()
+    await wait(500)
+    a.accessories.unload('hat')
+    out.worn = await code(a.accessories.preload(hat(2)))
+    a.behaviors.override('Searching', { accessories: { headwear: 'hat' } })
+    a.accessories.unequip('headwear')
+    out.inBehavior = await code(a.accessories.preload(hat(2)))
+    a.behaviors.reset('Searching')
+    out.leaving = await code(a.accessories.preload(hat(2)))
+    await wear()
+    out.scales = [scale()]
+
+    await wait(500)
+    a.pause()
+    a.accessories.unequip('headwear')
+    out.held = await code(a.accessories.preload(hat(3)))
+    a.accessories.unload('hat')
+    out.paused = await code(a.accessories.preload(hat(3)))
+    a.resume()
+    await wear()
+    out.scales.push(scale())
+
+    await wait(500)
+    canvas.style.transform = 'translateY(4000px)'
+    await wait(300)
+    a.accessories.unequip('headwear')
+    a.accessories.unload('hat')
+    out.offscreen = await code(a.accessories.preload(hat(4)))
+    canvas.style.transform = ''
+    await wear()
+    out.scales.push(scale())
+    return out
+  }, `${TEST_CHARACTERS}round/character.json`, ACC)
+  assert.deepEqual(result, {
+    worn: 'DUPLICATE_ID', inBehavior: 'DUPLICATE_ID', leaving: 'ok', held: 'DUPLICATE_ID', paused: 'ok', offscreen: 'ok', scales: [[2], [3], [4]],
+  })
+})
+
 test('web component: attributes and properties drive one character, and leaving the page destroys it', async page => {
   const result = await page.evaluate(async p => {
     defineAmbitCharacter()

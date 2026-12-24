@@ -49,6 +49,7 @@ Session は、自分が付けた装備と Behavior を先に外してから置�
 
 - React の `onReady` は、これまでより遅く、最初の props がすべて入ってから呼ばれる。
 - React で `activity` を消すと `None` に戻る（v0.4 では前の値のまま）。
+- `unload` した Asset が消える演出の途中でも、同じ ID で別の Asset を `preload` できる（v0.4 までは `DUPLICATE_ID`）。前の演出はその場で終わる（§4）。
 - `ambit-character-react` 0.5 には `ambit-character` 0.5 が要る。
 
 ## 7. 対象外

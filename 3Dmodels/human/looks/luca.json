@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-swept-back",
+    "eyes": "eyes-cat",
+    "brows": "brows-long",
+    "mouth": "mouth-fang",
+    "nose": "nose-tall",
+    "cheeks": null
+  },
+  "morphs": {
+    "earPoint": 1,
+    "earSize": 0.35,
+    "faceWidth": -0.45,
+    "chinPoint": 0.7,
+    "jawWidth": -0.25,
+    "faceLength": 0.2
+  },
+  "materials": {
+    "skin": {
+      "color": "#ffe8dc"
+    },
+    "hair": {
+      "color": "#f0e2c4"
+    },
+    "iris": {
+      "color": "#d18f2e"
+    },
+    "brow": {
+      "color": "#f0e2c4"
+    }
+  },
+  "accessories": {}
+}

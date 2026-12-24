@@ -68,3 +68,5 @@ Behavior のカスタマイズ（状態ごとの動きの上書き）と、ア�
 ![Soft Boy の正面・斜め・右側面](3Dmodels/boy/Preview.png)
 
 [Blender ファイル](3Dmodels/boy/SoftBoy.blend) · [生成コード](3Dmodels/boy/generator/) · [アクセサリー](3Dmodels/accessories/)
+
+[human-v1](3Dmodels/human/) は、髪・目・顔の形・色を組み合わせられる人間型のモデルです。[交換パーツ](3Dmodels/parts/) は 89 種類あります。

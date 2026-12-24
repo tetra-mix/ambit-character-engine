@@ -40,10 +40,10 @@ class Eye:
         """The line of a shut eye: a gentle bowl."""
         return self.drop + self.sag * (np.asarray(x) / self.w) ** 2
 
-    def fill(self, material, points, lift, centre=None, puff=0.0, shade=None, squash=0.02, count=48, stay=0.0):
+    def fill(self, material, points, lift, centre=None, puff=0.0, shade=None, squash=0.02, count=48, stay=0.015, widen=1.0):
         xy, h, f = patch(points, lift, centre, puff, count)
         middle = (xy[:, 1].min() + xy[:, 1].max()) / 2
-        shut = np.stack([xy[:, 0], self.closed_y(xy[:, 0]) + (xy[:, 1] - middle) * squash], 1)
+        shut = np.stack([xy[:, 0] * widen, self.closed_y(xy[:, 0]) + (xy[:, 1] - middle) * squash], 1)
         self.pieces.append((material, xy, h, f, None if shade is None else shade(xy), (shut, h + stay)))
         return self
 
@@ -54,10 +54,10 @@ class Eye:
             x = np.linspace(p[0, 0], p[-1, 0], 9)
             shut = np.stack([x, self.closed_y(x)], 1)
         sxy, sh, _ = stroke(shut, width, lift, count, **more)
-        self.pieces.append((material, xy, h, f, None, (sxy, sh)))
+        self.pieces.append((material, xy, h, f, None, (sxy, np.where(sh > 0, sh + 0.023, sh))))
         return self
 
-    def glints(self, *spots, lift=0.024):
+    def glints(self, *spots, lift=0.028):
         for x, y, r in spots:
             self.fill("Glint", ellipse(x, y, r, r * 1.12), lift, count=24)
         return self
@@ -89,13 +89,13 @@ def layered(border, iris, look=0.0, pupil=0.45, lash=0.036, wing=None, glints=Tr
     e = Eye(w, low * 0.45 if drop is None else drop, sag)
     rx, ry = iris
     cy = look
-    e.fill("EyeWhite", border, 0.006)
+    e.fill("EyeWhite", border, 0.012)
     ring = clip(ellipse(-0.008, cy, rx, ry), None, border, margin)
-    e.fill("Iris", ring, 0.012, shade=iris_shade(cy, ry))
+    e.fill("Iris", ring, 0.018, shade=iris_shade(cy, ry))
     if pupil_shape is None and pupil:
         pupil_shape = ellipse(-0.008, cy, rx * pupil, ry * pupil * 1.05)
     if pupil_shape is not None:
-        e.fill("EyeLine", clip(pupil_shape, None, border, margin), 0.018)
+        e.fill("EyeLine", clip(pupil_shape, None, border, margin), 0.023)
     top = upper(border)
     if wing is not None:
         top = np.vstack([top, top[-1] + np.asarray(wing)])
@@ -103,7 +103,7 @@ def layered(border, iris, look=0.0, pupil=0.45, lash=0.036, wing=None, glints=Tr
     if wing is not None:
         x = np.linspace(top[0, 0], w, 9)
         shut = np.vstack([np.stack([x, e.closed_y(x)], 1), [w + wing[0], e.closed_y(w) + wing[1] * 0.4]])
-    e.line(top, lash_width(lash), 0.02, shut)
+    e.line(top, lash_width(lash), 0.027, shut)
     if glints:
         e.glints((-0.008 - rx * 0.35, cy + ry * 0.38, rx * 0.27), (-0.008 + rx * 0.36, cy - ry * 0.42, rx * 0.14))
     return e
@@ -119,7 +119,7 @@ def lashes(e, border, at, length=0.05, width=0.018):
         q = np.array([p[0], y])
         down = np.array([d[0], -abs(d[1]) * 0.7])
         bend = np.array([-d[1], d[0]]) * -0.12
-        e.line([p, p + d * 0.5 + bend, p + d], width, 0.018, [q, q + down * 0.5, q + down], taper=(1, 0.2), count=10)
+        e.line([p, p + d * 0.5 + bend, p + d], width, 0.025, [q, q + down * 0.5, q + down], taper=(1, 0.2), count=10)
     return e
 
 
@@ -128,7 +128,7 @@ def eyes():
 
     def solid(rx, ry, power=2.0, glint=None, squash=0.15, material="Iris"):
         e = Eye(rx * 1.05, -0.03, 0.02)
-        e.fill(material, ellipse(0, 0, rx, ry, power=power), 0.014, puff=0.012, squash=squash)
+        e.fill(material, ellipse(0, 0, rx, ry, power=power), 0.014, puff=0.012, squash=squash, widen=1.35)
         return e.glints(*(glint or []), lift=0.034)
 
     out["pill"] = "たて長", solid(0.078, 0.185, 3.2, [(-0.004, 0.1, 0.036)])
@@ -159,10 +159,10 @@ def eyes():
     out["lashes"] = "まつげ", lashes(e, b, [(0.62, 62), (0.77, 44), (0.91, 22)], 0.07, 0.02)
     b = outline(0.17, 0.18, 0.175, 2.2)
     e = layered(b, (0.138, 0.162), 0.0, pupil=0, lash=0.042, glints=False)
-    e.fill("Glint", star(-0.008, 0.0, 0.088, 0.48), 0.022, centre=(-0.008, 0), count=80)
+    e.fill("Glint", star(-0.008, 0.0, 0.088, 0.48), 0.027, centre=(-0.008, 0), count=80)
     out["star"] = "ほし", e
     e = layered(b, (0.138, 0.162), 0.0, pupil=0, lash=0.042, glints=False)
-    e.fill("Glint", heart(-0.008, 0.005, 0.082), 0.022, centre=(-0.008, 0.005), count=80)
+    e.fill("Glint", heart(-0.008, 0.005, 0.082), 0.027, centre=(-0.008, 0.005), count=80)
     out["heart"] = "ハート", e
     b = outline(0.16, 0.14, 0.14, 2.1)
     e = layered(b, (0.07, 0.082), 0.012, pupil=0.5, lash=0.034, glints=False)
@@ -321,9 +321,9 @@ def noses():
 
 def cheeks():
     """Mirrored. Local origin is on the cheek below the eye."""
-    fill = lambda points, material="Cheek", centre=None, lift=0.004, count=48: (material, *patch(points, lift, centre, 0.003, count), None, None)
-    line = lambda points, width=0.016, material="Cheek": (material, *stroke(points, width, 0.005, 12, puff=0.004, taper=(0.7, 0.7)), None, None)
-    dot = lambda x, y, r=0.013, material="Mouth": (material, *patch(ellipse(x, y, r, r, 20), 0.005, count=20, rings=2), None, None)
+    fill = lambda points, material="Cheek", centre=None, lift=0.011, count=48: (material, *patch(points, lift, centre, 0.003, count), None, None)
+    line = lambda points, width=0.016, material="Cheek": (material, *stroke(points, width, 0.010, 12, puff=0.004, taper=(0.7, 0.7)), None, None)
+    dot = lambda x, y, r=0.013, material="Mouth": (material, *patch(ellipse(x, y, r, r, 20), 0.012, count=20, rings=2), None, None)
     spiral = [(0.075 * k * np.cos(a), 0.065 * k * np.sin(a)) for a in np.linspace(0, 4.4 * np.pi, 30) for k in [a / (4.4 * np.pi)]]
     flower = [(0.034 * np.cos(a), 0.034 * np.sin(a)) for a in np.radians(np.arange(5) * 72 + 90)]
     return {
@@ -335,9 +335,9 @@ def cheeks():
         "star": ("ほし", [fill(star(0, 0, 0.1, 0.5), centre=(0, 0), count=80)]),
         "lines": ("てれ", [line([(x - 0.018, -0.045), (x + 0.018, 0.045)]) for x in (-0.055, 0, 0.055)]),
         "freckles": ("そばかす", [dot(x, y) for x, y in [(-0.09, 0.012), (-0.045, -0.02), (-0.03, 0.03), (0.015, 0.0), (0.055, 0.032), (0.07, -0.018)]]),
-        "blush-freckles": ("ほおとそばかす", [fill(ellipse(0, 0, 0.12, 0.07))] + [(m, xy, h + 0.004, f, s, c) for m, xy, h, f, s, c in (dot(x, y) for x, y in [(-0.055, 0.012), (0, -0.018), (0.012, 0.028), (0.06, 0.004)])]),
-        "swirl": ("うずまき", [line(spiral[2:], 0.017)][:0] + [("Cheek", *stroke(spiral[2:], 0.018, 0.005, 70, puff=0.004, taper=(0.8, 0.8)), None, None)]),
-        "flower": ("はな", [fill(ellipse(x * 1.25, y * 1.25, 0.034, 0.034, 28), count=28) for x, y in flower] + [("Teeth", *patch(ellipse(0, 0, 0.024, 0.024, 24), 0.011, count=24, rings=3), None, None)]),
+        "blush-freckles": ("ほおとそばかす", [fill(ellipse(0, 0, 0.12, 0.07))] + [(m, xy, h + 0.007, f, s, c) for m, xy, h, f, s, c in (dot(x, y) for x, y in [(-0.055, 0.012), (0, -0.018), (0.012, 0.028), (0.06, 0.004)])]),
+        "swirl": ("うずまき", [line(spiral[2:], 0.017)][:0] + [("Cheek", *stroke(spiral[2:], 0.018, 0.010, 70, puff=0.004, taper=(0.8, 0.8)), None, None)]),
+        "flower": ("はな", [fill(ellipse(x * 1.25, y * 1.25, 0.034, 0.034, 28), count=28) for x, y in flower] + [("Teeth", *patch(ellipse(0, 0, 0.024, 0.024, 24), 0.018, count=24, rings=3), None, None)]),
         "bandage": ("ばんそうこう", [fill(shape.resample(ellipse(0, 0, 0.115, 0.042, power=5, turn=-18), 64), count=64),
-                                  ("Teeth", *patch(ellipse(0, 0, 0.036, 0.034, power=6, turn=-18), 0.010, count=40, rings=3), None, None)]),
+                                  ("Teeth", *patch(ellipse(0, 0, 0.036, 0.034, power=6, turn=-18), 0.017, count=40, rings=3), None, None)]),
     }

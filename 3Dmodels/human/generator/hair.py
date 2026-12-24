@@ -33,7 +33,7 @@ class Hair:
         self.cap_line = CubicSpline(az, np.r_[el[:-1], el[0]], bc_type="periodic")
         return self
 
-    def lock(self, path, width, thick, root=0.55, tip=0.05, belly=0.42):
+    def lock(self, path, width, thick, root=0.55, tip=0.05, belly=0.42, power=2.6):
         """path: (n, 3) points. width and thick are the full size at the widest place."""
         n = 34
         c = shape.curve(path, n)
@@ -42,7 +42,7 @@ class Hair:
         c = c * (1 + step * smooth(0, 0.3, np.linspace(0, 1, n)))[:, None]
         width, thick = width * 0.9, thick * 1.3
         t = np.linspace(0, 1, n)
-        k = np.where(t < belly, root + (1 - root) * smooth(0, belly, t), tip + (1 - tip) * (1 - ((t - belly) / (1 - belly)).clip(0) ** 2.6))
+        k = np.where(t < belly, root + (1 - root) * smooth(0, belly, t), tip + (1 - tip) * (1 - ((t - belly) / (1 - belly)).clip(0) ** power))
         self.locks.append((c, width / 2 * k, np.maximum(thick / 2 * (0.35 + 0.65 * k), 0.012)))
         return self
 
@@ -73,7 +73,7 @@ class Hair:
         """Locks that fall from the crown to a hem. hem: elevation as a function of azimuth."""
         for az in azs:
             end = az + self.jitter(mess) + sweep
-            self.strand((az * 0.9 + turn if abs(az) < 179 else az, end), (crown, hem(az) + self.jitter(mess)), width, thick,
+            self.strand((narrow(az, 0.1) + turn, end), (crown, hem(az) + self.jitter(mess)), width, thick,
                         lift, swing=self.jitter(mess * 1.5))
         return self
 
@@ -203,6 +203,11 @@ AROUND = lambda n, start=72: np.linspace(start, 360 - start, n)
 wrap = lambda az: (az + 180) % 360 - 180
 
 
+def narrow(az, k):
+    """Bring the root of a lock towards the parting, but not across the back."""
+    return az * (1 - k * (1 - smooth(100, 175, abs(az))))
+
+
 def back(h, hem, n=9, width=0.5, thick=0.2, start=70, mess=3, crown=82, lift=(0.05, 0.15, 0.08), layer=None):
     """Rows of locks around the sides and the back."""
     azs = [wrap(a) for a in AROUND(n, start)]
@@ -243,7 +248,7 @@ def center_part():
     back(h, hem(-12, -44), 9, 0.52, layer=20, mess=2)
 
     def half(s):
-        for a1, e, sw in [(20, 34, 8), (38, 16, 12), (56, 2, 10), (72, -8, 6)]:
+        for a1, e, sw in [(24, 24, 10), (40, 10, 12), (56, -2, 10), (72, -10, 6)]:
             h.strand((3 * s, a1 * s), (74, e), 0.36, 0.19, (0.06, 0.2, 0.1), sw * s)
 
     return h.both(half)
@@ -265,25 +270,25 @@ def spiky():
     for az, el, out in [(0, 62, 0.34), (-40, 58, 0.36), (40, 58, 0.36), (-80, 42, 0.36), (80, 42, 0.36), (-120, 40, 0.38), (120, 40, 0.38), (180, 46, 0.4), (-150, 12, 0.3), (150, 12, 0.3), (180, 6, 0.3), (-100, 10, 0.26), (100, 10, 0.26), (-60, 80, 0.4), (120, 80, 0.4), (-125, -14, 0.2), (125, -14, 0.2), (165, -22, 0.2), (-165, -22, 0.2)]:
         a, e = az + h.jitter(6), el + h.jitter(4)
         base = shape.on_head(a, e + (14 if e < 70 else 0), 0.0)
-        end = shape.on_head(a + h.jitter(8), e - 4, out)
+        end = shape.on_head(a + h.jitter(8), e - 2, out + 0.14)
         middle = (base + end) / 2 + [0, 0.05, 0]
-        h.lock([base, middle, end], 0.52, 0.34, root=1.0, tip=0.04, belly=0.1)
+        h.lock([base, middle, end], 0.62, 0.36, root=1.0, tip=0.02, belly=0.05, power=1.15)
     for a0, a1, e, s in [(-14, -52, 12, -6), (-6, -24, 14, -4), (4, 4, 10, 3), (12, 32, 14, 4), (18, 58, 10, 6)]:
         h.strand((a0, a1), (66, e), 0.32, 0.18, (0.08, 0.2, 0.12), s)
     return h
 
 
 def swept_back():
-    h = Hair(0.09, 13).cap(44, 2, -44)
-    for i, a in enumerate(np.linspace(-58, 58, 7)):
-        start, over = shape.on_head(a, 40, 0.05), shape.on_head(a * 0.9, 66, 0.2)
-        crown = shape.on_head(a * 0.6, 84, 0.18)
+    h = Hair(0.085, 13).cap(42, 5, -44)
+    for i, a in enumerate(np.linspace(-50, 50, 7)):
+        start, over = shape.on_head(a, 38 - abs(a) * 0.2, -0.05), shape.on_head(a * 0.95, 62 - abs(a) * 0.2, 0.13)
+        crown = shape.on_head(a * 0.9, 84, 0.11)
         rear = shape.on_head(180 - a * 0.7, 42, 0.13)
-        h.lock([start, over, crown, rear], 0.38, 0.22, root=0.7)
+        h.lock([start, over, crown, rear], 0.36, 0.2, root=0.4)
     for s in (1, -1):
-        for e0, e1 in [(26, -6), (8, -24)]:
-            h.strand((62 * s, 150 * s), (e0, e1), 0.36, 0.15, (0.06, 0.12, 0.07))
-    return back(h, hem(-20, -48), 5, 0.5, 0.18, 130, 3, 40)
+        for e0, e1 in [(34, 6), (20, -10), (6, -26)]:
+            h.strand((74 * s, 158 * s), (e0, e1), 0.28, 0.09, (-0.06, 0.085, 0.08), root=0.2)
+    return back(h, hem(-24, -48), 5, 0.46, 0.14, 138, 3, 40, (0.05, 0.1, 0.07))
 
 
 def curly():
@@ -320,7 +325,7 @@ def drop(h, az, top, end, width, thick, wave=0.0, waves=2.0, out=0.1, flare=0.0,
     """A long lock: over the head down to elevation `top`, then straight down to y = end."""
     a = np.radians(az)
     e = np.linspace(crown, top, 6)
-    path = [shape.on_head(az * (0.9 + 0.1 * i / 5) if abs(az) < 170 else az, x, out * (0.5 + 0.5 * i / 5)) for i, x in enumerate(e)]
+    path = [shape.on_head(narrow(az, 0.1 * (1 - i / 5)), x, out * (0.5 + 0.5 * i / 5)) for i, x in enumerate(e)]
     last = path[-1]
     flat = np.array([np.sin(a), 0, np.cos(a)])
     side = np.array([np.cos(a), 0, -np.sin(a)])
@@ -356,9 +361,9 @@ def blunt_bob():
 
 def flip():
     h = Hair(0.11, 25).cap(46, 0, -38)
-    for az in AROUND(11, 70):
+    for az in AROUND(15, 70):
         a = wrap(az)
-        path = [shape.on_head(a * 0.95, e, l) for e, l in [(70, 0.06), (45, 0.14), (18, 0.17), (-8, 0.14)]]
+        path = [shape.on_head(narrow(a, 0.05), e, l) for e, l in [(70, 0.06), (45, 0.14), (18, 0.17), (-8, 0.14)]]
         flat = shape.direction(a, 0)
         path += [path[-1] * [0.97, 0, 0.97] + [0, -0.52, 0], path[-1] * [1, 0, 1] + flat * 0.12 + [0, -0.76, 0], path[-1] * [1, 0, 1] + flat * 0.3 + [0, -0.7, 0]]
         h.lock(path, 0.46, 0.23, tip=0.1, belly=0.55)
@@ -370,7 +375,7 @@ def flip():
 def long_straight():
     h = Hair(0.11, 27).cap(24, 0, -36, temple=10)
     for az in AROUND(13, 80):
-        drop(h, wrap(az), -10, -1.5, 0.52, 0.24, out=0.15, pull=0.1, tip=0.5)
+        drop(h, wrap(az), -10, -1.5, 0.52, 0.24, out=0.15, pull=0.1, tip=0.7)
 
     def side(s):
         drop(h, 62 * s, 0, -0.62, 0.3, 0.17, out=0.15, tip=0.85)
@@ -383,7 +388,7 @@ def long_straight():
 
 def long_wavy():
     h = Hair(0.12, 29).cap(54, 2, -36)
-    for i, az in enumerate(AROUND(11, 72)):
+    for i, az in enumerate(AROUND(15, 72)):
         drop(h, wrap(az), -5, -1.4 + h.jitter(0.08), 0.5, 0.28, wave=0.07 * (-1) ** i, waves=1.6, out=0.17, flare=0.08, tip=0.15)
 
     def half(s):
@@ -405,7 +410,7 @@ def gathered(h, tie, n=7, front=40):
             p = shape.on_head(a, e, 0.07)
             m = p * 0.5 + target * 0.5
             m = m / np.linalg.norm(m) * shape.head_radius(m[None])[0] * 1.13
-            h.lock([p, (p + m) / 2 / np.linalg.norm((p + m) / 2) * shape.head_radius(((p + m) / 2)[None])[0] * 1.11, m, target], 0.36, 0.13, root=0.7, tip=0.5)
+            h.lock([p, (p + m) / 2 / np.linalg.norm((p + m) / 2) * shape.head_radius(((p + m) / 2)[None])[0] * 1.11, m, target], 0.32, 0.1, root=0.7, tip=0.5)
     return target
 
 
@@ -431,8 +436,8 @@ def twin_tails():
 
 def ponytail():
     h = Hair(0.09, 33).cap(46, 2, -42)
-    t = gathered(h, (180, 38), 6, 56)
-    for dx, w, end in [(0, 0.56, -1.2), (0.16, 0.34, -0.95), (-0.16, 0.34, -0.98)]:
+    t = gathered(h, (180, 38), 8, 84)
+    for dx, w, end in [(0, 0.66, -1.35), (0.2, 0.46, -1.1), (-0.2, 0.46, -1.13)]:
         h.lock([t, t + [dx * 0.5, 0.16, -0.18], t + [dx, 0.02, -0.4], [dx * 1.4, -0.45, t[2] - 0.42], [dx * 0.8, end, t[2] - 0.12]], w, 0.38, root=0.45, tip=0.08, belly=0.5)
     h.ball(t + [0, 0.03, -0.07], (0.13, 0.13, 0.11))
     for a1, e, s in [(-54, 4, -8), (-32, 12, -10), (-8, 17, -8)]:
@@ -475,9 +480,9 @@ def braids():
         for i in range(n):  # overlapping beads make the plait
             y = -0.52 - 0.105 * i
             x = 1.0 + 0.04 * np.sin(i * 0.5)
-            r = 0.135 - 0.006 * i
+            r = 0.165 - 0.007 * i
             k = (-1) ** i
-            h.lock([[s * (x + 0.075 * k), y + 0.09, 0.26], [s * (x + 0.03 * k), y, 0.31], [s * (x - 0.07 * k), y - 0.09, 0.26]], r * 1.55, 0.2, root=0.7, tip=0.4)
+            h.lock([[s * (x + 0.075 * k), y + 0.09, 0.26], [s * (x + 0.03 * k), y, 0.31], [s * (x - 0.07 * k), y - 0.09, 0.26]], r * 1.5, 0.22, root=0.7, tip=0.4)
             h.ball([s * x, y, 0.24], (r * 0.8, 0.09, r * 0.8))
         h.lock([[s * 1.02, -1.3, 0.25], [s * 1.03, -1.42, 0.25], [s * 1.0, -1.58, 0.25]], 0.2, 0.17, root=0.5, tip=0.1)
 

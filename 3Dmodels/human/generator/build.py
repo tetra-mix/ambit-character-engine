@@ -14,10 +14,10 @@ import numpy as np
 import face
 import glb
 import hair
+import looks
 import shape
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG = ROOT / "catalog.json"
 LICENSE = "CC0-1.0"
 
 
@@ -192,8 +192,69 @@ def build(job):
     if slot != "head":
         part = dict(packageVersion=1, kind="part", id=path.name, revision=1, name=title, family="human-v1", slot=slot,
                     model="./model.glb", **extra, license=LICENSE)
-        (path / "part.json").write_text(json.dumps(part, indent=2, ensure_ascii=False) + "\n")
+        write_json(path / "part.json", part)
     return path.name, sum(len(n["faces"]) for n in nodes), (path / "model.glb").stat().st_size
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
+
+
+SLOTS = dict(hair=("髪", "short"), eyes=("目", "big"), brows=("眉", "natural"), nose=("鼻", "button"),
+             mouth=("口", "smile"), cheeks=("ほお", "oval"))
+MORPHS = dict(FaceWidth="顔の幅", FaceLength="顔の長さ", JawWidth="あごの幅", ChinPoint="あごのとがり", CheekFull="ほおのふくらみ",
+              CrownHeight="頭の高さ", EarSize="耳の大きさ", EarPoint="耳のとがり", EyeSize="目の大きさ", EyeSpacing="目の間隔", EyeHeight="目の高さ")
+MATERIALS = dict(Skin="肌", Hair="髪", Brow="眉", Iris="瞳", Cheek="ほお", Mouth="口の線")
+CHEEK_SWATCHES = ["#ff9d97", "#ffb59a", "#f58aa8", "#e87a7a", "#c96a5c", "#d9a0e0"]
+MOUTH_SWATCHES = ["#8a4038", "#4a2f2c", "#b8504a", "#c65a78", "#2a2224"]
+key = lambda name: name[0].lower() + name[1:]
+
+
+def build_manifests():
+    """character.json, customization.json and the sample looks."""
+    nodes = build_head()
+    p = np.concatenate([n["position"] for n in nodes])
+    skull = nodes[0]
+    height = float(np.ptp(p[:, 1]))
+    lay = lambda x, y, lift=0.0: [round(float(v), 4) for v in shape.lay(x, y, lift)]
+
+    def sizes(target=None):
+        q = skull["position"] + (skull["targets"].get(target, 0) if target else 0)
+        width, depth = np.ptp(q[:, 0]), np.ptp(q[:, 2])
+        eye = np.array([[*shape.EYE, 0.8]])
+        x = eye[0, 0] + (shape.FIELDS[target](eye)[0, 0] if target in shape.FIELDS else 0) + (0.06 if target == "EyeSpacing" else 0)
+        return {k: float(v) / height for k, v in dict(eyeDistance=2 * x, headWidth=width, headDepth=depth, faceWidth=width).items()}
+
+    neutral = sizes()
+    anchors = {
+        "head": [0, shape.HAT_Y - 0.03, -0.02], "face": [0, float(shape.EYE[1]), lay(0, shape.EYE[1])[2] + 0.02],
+        "ear.left": [1.09, -0.29, 0.1], "ear.right": [-1.09, -0.29, 0.1],
+        "neck": [0, round(float(p[:, 1].min()), 4), 0.05], "front": lay(0, -0.72, 0.01), "back": [0, 0, round(float(p[:, 2].min()), 4)],
+    }
+    write_json(ROOT / "human" / "character.json", dict(
+        packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
+        config=dict(version=4, anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
+                    measurements={k: round(v, 4) for k, v in neutral.items()},
+                    # The hat covers the skull down to the height where hair parts are cut.
+                    accessoryOverrides=dict(hat=dict(scale=[1.8, 1.25, 1.8]), headphones=dict(scale=[0.88, 1.1, 1])))))
+    morphs = {}
+    for name, title in MORPHS.items():
+        change = {k: round(v - neutral[k], 4) for k, v in sizes(name).items() if abs(v - neutral[k]) > 0.0005}
+        morphs[key(name)] = dict(name=title, target=name, min=-1, max=1, **(dict(measurements=change) if change else {}))
+    swatches = {k: [c for _, c in v.values()] for k, v in looks.COLORS.items()}
+    swatches.update(Brow=swatches["Hair"], Cheek=CHEEK_SWATCHES, Mouth=MOUTH_SWATCHES)
+    write_json(ROOT / "human" / "customization.json", dict(
+        version=1, family="human-v1",
+        slots={k: dict(name=n, default=f"{k}-{d}", required=k == "eyes") for k, (n, d) in SLOTS.items()},
+        morphs=morphs, materials={key(k): dict(name=n, material=k, swatches=swatches[k]) for k, n in MATERIALS.items()},
+        presets={k: dict(name=n, morphs={key(a): v for a, v in m.items()}) for k, (n, m) in looks.FACES.items()}))
+    for name, (title, shape_id, parts, colors) in looks.CHARACTERS.items():
+        materials = {key(k): dict(color=looks.COLORS[k][v][1]) for k, v in colors.items()}
+        materials["brow"] = materials["hair"]
+        write_json(ROOT / "human" / "looks" / f"{name}.json", dict(
+            version=2, characterId="human-v1", parts={k: v and f"{k}-{v}" for k, v in parts.items()},
+            morphs={key(k): v for k, v in looks.FACES[shape_id][1].items()}, materials=materials, accessories={}))
 
 
 def jobs():
@@ -205,6 +266,7 @@ def jobs():
 
 
 def main(only):
+    build_manifests()
     todo = [j for j in jobs() if not only or j[0] in only or f"{j[0]}:{j[1]}" in only]
     with ProcessPoolExecutor(4) as pool:
         for name, triangles, size in pool.map(build, todo):

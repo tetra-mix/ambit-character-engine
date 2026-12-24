@@ -28,7 +28,7 @@ def head(d):
     q = d / (np.abs(d) ** p).sum(-1, keepdims=True) ** (1 / p)
     x, y, z = np.moveaxis(q, -1, 0)
     # A soft egg: widest at the cheeks, a little narrower at the crown, a small round chin.
-    x = x * (1 + 0.045 * bell((y + 0.32) / 0.42)) * (1 - 0.07 * smooth(-0.35, -1.0, y))
+    x = x * (1 + 0.045 * bell((y + 0.42) / 0.42)) * (1 - 0.02 * smooth(-0.35, -1.0, y))
     z = np.where(z > 0, z * (0.95 + 0.03 * bell((y + 0.35) / 0.4)), z * 0.97 * (1 - 0.2 * smooth(-0.05, -0.95, y)))
     y = np.where(y > 0, y * 0.98, y * 0.93)
     return np.stack([x, y, z], -1)
@@ -127,20 +127,20 @@ def _face_length(p):
 def _jaw_width(p):
     x, y, z = p.T
     k = smooth(-0.15, -0.65, y) * (1 - smooth(-1.0, -1.5, y))
-    return np.stack([0.2 * x * k, 0 * x, 0.05 * z * k * (z > 0)], 1)
+    return np.stack([0.16 * x * k, 0 * x, 0.05 * z * k * (z > 0)], 1)
 
 
 def _chin_point(p):
     x, y, z = p.T
     k = smooth(-0.3, -0.92, y) * smooth(-0.5, 0.35, z) * (1 - smooth(1.05, 1.4, np.abs(y)))
-    c = bell(x / 0.42)
-    return np.stack([-0.3 * x * k, -0.15 * k * c, 0.03 * k * c], 1)
+    c = bell(x / 0.55)
+    return np.stack([-0.2 * x * k, -0.1 * k * c, 0.03 * k * c], 1)
 
 
 def _cheek_full(p):
     x, y, z = p.T
-    k = bell((np.abs(x) - 0.72) / 0.3) * bell((y + 0.48) / 0.26) * smooth(-0.2, 0.4, z)
-    return np.stack([0.11 * np.sign(x) * k, -0.02 * k, 0.05 * k], 1)
+    k = bell((np.abs(x) - 0.72) / 0.3) * bell((y + 0.52) / 0.36) * smooth(-0.2, 0.4, z)
+    return np.stack([0.085 * np.sign(x) * k, -0.02 * k, 0.05 * k], 1)
 
 
 def _crown_height(p):

@@ -25,7 +25,7 @@ const page = await browser.newPage({ viewport: { width: size, height: size }, re
 page.on('pageerror', e => console.error(String(e)))
 await page.goto(`http://127.0.0.1:${server.address().port}/`)
 for (const job of jobs) {
-  await page.evaluate(async ({ id, blink }) => {
+  await page.evaluate(async ({ id, blink, wear }) => {
     const { Character } = await import('/dist/index.js')
     window.character?.destroy()
     const old = document.querySelector('canvas'), canvas = old.cloneNode()
@@ -33,6 +33,10 @@ for (const job of jobs) {
     const c = window.character = await Character.create({ canvas, package: `/${id}/character.json` })
     const has = c.getExpressions()
     for (const e of ['blinkLeft', 'blinkRight']) if (has.includes(e)) c.setExpression(e, blink ?? 0)
+    if (wear) {
+      await c.accessories.preload(`/${id}/${wear}/accessory.json`)
+      await c.accessories.equip('item', { asset: wear })
+    }
     await new Promise(r => setTimeout(r, 350))
     c.pause()
   }, job)

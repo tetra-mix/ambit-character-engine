@@ -31,6 +31,7 @@ interface Press {
   x: number
   y: number
   time: number
+  /** It followed a click that has not been told yet. */
   second: boolean
   moved: boolean
   long: boolean
@@ -195,10 +196,20 @@ export class Interactions implements InteractionController {
       timer: setTimeout(() => {
         if (this.#press !== press || press.moved || press.dragging) return
         press.long = true
+        this.#tellFirst(press)
         this.#fire('longPress')
       }, LONG_MS),
     }
     this.#press = press
+    clearTimeout(this.#pendingClick)
+    this.#pendingClick = undefined
+  }
+
+  /** The press is no second click after all, so the first one was a click of its own. */
+  #tellFirst(press: Press) {
+    if (!press.second) return
+    press.second = false
+    this.#fire('click')
   }
 
   #move(e: PointerEvent) {
@@ -210,6 +221,7 @@ export class Interactions implements InteractionController {
       if (!press.moved && Math.hypot(dx, dy) >= MOVE_PX) {
         press.moved = true
         clearTimeout(press.timer)
+        this.#tellFirst(press)
         if (this.#drag && !press.long) {
           press.dragging = true
           this.canvas.setPointerCapture(press.id)
@@ -239,10 +251,12 @@ export class Interactions implements InteractionController {
       this.#endDrag(press)
       return
     }
-    if (!this.#ready(e) || press.moved || press.long || e.timeStamp - press.time >= CLICK_MS) return
+    if (!this.#ready(e)) return
+    if (press.moved || press.long || e.timeStamp - press.time >= CLICK_MS) {
+      this.#tellFirst(press)
+      return
+    }
     if (press.second) {
-      clearTimeout(this.#pendingClick)
-      this.#pendingClick = undefined
       this.#fire('doubleClick')
       return
     }
@@ -268,6 +282,7 @@ export class Interactions implements InteractionController {
     this.#press = undefined
     clearTimeout(press.timer)
     if (press.dragging) this.#endDrag(press)
+    else if (this.#ready(e)) this.#tellFirst(press)
   }
 
   #enter(e: PointerEvent) {
@@ -281,6 +296,7 @@ export class Interactions implements InteractionController {
     if (press && !press.dragging && e.pointerId === press.id) {
       clearTimeout(press.timer)
       this.#press = undefined
+      this.#tellFirst(press)
     }
     if (!this.#press?.dragging) this.#aim(0, 0)
     this.#fire('pointerLeave')

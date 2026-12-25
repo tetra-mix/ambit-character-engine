@@ -123,6 +123,27 @@ const tests = {
     return page
   },
 
+  async 'a draft that cannot be opened is kept until something is changed'() {
+    const page = await open()
+    await press(page, 'ハート形')
+    const parts = await page.evaluate(() => {
+      const [[key, value]] = Object.entries(localStorage)
+      const draft = JSON.parse(value)
+      draft.parts.hair = 'hair-none'
+      localStorage.setItem(key, JSON.stringify(draft))
+      return draft.parts
+    })
+    await page.reload()
+    await page.waitForSelector('.app[data-ready]')
+    await page.waitForSelector('[role=alert]')
+    assert.deepEqual((await draft(page)).parts, parts)
+    await press(page, '閉じる')
+    await press(page, '髪', 'nav')
+    await press(page, 'ボブ')
+    assert.equal((await draft(page)).parts.hair, 'hair-bob')
+    return page
+  },
+
   async 'the character turns, grows and moves'() {
     const page = await open()
     const picture = async () => Buffer.from(await (await page.$('.character')).screenshot()).toString('base64')

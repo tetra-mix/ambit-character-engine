@@ -140,3 +140,70 @@ fn a_shape_names_the_targets_that_no_expression_drives_and_moves_the_anchors_nea
     let after = at(&ball(&brow, &spec, &[("BrowUp.R", 1.0)]).anchors[0].matrix);
     assert!(distance > 0.0 && before.distance(after) > 0.5 * distance);
 }
+
+/** Changes the JSON of a GLB. */
+fn edited(whole: &[u8], change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    let end = 20 + u32::from_le_bytes(whole[12..16].try_into().unwrap()) as usize;
+    let mut json = serde_json::from_slice(&whole[20..end]).unwrap();
+    change(&mut json);
+    let mut json = json.to_string().into_bytes();
+    json.resize(json.len().next_multiple_of(4), b' ');
+    let size = (20 + json.len() + whole.len() - end) as u32;
+    let mut out = [&whole[..8], &size.to_le_bytes(), &(json.len() as u32).to_le_bytes(), &whole[16..20], &json].concat();
+    out.extend(&whole[end..]);
+    out
+}
+
+#[test]
+fn a_mirrored_node_keeps_the_front_of_its_triangles_in_front() {
+    let outward = |m: &ModelData| {
+        let p = &m.primitives[0];
+        let v = |i: u32| p.world.transform_point3(p.position[i as usize]);
+        let good = |&&[a, b, c]: &&[u32; 3]| (v(b) - v(a)).cross(v(c) - v(a)).dot(v(a) - m.frame.center) > 0.0;
+        (p.index.as_chunks().0.iter().filter(good).count(), p.index.len() / 3)
+    };
+    let plain = outward(&bind(fixture("sphere.glb"), &[], &[], &[]).0);
+    assert!(plain.0 * 10 > plain.1 * 9, "{plain:?}");
+    let mirrored = edited(&fixture("sphere.glb"), |json| {
+        let node = json["nodes"].as_array_mut().unwrap().iter_mut().find(|n| !n["mesh"].is_null()).unwrap();
+        node["scale"] = serde_json::json!([-1.0, 1.0, 1.0]);
+    });
+    assert_eq!(outward(&bind(mirrored, &[], &[], &[]).0), plain);
+}
+
+#[test]
+fn only_a_blended_material_is_seen_through() {
+    let see_through = |mode: &str| {
+        let bytes = edited(&fixture("sphere.glb"), |json| {
+            json["materials"][0]["alphaMode"] = mode.into();
+            json["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] = serde_json::json!([1.0, 0.5, 0.5, 0.25]);
+            json["meshes"][0]["primitives"][0]["material"] = 0.into();
+        });
+        bind(bytes, &[], &[], &[]).0.primitives[0].base_color.w
+    };
+    assert_eq!((see_through("OPAQUE"), see_through("BLEND")), (1.0, 0.25));
+}
+
+#[test]
+fn a_node_that_flattens_its_mesh_has_normals_and_spoils_none_nearby() {
+    let bytes = edited(&boy(), |json| {
+        let nodes = json["nodes"].as_array_mut().unwrap();
+        nodes.iter_mut().find(|n| n["name"] == "Eye.L").unwrap()["scale"] = serde_json::json!([1.0, 1.0, 0.0]);
+    });
+    let (m, _) = bind(bytes, &boy_description().bindings, &[], &[]);
+    assert_eq!(m.primitives.len(), 12);
+    for p in &m.primitives {
+        assert!(p.normal.iter().all(|n| n.is_finite()), "{}", p.node);
+        assert!(p.world.inverse().is_finite(), "{}", p.node);
+    }
+}
+
+#[test]
+fn a_number_that_is_not_finite_makes_the_model_invalid() {
+    let mut bytes = fixture("sphere.glb");
+    let json = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    // Some corner or normal, whichever comes first.
+    bytes[28 + json..32 + json].copy_from_slice(&f32::NAN.to_le_bytes());
+    let error = ModelAsset::parse(bytes).and_then(|a| a.bind(&[], &[], &Vec::new(), &mut Vec::new())).err();
+    assert_eq!(error.map(|e| e.kind), Some(ErrorKind::Invalid));
+}

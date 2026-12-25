@@ -221,10 +221,14 @@ impl<M> Actor<M> {
         let handle = match (known, asset) {
             (Some(handle), _) => handle,
             (None, Some((data, mesh))) => {
-                let handle = self
-                    .session
-                    .add_asset(package.defaults.clone(), &data, false)
-                    .ok_or_else(|| Error::unsupported("more than 32 accessories are alive"))?;
+                let mut handle = self.session.add_asset(package.defaults.clone(), &data, false);
+                if handle.is_none() {
+                    // What was taken off leaves with the clock, and that stands still while the actor is not placed.
+                    self.worn.iter().for_each(|w| self.session.drop_leaving(w.handle));
+                    self.forget();
+                    handle = self.session.add_asset(package.defaults.clone(), &data, false);
+                }
+                let handle = handle.ok_or_else(|| Error::unsupported("more than 32 accessories are alive"))?;
                 self.worn.push(Worn { handle, key: key.clone(), mesh });
                 handle
             }
@@ -370,6 +374,10 @@ where
             None => return Err(Error::unsupported(format!("this character has no expression {name}"))),
         };
         if !faces.clone().all(|face| session.supports_expression(face)) {
+            // One that is held can be let go of also after the part that has it was taken off.
+            if weight.is_none() {
+                faces.for_each(|face| _ = session.set_expression(face, None));
+            }
             return Err(Error::unsupported(format!("this model cannot show {name}")));
         }
         for face in faces {

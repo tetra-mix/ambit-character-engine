@@ -392,6 +392,10 @@ impl Player {
     /** Holds a standard expression at a weight, or lets go of it. False when the model does not have it. */
     pub(crate) fn set_expression(&mut self, face: usize, weight: Option<f32>) -> bool {
         if !self.caps[face] {
+            // It may be held from before the part that has it was taken off.
+            if weight.is_none() {
+                self.held[face] = None;
+            }
             return false;
         }
         if weight.is_some() {

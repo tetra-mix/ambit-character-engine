@@ -85,6 +85,8 @@ export class Session implements CharacterSession {
 
   #parts = new Map<string, Keyed<string | null>>()
   #style = PLAIN
+  /** The last one that was tried, so that one the character refuses is tried once. */
+  #triedStyle = PLAIN
 
   #load: Load | undefined
   #fittings = new Map<string, Fitting>()
@@ -375,10 +377,17 @@ export class Session implements CharacterSession {
   /** Colors and morphs need no network, so an editor can change them while parts are loading. */
   #syncStyle(c: Character, d: Desired) {
     const key = d.look?.style.key ?? PLAIN
-    if (this.#style === key || !this.#fits(c, d)) return
-    this.#style = key
+    if (this.#style === key) {
+      this.#failures.delete('appearance:style')
+      return
+    }
+    if (!this.#fits(c, d) || (this.#triedStyle === key && this.#failures.has('appearance:style'))) return
+    this.#triedStyle = key
     this.#failures.delete('appearance:style')
-    this.#attempt('appearance', 'style', () => c.appearance.setStyle(d.look?.style.value ?? {}))
+    this.#attempt('appearance', 'style', () => {
+      c.appearance.setStyle(d.look?.style.value ?? {})
+      this.#style = key
+    })
   }
 
   /** False when the look is for another character. */

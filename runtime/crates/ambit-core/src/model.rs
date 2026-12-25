@@ -416,8 +416,9 @@ impl Document {
     fn collect_nodes(&mut self) {
         let mut todo: Vec<(usize, Mat4)> =
             self.root.scenes[self.root.scene].nodes.iter().rev().map(|&n| (n, Mat4::IDENTITY)).collect();
+        let mut seen = vec![false; self.root.nodes.len()];
         while let Some((n, parent)) = todo.pop() {
-            if self.nodes.iter().any(|(seen, _)| *seen == n) {
+            if std::mem::replace(&mut seen[n], true) {
                 continue;
             }
             let node = &self.root.nodes[n];
@@ -692,7 +693,7 @@ fn build_primitive(
     let mut position = d.vectors(p.attributes["POSITION"]);
     let mut normal = d.vectors(p.attributes["NORMAL"]);
     let count = position.len();
-    let index = p.indices.map_or_else(|| (0..count as u32).collect(), |i| d.indices(i));
+    let mut index = p.indices.map_or_else(|| (0..count as u32).collect(), |i| d.indices(i));
     if !index.len().is_multiple_of(3) {
         return Err(invalid(format!("mesh {} has a partial triangle", name_of(&mesh.name))));
     }
@@ -739,17 +740,38 @@ fn build_primitive(
         return Err(ModelError { kind: ErrorKind::Config, message });
     }
 
+    let finite = |list: &[Vec3]| list.iter().all(|v| v.is_finite());
+    if !world.is_finite()
+        || !finite(&position)
+        || !finite(&normal)
+        || !morphs.iter().all(|m| finite(&m.position) && finite(&m.normal))
+    {
+        return Err(invalid(format!("mesh {} has a number that is not finite", name_of(&mesh.name))));
+    }
+    // A mirrored node turns the front of its triangles to the back.
+    if Mat3::from_mat4(world).determinant() < 0.0 {
+        index.as_chunks_mut().0.iter_mut().for_each(|[_, b, c]| std::mem::swap(b, c));
+    }
+
     let material = p.material.map(|m| &d.root.materials[m]);
     let pbr = material.map(|m| &m.pbr_metallic_roughness);
+    let blend = material.is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND"));
+    let mut color = p.attributes.get("COLOR_0").map_or_else(Vec::new, |&c| d.floats::<4>(c, 1.0));
+    let mut base_color = pbr.map_or(Vec4::ONE, |p| p.base_color_factor.into());
+    if !blend {
+        // glTF ignores the alpha of an opaque material.
+        base_color.w = 1.0;
+        color.iter_mut().for_each(|c| c[3] = 1.0);
+    }
     let primitive = Primitive {
         world,
         position,
         normal,
-        color: p.attributes.get("COLOR_0").map_or_else(Vec::new, |&c| d.floats::<4>(c, 1.0)),
+        color,
         index,
-        base_color: pbr.map_or(Vec4::ONE, |p| p.base_color_factor.into()),
+        base_color,
         roughness: pbr.map_or(1.0, |p| p.roughness_factor),
-        blend: material.is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND")),
+        blend,
         material: p.material,
         morphs,
         node: node.name.clone().unwrap_or_default(),
@@ -759,6 +781,25 @@ fn build_primitive(
 
 pub(crate) fn normal_matrix(world: &Mat4) -> Mat3 {
     Mat3::from_mat4(*world).inverse().transpose()
+}
+
+/** Works a node that flattens its mesh into the vertices, since its matrix has no inverse for the normals. */
+fn flatten(s: &mut Shaped) {
+    let p = &mut s.primitive;
+    if normal_matrix(&p.world).is_finite() {
+        return;
+    }
+    let world = std::mem::replace(&mut p.world, Mat4::IDENTITY);
+    let m = Mat3::from_mat4(world);
+    // The same as the inverse transposed but for the length.
+    let turn = Mat3::from_cols(m.y_axis.cross(m.z_axis), m.z_axis.cross(m.x_axis), m.x_axis.cross(m.y_axis));
+    p.position.iter_mut().for_each(|v| *v = world.transform_point3(*v));
+    p.normal.iter_mut().for_each(|n| *n = turn * *n);
+    for morph in &mut p.morphs {
+        morph.position.iter_mut().for_each(|v| *v = m * *v);
+        morph.normal.iter_mut().for_each(|n| *n = turn * *n);
+    }
+    s.moved.iter_mut().for_each(|v| *v = m * *v);
 }
 
 /** A coarse grid of numbers in space, which are blurred and read between the cells. */
@@ -797,7 +838,7 @@ fn smooth_normals(prims: &mut [Shaped]) {
     };
     let normals = |s: &Shaped| {
         let m = normal_matrix(&s.primitive.world);
-        s.primitive.normal.iter().map(move |n| (m * *n).normalize()).collect::<Vec<_>>()
+        s.primitive.normal.iter().map(move |n| (m * *n).normalize_or_zero()).collect::<Vec<_>>()
     };
     let (mut lo, mut hi) = (Vec3::MAX, Vec3::MIN);
     for v in prims.iter().flat_map(points) {
@@ -841,7 +882,7 @@ fn smooth_normals(prims: &mut [Shaped]) {
             .zip(normals(s))
             .map(|(v, n)| {
                 let around: Vec3 = grid.corners(v).iter().map(|&(c, k)| k * sums[c]).sum();
-                back * (n.lerp(around, MIX) + 1e-6 * n).normalize()
+                back * (n.lerp(around, MIX) + 1e-6 * n).normalize_or(Vec3::Z)
             })
             .collect();
         s.primitive.normal = smooth;
@@ -937,7 +978,8 @@ impl ModelAsset {
         for &(node, world) in &d.nodes {
             let Some(mesh) = d.root.nodes[node].mesh else { continue };
             for p in &d.root.meshes[mesh].primitives {
-                let shaped = build_primitive(d, (node, world), p, bound.get(&node), shape, &mut targets)?;
+                let mut shaped = build_primitive(d, (node, world), p, bound.get(&node), shape, &mut targets)?;
+                flatten(&mut shaped);
                 if !shaped.primitive.index.is_empty() {
                     prims.push(shaped);
                 }

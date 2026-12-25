@@ -27,7 +27,7 @@ function pick<T>(list: readonly T[], random: () => number): T {
 export function randomLook(custom: Customization, parts: PartInfo[], random = Math.random): Look {
   const look = initialLook(custom)
   for (const [slot, s] of Object.entries(custom.slots)) {
-    const ids: (string | null)[] = parts.filter((p) => p.slot === slot).map((p) => p.id)
+    const ids: (string | null)[] = parts.filter((p) => p.slot === slot && p.family === custom.family).map((p) => p.id)
     if (!s.required) ids.push(null)
     if (ids.length) look.parts[slot] = pick(ids, random)
   }

@@ -123,8 +123,9 @@ export class Appearance implements AppearanceController {
     this.#dress(this.#worn, checkStyle(this.#need(), style))
   }
 
-  /** Hands the parts to the runtime. They are not shown yet, and stay out of the way when they never are. */
+  /** Hands the parts to the runtime. They are not shown yet, and those that never are go away with the next call. */
   load({ parts }: { parts: ReadonlyMap<string, LoadedPart | null> }, expressions = this.runtime.ownExpressions): Ready {
+    this.runtime.dropParts()
     const warnings: Warning[] = []
     const worn: WornParts = new Map()
     for (const [slot, loaded] of parts) {

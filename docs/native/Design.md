@@ -22,6 +22,7 @@ ambit-core ── character_ffi    ambit.h。姿勢だけを返す。GPU は要�
 ```
 
 - 色の上書き、半透明の並べ替え、モーフの重み、個体の前後は `ambit-core` の `view` が決める。Web とネイティブで同じ結果になる。
+- 揺れと伸び縮み（`anr_bend`）、続く表情（`anr_express`）は、状態だけを受け取る。物理の計算とイージングは使う側が持つ。
 - 立ち位置の向き（`anr_face`）は、姿勢の合成の一番外側に掛ける。入力を追う視線は動きの間に薄れるが、向きは残る。Web にはまだ出していない。
 - ライブラリは 1 つで、`ambit.h` と `ambit_renderer.h` の両方が入る。GPU の無いホストは `-DAMBIT_RENDERER=OFF` で描画を外せる。
 - ヘッダーは Rust に書き換える前と同じ。足したのは `ANR_GESTURES` と `ambit_set_gestures` だけ。

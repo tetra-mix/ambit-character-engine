@@ -96,6 +96,12 @@ impl Stage {
     fn face(&self, actor: u64, yaw: f64, pitch: f64) -> i32 {
         unsafe { anr_face(self.ctx, actor, 1, yaw, pitch) }
     }
+    fn bend(&self, actor: u64, roll: f64, stretch: f64) -> i32 {
+        unsafe { anr_bend(self.ctx, actor, 1, roll, stretch) }
+    }
+    fn express(&self, actor: u64, key: &str, weight: f64) -> i32 {
+        unsafe { anr_express(self.ctx, actor, 1, str(key), weight) }
+    }
     fn frame(&self, placements: &[AnrPlacement], dt: f64) -> i32 {
         unsafe { anr_frame(self.ctx, placements.as_ptr(), placements.len(), dt) }
     }
@@ -275,6 +281,45 @@ fn two_characters_turn_towards_each_other_and_back_to_the_front() {
 }
 
 #[test]
+fn a_bend_stays_until_the_host_lets_go() {
+    let s = Stage::new(200, 200);
+    ok(s.load(1, 1, "human-v1"));
+    let picture = || s.picture(&[at(1, 0, 0, 200)], 0.0);
+    let plain = picture();
+    ok(s.bend(1, 20.0, 1.0));
+    let tilted = picture();
+    // Clockwise, about the middle, so that the chin goes to the left.
+    assert!(skin(&tilted, 0) < skin(&plain, 0) - 5.0);
+    assert_eq!(tilted.different(&picture()), 0);
+    ok(s.bend(1, 0.0, 0.8));
+    let top = |p: &Picture| (0..200).find(|&y| (0..200).any(|x| p.at(x, y)[3] > 0)).unwrap();
+    assert!(top(&picture()) > top(&plain) + 10);
+    ok(s.bend(1, 0.0, 1.0));
+    assert_eq!(plain.different(&picture()), 0);
+}
+
+#[test]
+fn an_expression_stays_until_the_host_lets_go() {
+    // The same time passes for both, so that they breathe alike.
+    let (s, other) = (Stage::new(200, 200), Stage::new(200, 200));
+    for stage in [&s, &other] {
+        ok(stage.load(1, 1, "human-v1"));
+        ok(stage.apply(1, REDUCED_MOTION, "on", ""));
+    }
+    let different = |dt| s.picture(&[at(1, 0, 0, 200)], dt).different(&other.picture(&[at(1, 0, 0, 200)], dt));
+    for name in ["worry", "surprise", "eyelids"] {
+        ok(s.express(1, name, 1.0));
+        assert!(different(0.1) > 20 && different(0.1) > 20, "{name}");
+        ok(s.express(1, name, -1.0));
+        // The lids open little by little.
+        for _ in 0..4 {
+            different(0.1);
+        }
+        assert_eq!(different(0.1), 0, "{name}");
+    }
+}
+
+#[test]
 fn a_resize_takes_effect_with_the_next_frame() {
     let mut s = Stage::new(100, 100);
     ok(s.load(1, 1, "test-wide"));
@@ -317,6 +362,10 @@ fn every_refusal_has_its_status_and_a_reason() {
     ok(s.apply(1, GESTURES, "off", ""));
     assert_eq!((s.face(1, 46.0, 0.0), s.face(1, 0.0, -16.0), s.face(1, f64::NAN, 0.0)), (INVALID, INVALID, INVALID));
     assert_eq!(s.face(2, 0.0, 0.0), STALE);
+    assert_eq!((s.bend(1, 46.0, 1.0), s.bend(1, 0.0, 0.5), s.bend(1, f64::NAN, 1.0)), (INVALID, INVALID, INVALID));
+    assert_eq!((s.bend(2, 0.0, 1.0), s.express(2, "eyelids", 0.0)), (STALE, STALE));
+    assert_eq!((s.express(1, "eyelids", 1.5), s.express(1, "eyelids", f64::NAN)), (INVALID, INVALID));
+    assert_eq!((s.express(1, "eyelids", 0.5), s.express(1, "worry", 0.5)), (UNSUPPORTED, UNSUPPORTED));
 
     let one = at(1, 0, 0, 64);
     assert_eq!((s.frame(&[one; 3], 0.0), s.frame(&[one; 2], 0.0)), (INVALID, INVALID));

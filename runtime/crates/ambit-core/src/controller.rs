@@ -2,7 +2,7 @@
 
 use crate::behavior::{Behavior, Definition, Group};
 use crate::motion::{Activity, Motion, MotionConfig, Pose};
-use crate::player::{Capabilities, Event, PlayResult, Player, Profile};
+use crate::player::{Bend, Capabilities, Event, PlayResult, Player, Profile};
 use crate::rng::Rng;
 
 pub struct Controller {
@@ -76,6 +76,13 @@ impl Controller {
      */
     pub fn set_facing(&mut self, yaw: f32, pitch: f32) {
         self.player.set_facing(yaw, pitch);
+    }
+    /**
+     * Tilts and stretches the body on top of all that plays, at once and until the next call. For a host that works out the
+     * physics itself. Not under reduced motion.
+     */
+    pub fn set_bend(&mut self, bend: Bend) {
+        self.player.set_bend(bend);
     }
     pub fn set_expression(&mut self, face: usize, weight: Option<f32>) -> bool {
         let ok = self.player.set_expression(face, weight);

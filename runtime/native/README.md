@@ -109,7 +109,10 @@ CMake からは `ambit.h` と同じ `ambit::ambit` で使います。Linux の�
 
 ### 確かめたこと
 
-- Linux の Vulkan と OpenGL（Mesa のソフトウェア描画）で、オフスクリーンの描画の画素を検査しています。
+- Linux の Vulkan（Mesa のソフトウェア描画）、GitHub Actions の macOS の Metal と Windows の Direct3D 12 で、オフスクリーンの描画の画素を検査しています。
+- Windows の見本は、GitHub Actions の Windows Server 2025 の画面で検査しています。透過、個体の横と上へのクリックの行き先、ドラッグ、スリープの通知での停止と復帰、描画先の作り直しです。macOS の見本は、数秒描いて、クリックの行き先を OS に尋ねるところまでです。
+- 実機の GPU では、まだ動かしていません。CPU とメモリも測り直していません（C++ と sokol_gfx のころは、Apple M3 で 2 体、待機 15 fps のとき CPU 3.0%・84 MiB でした）。画面の拡大率の変更と、本当のスリープも確かめていません。
+- Linux の窓は、このライブラリからは開けません。
 
 ## ライセンス
 

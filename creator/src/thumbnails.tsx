@@ -30,7 +30,8 @@ class Studio {
     let picture = this.#done.get(part.id)
     if (!picture) {
       picture = this.#tail.then(() => this.#draw(part))
-      this.#tail = picture.catch(() => {})
+      // One that failed is tried again when it is asked for again.
+      this.#tail = picture.catch(() => this.#done.delete(part.id))
       this.#done.set(part.id, picture)
     }
     return picture
@@ -45,6 +46,10 @@ class Studio {
   async #draw({ slot, id }: PartInfo): Promise<string> {
     if (this.#closed) throw new DOMException('closed', 'AbortError')
     this.#character ??= Character.create({ canvas: this.#canvas, package: this.pkg, catalog: this.catalog, autoPlay: false })
+      .catch((error) => {
+        this.#character = undefined
+        throw error
+      })
     const character = await this.#character
     const look = initialLook(this.custom)
     for (const [other, s] of Object.entries(this.custom.slots)) {

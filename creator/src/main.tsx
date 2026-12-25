@@ -39,6 +39,8 @@ function App() {
   const { value: look, start, change, undo, redo, canUndo, canRedo } = useHistory<Look | null>(null)
   const studio = useStudio(pkg, catalog, custom)
   const file = useRef<HTMLInputElement>(null)
+  /** What is shown in place of a draft that could not be opened. The draft stays until something is changed. */
+  const standIn = useRef<Look>(null)
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), [])
 
   useEffect(() => {
@@ -61,6 +63,7 @@ function App() {
       try {
         first = await restore(c, draft)
       } catch (e) {
+        standIn.current = first
         fail(e)
       }
     }
@@ -70,7 +73,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (look) writeDraft(look)
+    if (look && look !== standIn.current) writeDraft(look)
   }, [look])
 
   useEffect(() => {

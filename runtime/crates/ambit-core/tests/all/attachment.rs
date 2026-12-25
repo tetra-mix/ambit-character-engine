@@ -227,3 +227,21 @@ fn a_change_of_the_place_keeps_what_is_not_named() {
     near!(m.items(&Pose::default(), &FRAME)[0].matrix.w_axis.y, 1.1, 1e-5);
     assert!(!m.set_transform(2, None, None, None));
 }
+
+#[test]
+fn what_comes_back_while_it_leaves_grows_from_the_size_it_has() {
+    for transition in [Transition::Scale, Transition::Pop] {
+        let mut m = attachments();
+        let asset = add(&mut m, "head", true);
+        m.attach(1, AttachSpec { transition, ..spec(asset, "a", "head") }).unwrap();
+        m.update(1.0);
+        m.set_visible(1, false);
+        m.update(0.05);
+        let left = scale(&m);
+        assert!(left > 0.1 && left < 1.0);
+        m.set_visible(1, true);
+        near!(scale(&m), left, 1e-5);
+        m.update(1.0);
+        near!(scale(&m), 1.0, 1e-5);
+    }
+}

@@ -278,3 +278,18 @@ fn what_is_hidden_is_not_drawn_and_what_is_clear_is_drawn_later() {
     let drawn = |calls: &[ambit_core::view::DrawCall<Looks>]| calls.iter().map(|c| c.primitive).collect::<Vec<_>>();
     assert_eq!((drawn(&v.opaque), drawn(&v.blended)), (vec![0, 2], vec![3]));
 }
+
+#[test]
+fn an_expression_can_be_let_go_of_after_the_part_that_has_it_was_taken_off() {
+    let mut s = dressed(0);
+    let own = FACE_COUNT + 1;
+    let both = || vec![binding(0, "Eye.L", "Blink"), binding(own, "Eye.R", "Blink")];
+    put_on(&mut s, 1, "eyes-round", both());
+    assert!(s.set_expression(0, Some(1.0)) && s.set_expression(own, Some(1.0)));
+    s.set_parts(Vec::new());
+    assert!(!s.set_expression(0, None) && !s.set_expression(own, None));
+    put_on(&mut s, 2, "eyes-round", both());
+    s.tick(0.5);
+    near!(s.state().face[own], 0.0, 1e-5);
+    assert!(s.play(Motion::DoubleBlink, 1.0, 1.0) != PlayResult::Blocked);
+}

@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use ambit_core::appearance::{Cover, NamedColor, PartDescription};
+use ambit_core::appearance::{Cover, NamedColor, PartDescription, Transition};
 use ambit_core::attachment::AssetDefaults;
 use ambit_core::glam::Vec3;
 use ambit_core::model::ModelData;
@@ -290,4 +290,18 @@ fn a_look_that_fails_leaves_the_old_one_as_it_was() {
     s.store.broken.set(false);
     s.scene.load(a(2, 1), &boy(), None).unwrap();
     refused(Status::Unsupported, s.scene.dress(a(2, 1), &wide(&tall, 1.0)));
+}
+
+#[test]
+fn looks_can_change_as_often_as_wanted_while_the_clock_of_the_actor_stands_still() {
+    let (mut s, tall) = (Stage::new(), hair("hair-tall"));
+    let one = a(1, 1);
+    s.scene.load(one, &doll(), Some(&wide(&tall, 0.0))).unwrap();
+    for i in 0..80 {
+        let hat = accessory(&format!("hat-{i}"), "head");
+        let mut item = worn(&hat);
+        item.spec.transition = Transition::Scale;
+        s.scene.dress(one, &Look { accessories: vec![item], ..wide(&tall, 0.0) }).unwrap();
+        s.scene.tick(&[at(one)], if i == 0 { 1.0 } else { 0.0 }).unwrap();
+    }
 }

@@ -205,8 +205,9 @@ impl Visual {
         match self.kind {
             Transition::Instant => f32::from(!self.leaving),
             _ if self.leaving => self.from * (1.0 - smoothstep(t / LEAVE_DURATION)),
-            Transition::Scale => smoothstep(t / SCALE_DURATION),
-            Transition::Pop if t < POP_RISE => POP_PEAK * smoothstep(t / POP_RISE),
+            // From where it was when it comes back before it has left.
+            Transition::Scale => self.from + (1.0 - self.from) * smoothstep(t / SCALE_DURATION),
+            Transition::Pop if t < POP_RISE => self.from + (POP_PEAK - self.from) * smoothstep(t / POP_RISE),
             Transition::Pop => POP_PEAK + (1.0 - POP_PEAK) * smoothstep((t - POP_RISE) / (POP_DURATION - POP_RISE)),
         }
     }

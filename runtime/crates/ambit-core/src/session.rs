@@ -390,14 +390,15 @@ impl Session {
      * character's own to 0. False when the model does not have it.
      */
     pub fn set_expression(&mut self, face: usize, weight: Option<f32>) -> bool {
-        if !self.supports_expression(face) {
-            return false;
-        }
         if face < FACE_COUNT {
             return self.controller.set_expression(face, weight);
         }
-        self.weights[face] = weight.unwrap_or(0.0);
-        true
+        let supported = self.supports_expression(face);
+        // One that is held can be let go of also after the part that has it was taken off.
+        if supported || (weight.is_none() && face < self.weights.len()) {
+            self.weights[face] = weight.unwrap_or(0.0);
+        }
+        supported
     }
     pub fn set_profile(&mut self, profile: Profile) {
         self.controller.set_profile(profile);

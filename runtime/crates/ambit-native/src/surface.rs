@@ -137,7 +137,7 @@ impl Surface {
                     *configured = size;
                 }
                 let mut next = surface.get_current_texture();
-                if let wgpu::CurrentSurfaceTexture::Outdated = next {
+                if let wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost = next {
                     configure()?;
                     next = surface.get_current_texture();
                 }

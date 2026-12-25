@@ -655,6 +655,24 @@ test('a rejected style is reported and a good one clears it', async () => {
   assert.equal(w.session.getSnapshot().phase, 'ready')
 })
 
+test('a style that was refused stays reported until it is another one, and is tried again on request', async () => {
+  const w = world(look({}), { custom })
+  await w.session.mount(canvas())
+  const phase = () => w.session.getSnapshot().phase
+  const bad = { faceWidth: 2 }
+  w.session.update(look({}, bad))
+  w.session.update(look({ hair: 'a' }, bad))
+  await tick()
+  assert.equal(phase(), 'error', 'another change does not hide it')
+  w.session.retry()
+  await tick()
+  assert.equal(phase(), 'error', 'a retry does not hide it')
+  assert.equal(w.session.getSnapshot().failures.length, 1)
+  w.session.update(look({ hair: 'a' }))
+  await tick()
+  assert.equal(phase(), 'ready', 'the style from before is still on')
+})
+
 test('a look for another character is not applied, and is reported once', async () => {
   const w = world(look({ hair: 'a' }, { faceWidth: 1 }, { characterId: 'cat' }), { custom, badLook: true })
   await w.session.mount(canvas())

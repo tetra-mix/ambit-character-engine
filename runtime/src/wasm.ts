@@ -32,7 +32,8 @@ const LOAD: Record<Kind, () => Promise<Bindings>> = {
 function load(kind: Kind): Promise<Bindings> {
   return loading[kind] ??= LOAD[kind]().catch(error => {
     delete loading[kind]
-    throw new CharacterError('FETCH_FAILED', 'The runtime Wasm could not be loaded', { cause: error })
+    const why = error instanceof Error ? error.message : String(error)
+    throw new CharacterError('FETCH_FAILED', `The runtime Wasm could not be loaded: ${why}`, { cause: error })
   })
 }
 
@@ -126,14 +127,16 @@ export class Runtime {
   }
 
   static async create(kind: Kind, canvas: HTMLCanvasElement, seed: number): Promise<Runtime> {
-    const runtime = new Runtime(kind, await load(kind), canvas, seed)
+    let runtime: Runtime | undefined
     try {
+      runtime = new Runtime(kind, await load(kind), canvas, seed)
       await runtime.useGpu()
       return runtime
     } catch (cause) {
-      runtime.destroy()
-      // An adapter without a usable device. The canvas is still free.
+      runtime?.destroy()
+      // An adapter without a usable device, or a file that did not come. The canvas is still free.
       if (kind === 'webgpu') return Runtime.create(takeWebGl(canvas), canvas, seed)
+      if (cause instanceof CharacterError) throw cause
       throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 could not be set up', { cause })
     }
   }
@@ -143,8 +146,11 @@ export class Runtime {
     const id = ++this.#gpu
     const gpu = await this.#bindings.Gpu.create(this.#canvas, () => {
       if (id === this.#gpu && this.#kind === 'webgpu') this.onLost()
+    }).catch((error: unknown) => {
+      if (id === this.#gpu) throw error
     })
     // Another one has come first, or the character is gone.
+    if (!gpu) return
     if (id !== this.#gpu) return gpu.free()
     this.#c.draw_to(gpu)
     this.#hasGpu = true
@@ -214,6 +220,9 @@ export class Runtime {
   loadPart(bytes: ArrayBuffer, { bindings, under, raise }: PartSpec): PartOutcome {
     return answer(this.#c.load_part(new Uint8Array(bytes), JSON.stringify({ bindings, under, raise })))
   }
+
+  /** Lets go of the parts that were loaded and never shown. */
+  dropParts() { this.#c.drop_parts() }
 
   /** Shows the look at once, or changes nothing. */
   dress(look: Look): { ok: true } | { ok: false; code: ErrorCode; message: string } {

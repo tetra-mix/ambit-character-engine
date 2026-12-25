@@ -133,6 +133,8 @@ export class Character {
   #frame = 0
   #lastTime: number | null = null
   #dirty = true
+  /** Before this, `create` is still at work and nothing moves. */
+  #ready = false
   #destroyed = false
   #destroying = false
   #flushing = false
@@ -247,6 +249,7 @@ export class Character {
     character.#queue.push(...warningsToEvents(warnings))
     character.#watch()
     if (!autoPlay) character.#stopped.add('sdk')
+    character.#ready = true
     character.#applyStop()
     character.#render()
     setTimeout(() => character.#flush())
@@ -538,7 +541,11 @@ export class Character {
 
   #applyStop() {
     const halted = this.#stopped.size > 0
-    if (halted === this.#halted) return
+    if (halted === this.#halted) {
+      // What changed out of sight is drawn once it can be seen, also while the character is paused.
+      if (this.#dirty) this.#schedule()
+      return
+    }
     this.#halted = halted
     this.#runtime.setHalted(halted)
     if (halted) {
@@ -555,7 +562,7 @@ export class Character {
   }
 
   #schedule() {
-    if (this.#frame || this.#destroyed) return
+    if (this.#frame || this.#destroyed || !this.#ready) return
     this.#frame = requestAnimationFrame(now => this.#tick(now))
   }
 

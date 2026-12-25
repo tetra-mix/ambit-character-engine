@@ -62,7 +62,7 @@ enum class AttachStatus : uint8_t { Ok, UnknownAnchor, UnknownAsset, LimitExceed
 struct RenderItem {
   int asset;
   glm::mat4 matrix;
-  const std::vector<MaterialOverride>* materials;
+  std::vector<MaterialOverride> materials;
 };
 
 glm::mat4 attachmentMatrix(const Pose& pose, const Frame& frame, const glm::mat4& anchor, const glm::mat4& local,
@@ -72,9 +72,12 @@ float fitScale(const Fit& fit, float height, std::optional<float> measurement);
 
 class AttachmentManager {
  public:
-  int addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held);
+  /** `materials` are the names of the materials. */
+  int addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held, std::vector<std::string> materials = {});
   void setHeld(int asset, bool held);
   bool alive(int asset) const;
+  /** The names of the materials, or null when the asset is not alive. */
+  const std::vector<std::string>* materialNames(int asset) const;
   /** Ends the leaving transitions that still show the asset. What is attached stays. */
   void dropLeaving(int asset);
   size_t assetCount() const { return assets_.size(); }
@@ -109,6 +112,7 @@ class AttachmentManager {
     AssetDefaults defaults;
     glm::vec3 lo, hi;
     bool held;
+    std::vector<std::string> materials;
   };
 
   struct Attachment {

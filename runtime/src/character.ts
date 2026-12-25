@@ -318,11 +318,12 @@ export class Character {
     return RESULTS[this.#runtime.play(index, speed, intensity)]
   }
 
-  setExpression(key: Expression, weight: number | null): boolean {
+  setExpression(key: Expression | (string & {}), weight: number | null): boolean {
     this.#alive()
-    const eye = indexOf(EXPRESSIONS, key, 'expression')
+    if (typeof key !== 'string') throw new TypeError(`Unknown expression: ${String(key)}`)
+    const face = this.#runtime.expression(key)
     const value = weight === null ? null : inRange(weight, 0, 1, 'weight')
-    const ok = this.#runtime.setExpression(eye, value)
+    const ok = face >= 0 && this.#runtime.setExpression(face, value)
     if (ok) this.#requestDraw()
     return ok
   }
@@ -340,6 +341,11 @@ export class Character {
   getExpressions(): Expression[] {
     this.#alive()
     return EXPRESSIONS.filter((_, i) => this.#runtime.supportsExpression(i))
+  }
+
+  getOwnExpressions(): string[] {
+    this.#alive()
+    return this.#runtime.ownExpressions.filter(name => this.#runtime.supportsExpression(this.#runtime.expression(name)))
   }
 
   on(listener: (event: RuntimeEvent) => void): () => void {

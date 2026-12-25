@@ -166,23 +166,30 @@ Profile parseProfile(const Json& v) {
   return out;
 }
 
-std::vector<Binding> parseExpressions(const Json& v, int version) {
+void parseExpressions(const Json& v, int version, ModelDescription& d) {
   constexpr const char* kFaces[kFaceCount] = {"blinkLeft", "blinkRight", "browLeft", "browRight"};
-  if (version >= 3) record(v, "config.expressions", {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
+  std::vector<std::string> names(kFaces, kFaces + kFaceCount);
+  if (version >= 5) {
+    if (!v.is_object()) fail("config.expressions must be an object");
+    for (const auto& [key, list] : v.items()) {
+      if (std::find(names.begin(), names.end(), key) != names.end()) continue;
+      names.push_back(name(Json(key), "the expression name " + Json(key).dump()));
+      d.expressions.push_back(key);
+    }
+    if (names.size() > size_t(kMaxExpressions)) fail("config.expressions has more than 28 names of its own");
+  } else if (version >= 3) record(v, "config.expressions", {kFaces[0], kFaces[1], kFaces[2], kFaces[3]});
   else record(v, "config.expressions", {kFaces[0], kFaces[1]});
-  std::vector<Binding> out;
-  for (int face = 0; face < kFaceCount; face++) {
-    const Json* list = get(v, kFaces[face]);
+  for (size_t face = 0; face < names.size(); face++) {
+    const Json* list = get(v, names[face].c_str());
     if (!list) continue;
-    const std::string where = std::string("config.expressions.") + kFaces[face];
+    const std::string where = "config.expressions." + names[face];
     if (!list->is_array()) fail(where + " must be an array");
     for (size_t i = 0; i < list->size(); i++) {
       const std::string at = where + "[" + std::to_string(i) + "]";
       const Json& b = record((*list)[i], at, {"node", "target"});
-      out.push_back({face, nonEmpty(get(b, "node"), at + ".node"), nonEmpty(get(b, "target"), at + ".target")});
+      d.bindings.push_back({int(face), nonEmpty(get(b, "node"), at + ".node"), nonEmpty(get(b, "target"), at + ".target")});
     }
   }
-  return out;
 }
 
 std::vector<AnchorSpec> parseAnchors(const Json& v) {
@@ -206,17 +213,17 @@ std::vector<AnchorSpec> parseAnchors(const Json& v) {
 void parseConfig(const Json& c, CharacterPackage& out) {
   record(c, "config", {"version", "expressions", "motion", "anchors", "profile", "measurements", "accessoryOverrides"});
   const Json* v = get(c, "version");
-  if (!v || !v->is_number_integer() || *v < 1 || *v > 4) fail("config.version must be 1, 2, 3 or 4");
+  if (!v || !v->is_number_integer() || *v < 1 || *v > 5) fail("config.version must be 1, 2, 3, 4 or 5");
   const int version = v->get<int>();
   const Json *anchors = get(c, "anchors"), *profile = get(c, "profile"), *measurements = get(c, "measurements"),
              *overrides = get(c, "accessoryOverrides");
   if (version == 1 && anchors) fail("config.anchors needs config.version 2 or later");
   if (version < 3 && profile) fail("config.profile needs config.version 3 or later");
-  if (version < 4 && measurements) fail("config.measurements needs config.version 4");
-  if (version < 4 && overrides) fail("config.accessoryOverrides needs config.version 4");
+  if (version < 4 && measurements) fail("config.measurements needs config.version 4 or later");
+  if (version < 4 && overrides) fail("config.accessoryOverrides needs config.version 4 or later");
 
   ModelDescription& d = out.description;
-  if (const Json* e = get(c, "expressions")) d.bindings = parseExpressions(*e, version);
+  if (const Json* e = get(c, "expressions")) parseExpressions(*e, version, d);
   if (const Json* m = get(c, "motion")) {
     record(*m, "config.motion", {"jumpHeight", "tiltDegrees"});
     if (const Json* n = get(*m, "jumpHeight")) d.config.jumpHeight = number(*n, "config.motion.jumpHeight", 0, 0.3);

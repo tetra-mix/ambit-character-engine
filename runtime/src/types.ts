@@ -32,8 +32,9 @@ export interface CharacterProfile {
   blinkFrequency?: number
 }
 export interface CharacterConfig {
-  version: 1 | 2 | 3 | 4
-  expressions?: Partial<Record<Expression, Binding[]>>
+  version: 1 | 2 | 3 | 4 | 5
+  /** From version 5 on also with names of its own. An empty list declares a name that only parts are bound to. */
+  expressions?: { [name in Expression]?: Binding[] } & { [name: string]: Binding[] | undefined }
   motion?: { jumpHeight?: number; tiltDegrees?: number }
   anchors?: Record<string, AnchorDefinition>
   profile?: CharacterProfile

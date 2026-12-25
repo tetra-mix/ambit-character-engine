@@ -28,8 +28,14 @@ Inspection inspectModel(const uint8_t* bytes, size_t size, const std::vector<Bin
 }
 
 LoadResult loadAccessory(const uint8_t* bytes, size_t size, ModelData& out) {
+  ModelAsset asset;
+  return loadAccessory(std::shared_ptr<const uint8_t>(bytes, [](const uint8_t*) {}), size, asset, out);
+}
+
+LoadResult loadAccessory(std::shared_ptr<const uint8_t> bytes, size_t size, ModelAsset& asset, ModelData& out) {
   if (size > kMaxAssetBytes) return {LoadStatus::UnsupportedModel, "accessory is larger than 64 MB", {}};
-  return loadModel(bytes, size, {}, out);
+  LoadResult parsed = parseModel(std::move(bytes), size, asset);
+  return parsed.status == LoadStatus::Ok ? bindModel(asset, {}, {}, {}, out) : parsed;
 }
 
 Session::Session(uint64_t seed, std::function<void(int)> release)
@@ -40,6 +46,8 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   description_ = std::move(description);
   description_.fit.height = data.frame.height;
   controller_.setModel(data.caps, description_.config);
+  expressions_ = data.expressions;
+  std::fill(std::begin(weights_), std::end(weights_), 0.0f);
   attachments_.setCharacter(description_.fit);
   anchorNames_ = namesOf(data.anchors);
   std::vector<Warning> warnings;
@@ -59,9 +67,7 @@ bool Session::hasMeasurement(const std::string& name) const {
 }
 
 int Session::addAsset(AssetDefaults defaults, const ModelData& data, bool held) {
-  int handle = attachments_.addAsset(std::move(defaults), data.frame.lo, data.frame.hi, held);
-  if (handle) assets_.push_back({handle, data.materials});
-  return handle;
+  return attachments_.addAsset(std::move(defaults), data.frame.lo, data.frame.hi, held, data.materials);
 }
 
 void Session::holdAsset(int handle, bool held) {
@@ -72,13 +78,6 @@ void Session::holdAsset(int handle, bool held) {
 void Session::dropLeaving(int handle) {
   attachments_.dropLeaving(handle);
   sync();
-}
-
-const std::vector<std::string>* Session::assetMaterials(int handle) const {
-  for (const Asset& a : assets_) {
-    if (a.handle == handle) return &a.materials;
-  }
-  return nullptr;
 }
 
 AttachStatus Session::attach(int id, const AttachSpec& spec) {
@@ -129,6 +128,13 @@ void Session::resetBehavior(Activity activity) {
   retarget();
 }
 
+bool Session::setExpression(int face, std::optional<float> weight) {
+  if (!supportsExpression(face)) return false;
+  if (face < kFaceCount) return controller_.setExpression(face, weight);
+  weights_[face] = weight.value_or(0.0f);
+  return true;
+}
+
 void Session::setActivity(Activity activity) {
   controller_.setActivity(activity);
   sync();
@@ -169,6 +175,7 @@ RenderSnapshot Session::snapshot() const {
   s.frameNo = frameNo_;
   s.modelGeneration = generation_;
   s.root = rootMatrix(pose, frame_);
+  std::copy(std::begin(weights_), std::end(weights_), s.face);
   std::copy(std::begin(pose.face), std::end(pose.face), s.face);
   s.items = attachments_.renderItems(pose, frame_);
   s.extent = extent_;
@@ -184,7 +191,6 @@ void Session::sync() {
     attachments_.setBehaviorAttachments(controller_.behaviorAccessories());
   }
   for (int handle : attachments_.collect(controller_.behaviorSlots())) {
-    std::erase_if(assets_, [&](const Asset& a) { return a.handle == handle; });
     if (release_) release_(handle);
   }
 }

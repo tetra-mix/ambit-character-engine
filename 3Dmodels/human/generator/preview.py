@@ -71,7 +71,6 @@ def ordered(slot):
 
 
 HAIR_BOX = (0.18, 0.38, 0.82, 0.86)
-FACE_BOX = (0.17, 0.42, 0.83, 0.93)  # the part of a bald head below the forehead
 
 
 def sheets():
@@ -89,9 +88,9 @@ def sheets():
     yield "nose", ("鼻（正面・ななめ）", 4, HAIR_BOX, [(t, [(part_look("nose", i), o, 0) for o in ({}, turned)]) for i, t in ordered("nose")])
     bald = {**BASE, "hair": None}
     yield "faces", ("顔の形（髪なし・髪あり）", 4, None, [(f[0], [(face_look(k, bald), {}, 0), (face_look(k), {}, 0)]) for k, f in looks.FACES.items()])
-    for key, title, slot in (("Skin", "肌の色", None), ("Hair", "髪の色", "hair-wavy"), ("Iris", "瞳の色", None)):
-        parts = {**BASE, "hair": slot or BASE["hair"]} if key != "Iris" else {**BASE, "hair": None}
-        yield f"color-{key.lower()}", (title, 5, FACE_BOX if key == "Iris" else None, [(c[0], [(face_look("standard", parts, {key: k}), {}, 0)]) for k, c in looks.COLORS[key].items()])
+    for key, title, slot in (("Skin", "肌の色", None), ("Hair", "髪の色", "hair-long"), ("Iris", "瞳の色", None)):
+        parts = {**BASE, "hair": slot or BASE["hair"]} if key != "Iris" else {**BASE, "eyes": "eyes-ring"}
+        yield f"color-{key.lower()}", (title, 5, HAIR_BOX if key == "Iris" else None, [(c[0], [(face_look("standard", parts, {key: k}), {}, 0)]) for k, c in looks.COLORS[key].items()])
     yield "characters", ("組み合わせの例", 4, None, [(c[0], [(sample(c), dict(turn=t), 0) for t in (0, -38)]) for c in looks.CHARACTERS.values()])
     wear = [("glasses", "めがね"), ("hat", "ぼうし"), ("headphones", "ヘッドホン")]
     people = ["haru", "hina", "sora", "amara", "yuki", "anne"]

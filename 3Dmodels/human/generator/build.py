@@ -271,7 +271,7 @@ def build_manifests():
     }
     write_json(ROOT / "human" / "character.json", dict(
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
-        config=dict(version=5, expressions={k: [] for k in MOODS}, anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
+        config=dict(version=5, expressions={k: [] for k in MOODS}, overrideBlink=list(MOODS), anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
                     # The hat covers the skull down to the height where hair parts are cut.
                     accessoryOverrides=dict(hat=dict(scale=[2.0, 1.2, 2.0]), headphones=dict(scale=[0.89, 1.13, 1.0])))))
@@ -295,6 +295,14 @@ def build_manifests():
             morphs={key(k): v for k, v in looks.FACES[shape_id][1].items()}, materials=materials, accessories={}))
 
 
+def update_catalog():
+    """List the parts that are there now, in the order of the generator."""
+    catalog = json.loads((ROOT / "catalog.json").read_text())
+    names = [f"{slot}-{style}" for slot, style in jobs() if slot != "head"]
+    catalog["parts"] = {n: f"parts/{n}/part.json" for n in names if (ROOT / "parts" / n / "part.json").exists()}
+    write_json(ROOT / "catalog.json", catalog)
+
+
 def jobs():
     yield "head", None
     for slot, styles in (("hair", hair.STYLES), ("eyes", face.eyes()), ("brows", face.brows()), ("mouth", face.mouths()),
@@ -309,6 +317,7 @@ def main(only):
     with ProcessPoolExecutor(4) as pool:
         for name, triangles, size in pool.map(build, todo):
             print(f"{name:24} {triangles:6} triangles {size / 1024:7.0f} KiB", flush=True)
+    update_catalog()
 
 
 if __name__ == "__main__":

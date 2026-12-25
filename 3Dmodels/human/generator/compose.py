@@ -95,6 +95,7 @@ def compose(folder, look, turn=0.0, wear=None, pose=None):
     config["measurements"] = {k: v * ratio for k, v in config["measurements"].items()}
     for anchor in config["anchors"].values():
         anchor["node"] = "Root"
+    config.pop("overrideBlink")
     config.update(version=4, expressions=expressions)
     package = dict(packageVersion=1, kind="character", id=folder.name, model="./model.glb", license="CC0-1.0",
                    config=config)

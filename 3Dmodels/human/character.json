@@ -13,6 +13,11 @@
       "surprise": [],
       "worry": []
     },
+    "overrideBlink": [
+      "smile",
+      "surprise",
+      "worry"
+    ],
     "anchors": {
       "head": {
         "node": "Head",

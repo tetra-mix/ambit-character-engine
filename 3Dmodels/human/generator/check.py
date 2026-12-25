@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -95,6 +96,14 @@ def main(validator=None, only=""):
                 if report.returncode or report.stdout.strip():
                     problems += 1
                     print(name, report.stdout, report.stderr)
+        manifests = [ROOT / "human" / "character.json", *(f / "part.json" for f in folders)]
+        judge = lambda path: subprocess.run(["node", validator, path, *(["--against", manifests[0]] if path != manifests[0] else [])], capture_output=True, text=True)
+        with ThreadPoolExecutor(4) as pool:
+            for path, report in zip(manifests, pool.map(judge, manifests)):
+                if report.returncode or report.stdout.strip():
+                    problems += 1
+                    print(path.parent.name, report.stdout, report.stderr)
+        print(f"{len(manifests)} manifests validated")
         print(f"{len(looks.CHARACTERS)} sample characters validated")
     return problems
 

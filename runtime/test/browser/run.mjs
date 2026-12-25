@@ -310,7 +310,7 @@ test('stage 5: the boy comes back after the WebGL context is lost and restored',
 test('without gestures the character only moves when it is told to', async page => {
   await page.evaluate(async pkg => {
     await make('a', { package: pkg,
-      behaviors: { None: { idle: { selection: 'random', interval: [100, 100], animations: [{ animation: 'LookAround' }] } } } })
+      behaviors: { None: { idle: { selection: 'random', interval: [100, 100], animations: [{ animation: 'LittleHop' }] } } } })
     a.setGestures(false)
   }, BOY_PACKAGE)
   const moved = async () => {
@@ -318,8 +318,7 @@ test('without gestures the character only moves when it is told to', async page 
     let most = 0
     for (let i = 0; i < 6; i++) {
       await sleep(250)
-      const { changedLeft, changedRight } = await analyze(page, start, await shot(page))
-      most = Math.max(most, changedLeft + changedRight)
+      most = Math.max(most, (await analyze(page, start, await shot(page))).silhouetteDiff)
     }
     return most
   }
@@ -327,8 +326,9 @@ test('without gestures the character only moves when it is told to', async page 
   await page.evaluate(() => a.setGestures(true))
   await sleep(500)
   const withThem = await moved()
-  assert.ok(withThem > without * 2, `${withThem} pixels changed with gestures, ${without} without`)
-  return `${withThem} pixels changed with gestures, ${without} without`
+  const report = `the outline moves over ${(withThem * 100).toFixed(1)}% with gestures, ${(without * 100).toFixed(1)}% without`
+  assert.ok(withThem > without * 3, report)
+  return report
 })
 
 test('contract: invalid arguments throw without breaking the character', async page => {

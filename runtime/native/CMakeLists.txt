@@ -59,6 +59,8 @@ if(NOT AMBIT_EXAMPLES)
   return()
 endif()
 enable_testing()
+# CMake looks into a library to see that macOS needs this, but there is no library yet when it does.
+set(CMAKE_BUILD_RPATH ${target_dir}/release)
 
 # Hosts in C that know nothing but the headers and the library.
 function(add_c_test test)

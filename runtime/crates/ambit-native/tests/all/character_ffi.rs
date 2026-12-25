@@ -152,7 +152,7 @@ fn the_names_of_the_header_have_the_numbers_of_the_core() {
     let header = include_str!("../../include/ambit.h");
     let number = |name: String| {
         let start = header.find(&format!("  {name} = ")).unwrap_or_else(|| panic!("no {name}")) + name.len() + 5;
-        header[start..].split([',', '\n']).next().unwrap().parse::<usize>().unwrap()
+        header[start..].split([',', '\n']).next().unwrap().trim().parse::<usize>().unwrap()
     };
     // LeanInToRead is LEAN_IN_TO_READ, and TakeABow is TAKE_A_BOW.
     let screaming = |name: &str| {

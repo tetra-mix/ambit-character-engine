@@ -67,6 +67,14 @@ pub struct Mesh {
     looks: Vec<PrimitiveLook>,
 }
 
+impl Drop for Mesh {
+    /** In a browser the memory would otherwise wait for the garbage collector. */
+    fn drop(&mut self) {
+        self.vertices.destroy();
+        self.indices.destroy();
+    }
+}
+
 impl MeshRef for &Mesh {
     fn looks(&self) -> &[PrimitiveLook] {
         &self.looks
@@ -78,6 +86,13 @@ struct Targets {
     size: wgpu::Extent3d,
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
+}
+
+impl Drop for Targets {
+    fn drop(&mut self) {
+        self.color.texture().destroy();
+        self.depth.texture().destroy();
+    }
 }
 
 pub struct Renderer {

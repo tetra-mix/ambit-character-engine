@@ -91,7 +91,6 @@ interface Request {
 export interface Host {
   alive(): void
   destroyed(): boolean
-  lost(): boolean
   changed(): void
   warn(code: WarningCode, message: string): void
   fetchBytes(url: string, signal: AbortSignal, within?: URL): Promise<ArrayBuffer>
@@ -598,10 +597,6 @@ export class Accessories implements AccessoryController {
     const out = this.runtime.loadAsset(bytes, key, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
       toArray(t), defaults.fit ?? null, defaults.covers ?? [], held)
     if (!out.ok) throw new CharacterError(out.code, out.message)
-    if (!out.uploaded && !this.host.lost()) {
-      this.runtime.holdAsset(out.handle, false)
-      throw new CharacterError('WEBGL_UNAVAILABLE', 'the accessory could not be uploaded to the GPU')
-    }
     return out.handle
   }
 }

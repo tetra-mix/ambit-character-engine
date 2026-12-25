@@ -21,7 +21,6 @@ export interface Ready { worn: WornParts; warnings: Warning[] }
 
 export interface Host {
   alive(): void
-  lost(): boolean
   changed(): void
   warn(code: WarningCode, message: string): void
 }
@@ -198,7 +197,7 @@ export class Appearance implements AppearanceController {
       shape: Object.entries(custom.morphs).map(([key, def]) => [def.target, morphs[key]]),
       colors: Object.entries(materials).map(([key, o]) => [custom.materials[key].material, encodeMaterial(o)]),
       measurements,
-    }, this.host.lost())
+    })
     if (!out.ok) throw new CharacterError(out.code, out.message)
     this.#worn = worn
     this.#style = { morphs, materials }

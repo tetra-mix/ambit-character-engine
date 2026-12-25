@@ -29,17 +29,17 @@
   ],
   "scripts": {
     "build": "npm run build:wasm && npm run build:ts",
-    "build:wasm": "emcmake cmake -S cpp -B build/wasm -DCMAKE_BUILD_TYPE=Release && cmake --build build/wasm && mkdir -p dist && cp build/wasm/runtime.mjs build/wasm/runtime.wasm dist/",
+    "build:wasm": "cargo run --package build-web",
     "build:ts": "tsc -p tsconfig.json",
     "test": "npm run test:native && npm run test:unit && npm run test:browser",
-    "test:native": "cmake -S cpp -B build/native && cmake --build build/native && build/native/ace_tests",
+    "test:native": "cargo test --workspace --exclude ambit-web",
     "test:unit": "node --test test/unit/*.test.mjs",
-    "test:parity": "emcmake cmake -S cpp -B build/parity -DCMAKE_BUILD_TYPE=Release -DACE_PARITY=ON && cmake --build build/parity --target parity_trace && node test/parity/compare.mjs",
     "test:browser": "node test/browser/run.mjs",
     "example": "node test/browser/serve.mjs",
     "prepublishOnly": "npm run build && npm run test:unit"
   },
   "devDependencies": {
+    "binaryen": "^134.0.0",
     "puppeteer-core": "^24.0.0",
     "typescript": "^7.1.2"
   },

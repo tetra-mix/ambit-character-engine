@@ -1,0 +1,12 @@
+[package]
+name = "build-web"
+description = "Builds ambit-web into dist/, for npm run build:wasm."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Cargo.lock keeps it at the version of wasm-bindgen, which it has to match.
+wasm-bindgen-cli-support = "=0.2.131"

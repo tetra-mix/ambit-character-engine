@@ -12,20 +12,63 @@ const ACC = '/3Dmodels/accessories/'
 const output = new URL('./output/', import.meta.url)
 mkdirSync(output, { recursive: true })
 
+// GPU=webgpu draws with WebGPU. SHARD=1/3 runs the first third of the tests.
+const gpu = process.env.GPU ?? 'webgl'
 const server = await serve()
 const base = `http://127.0.0.1:${server.address().port}`
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
-  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    ...gpu === 'webgpu' ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader'] : []],
 })
 
 const sleep = ms => new Promise(done => setTimeout(done, ms))
+
+/** Runs in the page. Adds loseGpu(), restoreGpu() and countBuffers(), which gives a function that tells how many buffers were added. */
+function useGpu(gpu) {
+  let live = 0
+  window.countBuffers = () => {
+    const before = live
+    return () => live - before
+  }
+  if (gpu === 'webgl') {
+    delete Navigator.prototype.gpu
+    const { createBuffer, deleteBuffer } = WebGL2RenderingContext.prototype
+    WebGL2RenderingContext.prototype.createBuffer = function () { live++; return createBuffer.call(this) }
+    WebGL2RenderingContext.prototype.deleteBuffer = function (x) { live--; deleteBuffer.call(this, x) }
+    let ext
+    window.loseGpu = () => {
+      ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
+      ext.loseContext()
+    }
+    window.restoreGpu = () => ext.restoreContext()
+    return
+  }
+  const { createBuffer, destroy } = GPUDevice.prototype
+  const { destroy: destroyBuffer } = GPUBuffer.prototype
+  GPUDevice.prototype.createBuffer = function (o) { live++; return createBuffer.call(this, o) }
+  GPUBuffer.prototype.destroy = function () { live--; destroyBuffer.call(this) }
+  const { requestDevice } = GPUAdapter.prototype
+  let device
+  let available = Promise.resolve()
+  let restore
+  GPUAdapter.prototype.requestDevice = async function (o) {
+    await available
+    return device = await requestDevice.call(this, o)
+  }
+  window.loseGpu = () => {
+    available = new Promise(done => { restore = done })
+    destroy.call(device)
+  }
+  window.restoreGpu = () => restore()
+}
 
 async function openPage() {
   const page = await browser.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.setViewport({ width: 512, height: 1024, deviceScaleFactor: 1 })
+  await page.evaluateOnNewDocument(useGpu, gpu)
   await page.goto(`${base}/runtime/test/browser/fixture.html`)
   await page.waitForFunction('window.ready')
   await page.evaluate(() => {
@@ -253,10 +296,9 @@ test('stage 5: calling destroy, stop or loadModel from a listener is safe', asyn
 test('stage 5: the boy comes back after the WebGL context is lost and restored', async page => {
   await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   await page.evaluate(async () => {
-    const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
-    ext.loseContext()
+    loseGpu()
     await new Promise(r => setTimeout(r, 200))
-    ext.restoreContext()
+    restoreGpu()
   })
   await sleep(1000)
   const after = await analyze(page, await shot(page))
@@ -425,10 +467,9 @@ test('v0.2: accessories come back after the WebGL context is restored', async pa
   await sleep(200)
   const before = await shot(page)
   await page.evaluate(async () => {
-    const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
-    ext.loseContext()
+    loseGpu()
     await new Promise(r => setTimeout(r, 200))
-    ext.restoreContext()
+    restoreGpu()
   })
   await sleep(1000)
   const diff = await analyze(page, before, await shot(page))
@@ -853,8 +894,11 @@ async function greenBox(page, b64) {
 
 test('v0.4: a hat with dynamics trails the motion and comes back to rest where a hat without them is', async page => {
   const codes = await page.evaluate(async o => {
-    await make('a', o)
-    await make('b', o)
+    // Both breathe in step, so that only the hats can differ.
+    await make('a', { ...o, autoPlay: false })
+    await make('b', { ...o, autoPlay: false })
+    a.resume()
+    b.resume()
     const green = { Hat: { color: '#00FF00' }, Band: { color: '#00FF00' } }
     const loose = { frequency: 1, dampingRatio: 0.3, maxOffset: 0.2, maxAngle: 45 }
     await a.accessories.equip('headwear', { asset: 'hat', materials: green, dynamics: loose })
@@ -1023,10 +1067,9 @@ test('config 5: an expression with a name of its own is drawn, comes back after 
   const changed = await analyze(page, rest, wonder)
   assert.ok(changed.changedLeft > 50 && changed.changedRight === 0, `changed ${changed.changedLeft} left, ${changed.changedRight} right`)
   await page.evaluate(async () => {
-    const lost = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
-    lost.loseContext()
+    loseGpu()
     await new Promise(done => setTimeout(done, 100))
-    lost.restoreContext()
+    restoreGpu()
   })
   await sleep(300)
   assert.ok(await shot(page) === wonder, 'the same picture after the context loss')
@@ -1324,12 +1367,11 @@ test('appearance: it survives a lost context, also when it changes meanwhile, an
   await page.evaluate(async () => {
     a.appearance.setMorph('faceWidth', 0)
     await a.appearance.setPart('hair', 'hair-cap')
-    const ext = document.getElementById('a').getContext('webgl2').getExtension('WEBGL_lose_context')
-    ext.loseContext()
+    loseGpu()
     await new Promise(done => setTimeout(done, 50))
     a.appearance.setMorph('faceWidth', 1)
     await a.appearance.setPart('hair', 'hair-tall')
-    ext.restoreContext()
+    restoreGpu()
     await new Promise(done => setTimeout(done, 200))
   })
   await still(page)
@@ -1347,19 +1389,18 @@ test('appearance: it survives a lost context, also when it changes meanwhile, an
 test('appearance: dragging a morph many times stays fast and does not leak meshes', async page => {
   const ms = await page.evaluate(async (pkg, catalog) => {
     await make('a', { package: pkg, catalog })
-    const gl = document.getElementById('a').getContext('webgl2')
-    const live = new Set()
-    const { createBuffer, deleteBuffer } = gl
-    gl.createBuffer = () => { const x = createBuffer.call(gl); live.add(x); return x }
-    gl.deleteBuffer = x => { live.delete(x); deleteBuffer.call(gl, x) }
     a.appearance.setMorph('faceWidth', 0.01)
-    const count = live.size
+    const added = countBuffers()
     const start = performance.now()
     for (let i = 1; i <= 50; i++) a.appearance.setMorph('faceWidth', i / 50)
-    window.leaked = live.size - count
-    return (performance.now() - start) / 50
+    const ms = (performance.now() - start) / 50
+    // The GPU lets go of a mesh with the next picture.
+    await new Promise(done => setTimeout(done, 300))
+    window.leaked = added()
+    return ms
   }, DOLL, CATALOG)
-  assert.equal(await page.evaluate(() => leaked), 0)
+  // Buffers that only carry data to the GPU come and go.
+  assert.ok(await page.evaluate(() => leaked) <= 0)
   return `${ms.toFixed(1)} ms each`
 })
 
@@ -1383,7 +1424,8 @@ test('appearance: the session and the element take it as state', async page => {
 })
 
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
-const selected = tests.filter(t => !only || only.test(t.name))
+const [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number)
+const selected = tests.filter(t => !only || only.test(t.name)).filter((_, i) => i % shards === shard - 1)
 for (const { name, fn } of selected) {
   const page = await openPage()
   try {

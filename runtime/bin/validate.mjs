@@ -34,7 +34,7 @@ try {
 }
 
 const isWeb = path => /^https?:/i.test(path)
-const WASM = new URL('../dist/runtime.wasm', import.meta.url).href
+const WASM = new URL('../dist/webgpu_bg.wasm', import.meta.url).href
 const under = (path, directory) => path.startsWith(directory.endsWith(sep) ? directory : directory + sep)
 
 // With --local-only, each input can only read files that really are in its own directory.

@@ -63,9 +63,11 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | `cpp/core` | 活動状態・チャンネル・割り込み・55 動作の曲線・Pose の合成（v0.1 §2、v0.3 §4〜§6）、Behavior の定義と実行（v0.2 §5〜§8）、Profile と Interaction の反応・追従（v0.3 §7・§8）。WebGL に依存しない |
 | `cpp/attachment` | Asset の寿命、Base と Behavior の 2 層、Rigid・Deform の変換、出現の演出（v0.2 §12〜§16）。WebGL に依存しない |
 | `cpp/model` | cgltf による GLB の検査と解析、モーフの割り当て、Anchor の解決、境界箱 |
-| `cpp/render` | WebGL2 への転送と描画。不透明の後に半透明を描く |
+| `cpp/render` | `draw_list` が、何をどの順に描くかを決める（GPU に依存しない）。`renderer` は WebGL2、`sokol_renderer` は Metal・Direct3D 11・OpenGL への転送と描画 |
 | `cpp/session` | 上の 3 つをまとめた 1 体分の状態。更新の順序、Asset の台帳、画面に収める範囲、描画に渡す値。WebGL に依存しない |
 | `cpp/wasm` | TypeScript から呼ぶ C 関数。`Session` に WebGL2 の資源を足したもの |
+| `cpp/scene` | 複数の個体と、その間で共有するメッシュ。GPU の API に依存しない。今はネイティブだけが使う |
+| `cpp/package`・`cpp/surface` | ネイティブ用。パッケージとカタログの読み込み、描画先（[設計](../docs/native/Design.md)） |
 | `cpp/api` | ブラウザ以外から使う C の関数（[C ライブラリ](native/README.md)） |
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
 | `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |

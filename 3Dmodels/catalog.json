@@ -1,0 +1,10 @@
+{
+  "catalogVersion": 1,
+  "characters": ["boy/character.json", "test/round/character.json", "test/wide/character.json"],
+  "accessories": [
+    "accessories/glasses/accessory.json",
+    "accessories/sunglasses/accessory.json",
+    "accessories/hat/accessory.json",
+    "accessories/headphones/accessory.json"
+  ]
+}

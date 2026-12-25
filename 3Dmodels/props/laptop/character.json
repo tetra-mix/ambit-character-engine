@@ -1,0 +1,14 @@
+{
+  "packageVersion": 1,
+  "kind": "character",
+  "id": "laptop",
+  "name": "パソコン",
+  "model": "./model.glb",
+  "config": {
+    "version": 3,
+    "profile": {
+      "animationIntensity": 0
+    }
+  },
+  "license": "CC0-1.0"
+}

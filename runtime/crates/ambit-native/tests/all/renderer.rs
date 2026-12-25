@@ -159,6 +159,36 @@ fn two_characters_stay_in_their_rectangles_counted_from_the_top_left() {
 }
 
 #[test]
+fn props_are_drawn_beside_the_characters_and_do_not_move_by_themselves() {
+    let s = Stage::new(400, 100);
+    ok(s.load(1, 1, "human-v1"));
+    ok(s.load(2, 1, "human-v1"));
+    let props = ["ball", "book", "laptop", "magnifier"];
+    for (actor, id) in (3..).zip(props) {
+        ok(s.load(actor, 1, id));
+        ok(s.apply(actor, GESTURES, "off", ""));
+    }
+    let places: Vec<_> = (3..7).map(|actor| at(actor, 100 * (actor as i32 - 3), 0, 100)).collect();
+    // Until they have stopped to breathe.
+    (0..20).for_each(|_| ok(s.frame(&places, 0.1)));
+    let first = s.picture(&places, 0.0);
+    assert!((0..4).all(|i| first.covered_in(100 * i..100 * (i + 1), 0..100) > 1000));
+    assert_eq!((0..60).map(|_| first.different(&s.picture(&places, 0.1))).max(), Some(0));
+    // One looks through the lens, and the rest is solid.
+    let glass = first.pixels().filter(|c| (40..200).contains(&c[3])).count();
+    assert!(glass > 1000, "{glass}");
+    let all: Vec<_> = [at(1, 0, 0, 100), at(2, 50, 0, 100)].into_iter().chain(places).collect();
+    ok(s.frame(&all, 0.0));
+    assert_eq!(s.frame(&vec![all[0]; 9], 0.0), INVALID);
+    // A ball that has rolled for a quarter of a turn looks as before.
+    ok(s.bend(3, 45.0, 1.0));
+    let ball = [at(3, 0, 0, 100)];
+    let right = s.picture(&ball, 0.0);
+    ok(s.bend(3, -45.0, 1.0));
+    assert!(right.different(&s.picture(&ball, 0.0)) < 60);
+}
+
+#[test]
 fn a_placement_can_reach_over_the_edge() {
     let s = Stage::new(200, 200);
     ok(s.load(1, 1, "soft-boy"));

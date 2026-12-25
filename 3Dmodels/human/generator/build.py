@@ -88,6 +88,16 @@ def build_head():
     return nodes
 
 
+def build_marks():
+    """What only expressions show. It belongs to the head, so that every face has it, with or without a mouth of its own."""
+    nodes = []
+    # A node for each expression, so that none carries the targets of the others.
+    for pieces, *where in ((face.expression_mouths(), (0, shape.MOUTH_Y), ((1, ""),)), (face.tears(), shape.EYE, LR), (face.blush(), shape.CHEEK, LR)):
+        for name in dict.fromkeys(name for p in pieces for name in p[5]):
+            nodes += place([p for p in pieces if name in p[5]], *where, f"{name}.", *([eye_moves] if "Tear" in {p[0] for p in pieces} else []))
+    return nodes
+
+
 # Flat parts --------------------------------------------------------------------------
 
 
@@ -125,7 +135,7 @@ def place(pieces, origin, sides, prefix="", moves=lambda side, centre: {}):
                     move[name] = shape.lay(*(centre + to * [side, 1]).T, up) - rest
                 position.append(rest)
                 faces.append((f if side > 0 else f[:, ::-1]) + base)
-                shades.append(np.ones(len(xy)) if shade is None else shade)
+                shades.append(np.ones((len(xy), 3)) if shade is None else np.broadcast_to(np.reshape(shade, (len(xy), -1)), (len(xy), 3)))
                 for k, v in move.items():
                     targets.setdefault(k, {})[len(position) - 1] = v
                 base += len(xy)
@@ -158,12 +168,35 @@ def bind(nodes, target, left, right):
     return {key: [dict(node=n["name"], target=target) for n in nodes if n["name"].endswith(s)] for key, s in ((left, ".L"), (right, ".R"))}
 
 
-MOODS = dict(smile="Smile", surprise="Surprise", worry="Worry")
+# The expressions that shape the eyes, and those that go with any of them.
+EYES = dict(smile="Smile", surprise="Surprise", worry="Worry", sparkle="Sparkle", proud="Proud", scared="Scared", sly="Sly",
+            drowsy="Drowsy", pout="Pout", flat="Flat", teary="Teary", yawn="Yawn")
+MOODS = {**EYES, "blush": "Blush", "munch": "Munch"}
+# How far the cheeks come out.
+PUFFS = dict(Pout=1.0, Munch=0.6)
 
 
 def bind_moods(nodes):
     """Expressions of the family itself, which move both sides."""
-    return {key: [dict(node=n["name"], target=target) for n in nodes if target in n["targets"]] for key, target in MOODS.items()}
+    bound = {key: [dict(node=n["name"], target=target) for n in nodes if target in n["targets"]] for key, target in MOODS.items()}
+    return {key: nodes for key, nodes in bound.items() if nodes}
+
+
+def full_cheeks(p):
+    """Cheeks full of air or food. Below the eyes, which stay where they are."""
+    x, y, z = p.T
+    k = shape.bell((np.abs(x) - 0.74) / 0.22) * shape.bell((y + 0.66) / 0.2) * shape.smooth(-0.2, 0.4, z)
+    return np.stack([0.09 * np.sign(x) * k, 0 * k, 0.04 * k], 1)
+
+
+def puff(nodes, block=False):
+    """Lets the skin come out, and what is on it. With `block` a node moves as one."""
+    for node in nodes:
+        p = node["position"]
+        d = np.repeat(full_cheeks(p.mean(0)[None]), len(p), 0) if block else full_cheeks(p)
+        for name, much in PUFFS.items():
+            node["targets"][name] = much * d
+    return nodes
 
 
 # Hair --------------------------------------------------------------------------------
@@ -215,7 +248,8 @@ def build(job):
         return build_accessory(style)
     extra, colors = {}, {}
     if slot == "head":
-        nodes, title = build_head(), None
+        head, *ears = build_head()
+        nodes, title = [*puff([head]), *ears, *build_marks()], None
         path = ROOT / "human"
     else:
         path = ROOT / "parts" / f"{slot}-{style}"
@@ -235,14 +269,15 @@ def build(job):
             extra["expressions"] = bind(nodes, "BrowUp", "browLeft", "browRight") | bind_moods(nodes)
         elif slot == "mouth":
             title, pieces = face.mouths()[style]
-            nodes = place(pieces, (0, shape.MOUTH_Y), ((1, ""),), "Mouth.")
+            nodes = place(face.put_away(pieces), (0, shape.MOUTH_Y), ((1, ""),), "Mouth.")
             extra["expressions"] = bind_moods(nodes)
         elif slot == "nose":
             title, pieces = face.noses()[style]
             nodes = place(pieces, (0, shape.NOSE_Y), ((1, ""),), "Nose.")
         else:
             title, pieces = face.cheeks()[style]
-            nodes = place(pieces, shape.CHEEK, LR, "Cheek.")
+            nodes = puff(place(pieces, shape.CHEEK, LR, "Cheek."))
+            extra["expressions"] = bind_moods(nodes)
     path.mkdir(parents=True, exist_ok=True)
     glb.write(path / "model.glb", nodes, colors)
     if slot != "head":
@@ -324,6 +359,7 @@ def build_manifests():
     nodes = build_head()
     p = np.concatenate([n["position"] for n in nodes])
     skull = nodes[0]
+    moods = {key: [] for key in MOODS} | bind_moods([*puff([skull]), *build_marks()])
     height = float(np.ptp(p[:, 1]))
 
     def sizes(target=None):
@@ -336,7 +372,7 @@ def build_manifests():
     neutral = sizes()
     write_json(ROOT / "human" / "character.json", dict(
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
-        config=dict(version=5, expressions={k: [] for k in MOODS}, overrideBlink=list(MOODS), anchors={k: dict(node="Head", position=v) for k, v in anchors().items()},
+        config=dict(version=5, expressions=moods, overrideBlink=list(EYES), anchors={k: dict(node="Head", position=v) for k, v in anchors().items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
                     # The hat covers the skull down to where hair is tucked.
                     accessoryOverrides=dict(hat=dict(scale=[2.0, 1.2, 2.0]), headphones=dict(scale=[0.89, 1.13, 1.0])))))

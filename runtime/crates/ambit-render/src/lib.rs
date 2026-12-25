@@ -59,6 +59,13 @@ struct Range {
     count: u32,
 }
 
+impl Range {
+    /** How many morph targets a picture takes from the primitive. */
+    fn slots(&self) -> usize {
+        self.morphs.len().min(MAX_MORPHS)
+    }
+}
+
 /** A model on the GPU. Its memory is freed when the last reference goes. */
 pub struct Mesh {
     vertices: wgpu::Buffer,
@@ -215,7 +222,7 @@ impl Renderer {
         for (view, ..) in &seen {
             for (blend, calls) in [(false, &view.opaque), (true, &view.blended)] {
                 for call in calls {
-                    self.prepare(call.mesh.ranges[call.primitive].morphs.len(), blend);
+                    self.prepare(call.mesh.ranges[call.primitive].slots(), blend);
                 }
             }
         }
@@ -247,7 +254,7 @@ impl Renderer {
                 for (blend, calls) in [(false, &view.opaque), (true, &view.blended)] {
                     for call in calls {
                         pass.set_bind_group(0, group, &[offset]);
-                        self.draw_primitive(&mut pass, call.mesh, call.primitive, blend);
+                        self.draw_primitive(&mut pass, call, blend);
                         offset += UNIFORM_STEP as u32;
                     }
                 }
@@ -258,13 +265,15 @@ impl Renderer {
         self.check()
     }
 
-    fn draw_primitive(&self, pass: &mut wgpu::RenderPass, mesh: &Mesh, primitive: usize, blend: bool) {
-        let range = &mesh.ranges[primitive];
-        let Some(pipeline) = &self.pipelines[range.morphs.len()][usize::from(blend)] else { return };
+    fn draw_primitive(&self, pass: &mut wgpu::RenderPass, call: &DrawCall<&Mesh>, blend: bool) {
+        let mesh = call.mesh;
+        let range = &mesh.ranges[call.primitive];
+        let Some(pipeline) = &self.pipelines[range.slots()][usize::from(blend)] else { return };
         pass.set_pipeline(pipeline);
         pass.set_vertex_buffer(0, mesh.vertices.slice(range.vertices..));
-        for m in 0..MAX_MORPHS {
-            let offsets = range.morphs.get(m).map_or(self.zeros.slice(..), |&at| mesh.vertices.slice(at..));
+        for (m, &morph) in call.morphs.iter().enumerate() {
+            let used = m < range.slots();
+            let offsets = if used { mesh.vertices.slice(range.morphs[morph]..) } else { self.zeros.slice(..) };
             pass.set_vertex_buffer(m as u32 + 1, offsets);
         }
         pass.set_index_buffer(mesh.indices.slice(range.indices..), wgpu::IndexFormat::Uint32);

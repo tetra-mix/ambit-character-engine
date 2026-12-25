@@ -25,6 +25,66 @@
         "node": "Mouth.Mouth",
         "target": "Worry"
       }
+    ],
+    "sparkle": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Sparkle"
+      }
+    ],
+    "proud": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Proud"
+      }
+    ],
+    "scared": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Scared"
+      }
+    ],
+    "sly": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Sly"
+      }
+    ],
+    "drowsy": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Drowsy"
+      }
+    ],
+    "pout": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Pout"
+      }
+    ],
+    "flat": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Flat"
+      }
+    ],
+    "teary": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Teary"
+      }
+    ],
+    "yawn": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Yawn"
+      }
+    ],
+    "munch": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Munch"
+      }
     ]
   },
   "license": "CC0-1.0"

@@ -2,7 +2,7 @@ use ambit_core::appearance::{Cover, NamedColor, Part, PartDescription, Transitio
 use ambit_core::attachment::{AssetDefaults, AttachSpec, Fit};
 use ambit_core::behavior::{Definition, SlotAsset};
 use ambit_core::glam::{Mat4, Vec3, Vec4};
-use ambit_core::model::{AnchorSpec, Binding, ModelData};
+use ambit_core::model::{AnchorSpec, Binding, MAX_EXPRESSIONS, ModelData};
 use ambit_core::motion::{Activity, FACE_COUNT, Motion};
 use ambit_core::player::{Event, PlayResult};
 use ambit_core::session::{ModelDescription, Session, load_accessory};
@@ -257,6 +257,30 @@ impl MeshRef for Looks<'_> {
 }
 
 #[test]
+fn a_picture_takes_the_morph_targets_with_the_most_weight() {
+    let look = PrimitiveLook {
+        world: Mat4::IDENTITY,
+        base_color: Vec4::ONE,
+        roughness: 1.0,
+        blend: false,
+        material: None,
+        morph_face: vec![5, 4, 9, 8, 7, 6],
+    };
+    let looks = [look];
+    let mut face = [0.0; MAX_EXPRESSIONS];
+    let drawn = |face: &[f32; MAX_EXPRESSIONS]| {
+        let item = DrawItem { mesh: Looks(&looks), matrix: Mat4::IDENTITY, face: Some(face), materials: &[], hidden: &[] };
+        let call = &View::new(PixelRect::default(), Mat4::IDENTITY, &[item]).opaque[0];
+        (call.morphs, call.weights)
+    };
+    assert_eq!(drawn(&face), ([0, 1, 2, 3], [0.0; 4]));
+    face[6] = 1.0;
+    assert_eq!(drawn(&face), ([0, 1, 2, 5], [0.0, 0.0, 0.0, 1.0]));
+    (face[4], face[5], face[7], face[8]) = (0.1, 0.2, 0.3, 0.4);
+    assert_eq!(drawn(&face), ([0, 3, 4, 5], [0.2, 0.4, 0.3, 1.0]));
+}
+
+#[test]
 fn what_is_hidden_is_not_drawn_and_what_is_clear_is_drawn_later() {
     let look = |alpha| PrimitiveLook {
         world: Mat4::IDENTITY,
@@ -264,7 +288,7 @@ fn what_is_hidden_is_not_drawn_and_what_is_clear_is_drawn_later() {
         roughness: 1.0,
         blend: false,
         material: None,
-        morph_face: [None; 4],
+        morph_face: Vec::new(),
     };
     let looks = [look(1.0), look(1.0), look(1.0), look(0.5)];
     let item = DrawItem {

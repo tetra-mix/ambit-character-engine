@@ -81,6 +81,168 @@
         "node": "Glint.R",
         "target": "Worry"
       }
+    ],
+    "sparkle": [
+      {
+        "node": "EyeLine.L",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Sparkle"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Sparkle"
+      }
+    ],
+    "proud": [
+      {
+        "node": "EyeLine.L",
+        "target": "Proud"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Proud"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Proud"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Proud"
+      }
+    ],
+    "scared": [
+      {
+        "node": "EyeLine.L",
+        "target": "Scared"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Scared"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Scared"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Scared"
+      }
+    ],
+    "sly": [
+      {
+        "node": "EyeLine.L",
+        "target": "Sly"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Sly"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Sly"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Sly"
+      }
+    ],
+    "drowsy": [
+      {
+        "node": "EyeLine.L",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Drowsy"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Drowsy"
+      }
+    ],
+    "pout": [
+      {
+        "node": "EyeLine.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Pout"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Pout"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Pout"
+      }
+    ],
+    "flat": [
+      {
+        "node": "EyeLine.L",
+        "target": "Flat"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Flat"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Flat"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Flat"
+      }
+    ],
+    "teary": [
+      {
+        "node": "EyeLine.L",
+        "target": "Teary"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Teary"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Teary"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Teary"
+      }
+    ],
+    "yawn": [
+      {
+        "node": "EyeLine.L",
+        "target": "Yawn"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Yawn"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Yawn"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Yawn"
+      }
     ]
   },
   "license": "CC0-1.0"

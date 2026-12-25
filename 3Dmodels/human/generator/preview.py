@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import build
 import face
 import hair
 import looks
@@ -81,6 +82,8 @@ def sheets():
     yield "blink", ("まばたき（ふだん・半分・閉じる）", 4, HAIR_BOX, [(t, [(part_look("eyes", i), {}, b) for b in (0, 0.5, 1)]) for i, t in ordered("eyes")])
     moods = [({}, 0), ({}, 1), (dict(pose=dict(Smile=1)), 0), (dict(pose=dict(Surprise=1)), 0), (dict(pose=dict(Worry=1)), 0)]
     yield "moods", ("目の表情（ふだん・まばたき・にっこり・びっくり・困り顔）", 2, HAIR_BOX, [(t, [(part_look("eyes", i), o, b) for o, b in moods]) for i, t in ordered("eyes")])
+    names = [build.MOODS[k] for k in build.MOODS if k not in ("smile", "surprise", "worry")]
+    yield "expressions", ("ほかの表情", 1, HAIR_BOX, [(t, [(part_look("eyes", i), dict(pose={n: 1}), 0) for n in names]) for i, t in ordered("eyes")])
     for slot, title, style in (("brows", "眉", "center-part"), ("mouth", "口", "short")):
         looks_of = lambda i: {**part_look(slot, i), "parts": {**BASE, "hair": f"hair-{style}", slot: i}}
         yield slot, (f"{title}（ふだん・にっこり・びっくり・困り顔）", 3, HAIR_BOX, [(t, [(looks_of(i), o, 0) for o, b in moods if not b]) for i, t in ordered(slot)])

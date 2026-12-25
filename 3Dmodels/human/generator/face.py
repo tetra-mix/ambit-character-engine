@@ -52,10 +52,17 @@ class Eye:
 
     An eye only decides how a face looks at rest. The expressions are the same for all of them:
     Blink closes it, Smile makes an arch, Surprise opens it wide and Worry lowers the outer corner.
-    A primitive can have four bound targets, so these are all there can be.
+    The others are in LIDS, FOLDS and SIZES. A picture mixes four of them at most.
     """
 
     THICK = 0.044
+    # An upper lid comes down: how high it is in the middle, as a share of the half height, how much it rises
+    # towards the outer corner, and how far the lower lid is from the middle, or None.
+    LIDS = {"Drowsy": (0.0, -0.16, None), "Pout": (0.42, 0.5, None), "Flat": (0.12, 0.0, None), "Sly": (0.2, 0.42, 0.5)}
+    # The eye becomes a line.
+    FOLDS = {"Proud": lambda x: 0.03 - 0.075 * (1 - (x / 0.13) ** 2), "Yawn": lambda x: -0.01 - 0.3 * x - 1.6 * x**2}
+    # It opens, and gets this much larger.
+    SIZES = {"Sparkle": 1.16, "Teary": 1.1, "Scared": 0.56}
 
     def __init__(self, w=0.112, wide=None):
         """w: half-width when shut. wide: half-axes of a surprised eye that is a line or half shut at rest."""
@@ -77,10 +84,25 @@ class Eye:
         """Where a surprised eye takes a point near its edge."""
         return xy * [1.2, 1.16] + [0, 0.012]
 
+    def broad(self, least=0.108):
+        """How much wider a narrow eye gets in most expressions, which need room."""
+        return 1.0 if self.wide else max(1.0, least / self.width)
+
+    def lidded(self, xy, name, margin=0.0):
+        """Takes what is behind the lids to their edges."""
+        high, slope, low = self.LIDS[name]
+        half = self.wide[1] if self.wide else self.half
+        out = xy * [self.broad(), 1]
+        out[:, 1] = np.minimum(out[:, 1], high * half + slope * xy[:, 0] - margin)
+        if low is not None:
+            out[:, 1] = np.maximum(out[:, 1], -low * half + margin)
+        return out
+
     def fill(self, points, lift=0.006, material="Iris", centre=None, puff=0.004, shade=None, count=48, main=False, pupil=False):
         xy, h, f = patch(points, lift, centre, puff, count)
         if main:
             size = np.abs(xy).max(0)
+            self.width, self.half = size
             self.edge, self.slope = max(0.4 * xy[:, 1].max(), 0.04), 0.06 / size[0]
         centre = xy[0]
         k, angle = polar(xy, centre, count)
@@ -104,8 +126,18 @@ class Eye:
         worry[:, 1] = np.minimum(worry[:, 1], self.lid(xy[:, 0]) - (0 if main else 0.018))
         self.pieces.append((material, xy, h, f, None if shade is None else shade(xy), {
             "Blink": fold(self.shut, self.w, self.THICK), "Smile": fold(self.arch, 0.13, 0.056),
-            "Surprise": (wide, h + 0.008 * (h > 0)), "Worry": (worry, h + 0.004 * (h > 0))}))
+            "Surprise": (wide, h + 0.008 * (h > 0)), "Worry": (worry, h + 0.004 * (h > 0)),
+            **self.others(wide if self.wide and main else xy, h, 0 if main else 0.018),
+            **{name: fold(line, 0.13, 0.05) for name, line in self.FOLDS.items()}}))
+        if pupil:  # A large one, on which the light can be seen.
+            targets = self.pieces[-1][5]
+            targets.update({name: (xy * min(1.45, 0.092 / np.abs(xy[:, 0]).max()), targets[name][1]) for name in ("Sparkle", "Teary")})
         return self
+
+    def others(self, xy, h, margin=0.0):
+        up = h + 0.006 * (h > 0)
+        # Pouting brings the cheeks out, just under the eyes.
+        return {**{name: (self.lidded(xy, name, margin), up + 0.006 * (h > 0) * (name == "Pout")) for name in self.LIDS}, **{name: (xy * [size * (1 if name == "Scared" else self.broad()), size], up) for name, size in self.SIZES.items()}}
 
     def light(self, x, y, r, tall=1.0, lift=0.016, points=None, rest=1.0):
         """rest=0 hides it behind the line of an eye that is shut at rest."""
@@ -117,10 +149,29 @@ class Eye:
         if self.wide:
             a, b = self.wide
             targets["Surprise"] = [-0.18 * a, 0.4 * b] + (xy - [x, y]) * 0.39 * a / size, h + 0.016 * (h > 0)
+        at, own = (np.array([-0.18 * self.wide[0], 0.4 * self.wide[1]]), 0.36 * self.wide[0]) if self.wide else (np.array([x, y]), size)
+        near = (xy - [x, y]) / size
+        up = h + 0.012 * (h > 0)
+        for name, (high, slope, low) in self.LIDS.items():
+            half = self.wide[1] if self.wide else self.half
+            r = min(own, 0.034) * (0.8 if low else 1)
+            y0 = min(at[1], high * half + slope * at[0] - r - 0.022)
+            targets[name] = [at[0], y0 if low is None else max(y0, r + 0.02 - low * half)] + near * r, up + 0.006 * (h > 0) * (name == "Pout")
+        for name, size in self.SIZES.items():
+            targets[name] = at * size + near * own * size, up
+        # The first light of an eye turns into a star or gets large, whatever it was.
+        if not any(p[0] == "Glint" for p in self.pieces):
+            half = self.wide[1] if self.wide else self.half
+            width = self.wide[0] if self.wide else self.width * self.broad()
+            turn = np.arctan2(near[:, 1], near[:, 0])
+            k = np.abs(np.cos(2 * turn))
+            r = 0.92 * width
+            targets["Sparkle"] = [0, 0.25 * half] + near / np.maximum(np.hypot(*near.T).max(), 1e-9) * (r * (0.3 + 0.7 * k**3.5))[:, None], up
+            targets["Teary"] = [-0.1 * width, 0.38 * half] + near * 0.56 * width, up
         if not rest:
             xy = (xy - [x, y]) * 0.1 + self.pieces[0][1][len(self.pieces[0][1]) // 2]
             h = np.minimum(h, 0.003)
-            targets.update({k: (xy, h) for k in ("Blink", "Smile", "Worry")})
+            targets.update({k: (xy, h) for k in ("Blink", "Smile", "Worry", *self.FOLDS)})
         self.pieces.append((material, xy, h, f, shade, targets))
         return self
 
@@ -142,6 +193,16 @@ class Eye:
             a = np.radians(np.linspace(140, 40, 9))
             rx, ry = np.multiply(self.wide or (0.13, 0.172), 0.88)
             targets["Surprise"] = draw(np.stack([rx * np.cos(a), ry * np.sin(a)], 1), width * 0.8, 0.014)
+        half = self.wide[1] if self.wide else self.half
+        for name, fold in self.FOLDS.items():
+            targets[name] = draw(across(0.125, fold), 0.05 if main else 0.03, 0.02)
+        if main:
+            targets.update(self.others(targets["Surprise"][0], np.where(h > 0, h + 0.006, h)))
+        else:
+            for name, (high, slope, _) in self.LIDS.items():
+                targets[name] = draw(across(0.115, lambda x: high * half + slope * x + 0.006), width, 0.018)
+            for name, size in self.SIZES.items():
+                targets[name] = targets["Surprise"][0] * size, targets["Surprise"][1]
         targets.update({k: draw(p, width, 0.028 if k == "Blink" else 0.022) for k, p in (extra or {}).items()})
         self.pieces.append(("EyeLine", xy, h, f, None, targets))
         return self
@@ -157,7 +218,10 @@ class Eye:
             self.line(bent(a, b), width, 0.008, count=12, taper=(1, 0.45), extra={
                 "Blink": hang(self.shut, self.w * (0.92 - 0.3 * i), [0.045 - 0.012 * i, -0.04]),
                 "Smile": hang(self.arch, 0.112 - 0.022 * i, [0.055, 0.012 + 0.022 * i]),
-                "Surprise": bent(*opened), "Worry": bent(drop(a), drop(b))})
+                "Surprise": bent(*opened), "Worry": bent(drop(a), drop(b)),
+                **{name: hang(line, 0.118 - 0.03 * i, [0.045 - 0.012 * i, 0.03 if name == "Proud" else -0.035]) for name, line in self.FOLDS.items()},
+                **{name: hang(lambda x, high=high, slope=slope: high * (self.wide[1] if self.wide else self.half) + slope * x, 0.1 - 0.02 * i, [0.05, 0.03]) for name, (high, slope, _) in self.LIDS.items()},
+                **{name: [q * size for q in bent(*opened)] for name, size in self.SIZES.items()}})
         return self
 
 
@@ -268,6 +332,9 @@ def brows():
         x = xy[:, 0] / 0.12
         moods = {"Smile": xy + np.stack([0 * x, 0.035 + 0.02 * (1 - x**2)], 1), "Surprise": xy + np.stack([0 * x, 0.075 + 0.02 * (1 - x**2)], 1),
                  "Worry": xy * [0.95, 1] + np.stack([0 * x, 0.02 - 0.05 * x], 1)}
+        for name, (up, tilt, arch) in dict(Sparkle=(0.07, 0, 0.03), Proud=(0.07, 0.02, 0.02), Scared=(0.03, -0.06, 0), Sly=(-0.01, 0.05, 0.01), Drowsy=(0.01, -0.03, 0),
+                                           Pout=(-0.045, 0.06, 0), Flat=(-0.035, 0, -0.01), Teary=(0.03, -0.065, 0), Yawn=(0.05, -0.03, 0.02)).items():
+            moods[name] = xy + np.stack([0 * x, up + tilt * x + arch * (1 - x**2)], 1)
         return [("Brow", xy, h, f, None, {k: (v, h) for k, v in moods.items()})]
 
     wide = lambda size, peak=0.35, tail=0.15: lambda s: size * (0.55 + 0.45 * shape.smooth(0, peak, s)) * (tail + (1 - tail) * shape.smooth(1, peak, s))
@@ -381,6 +448,84 @@ def mouths():
         "triangle": ("さんかく", open_mouth(shape.resample([(-0.066, -0.05), (0.066, -0.05), (0, 0.045)], 60))),
     }
     return mouths
+
+
+# Mouths and marks of expressions --------------------------------------------------------
+
+
+def hidden(xy):
+    """Where a piece waits that only some expressions show: a dot under the skin."""
+    return np.tile(xy.mean(0) * [0, 0], (len(xy), 1)), np.full(len(xy), -0.05)
+
+
+def put_away(pieces):
+    """A worn mouth makes room for that of the expression, which belongs to the head."""
+    return [(*p[:5], {**(p[5] or {}), **{name: hidden(p[1]) for name in EXPRESSION_MOUTHS}}) for p in pieces]
+
+
+EXPRESSION_MOUTHS = "Sparkle", "Proud", "Scared", "Sly", "Drowsy", "Pout", "Flat", "Teary", "Yawn", "Munch"
+
+
+def expression_mouths():
+    """Pieces of the head, one mouth for each expression, so that a face without a mouth shows them too."""
+    out = []
+
+    def add(name, material, piece):
+        xy, h, f = piece
+        rest = hidden(xy)
+        out.append((material, *rest, f, None, {name: (xy, h)}))
+
+    def line(name, points, width=0.028, **more):
+        add(name, "Mouth", stroke(points, width, 0.012, 36, puff=0.006, **{"taper": (0.8, 0.8), **more}))
+
+    def opened(name, border, tongue):
+        add(name, "MouthInner", patch(border, 0.012, border.mean(0), 0, 64))
+        t = clip(ellipse(*tongue), None, border, 0.008)
+        add(name, "Tongue", patch(t, 0.017, t.mean(0), 0, 64))
+        loop = shape.resample(border, 40)[list(range(40)) + [0]]
+        line(name, loop, 0.013, taper=(1, 1), round_ends=False)
+
+    x = np.linspace(-0.125, 0.125, 25)
+    smile = np.vstack([np.stack([x, -0.115 * np.sqrt(np.maximum(0, 1 - (x / 0.125) ** 2)) + 0.02], 1), np.stack([x, 0.02 - 0.01 * (1 - (x / 0.125) ** 2)], 1)[::-1][1:-1]])
+    opened("Sparkle", smile, (0, -0.1, 0.075, 0.055))
+    line("Proud", [(-0.075, 0.0), (-0.02, -0.02), (0.045, -0.008), (0.1, 0.045)], 0.03, taper=(0.5, 0.8))
+    line("Scared", [(-0.095, 0.004), (-0.062, 0.022), (-0.025, -0.014), (0.012, 0.02), (0.05, -0.014), (0.088, 0.012)], 0.027)
+    line("Sly", [(-0.13, 0.04), (-0.07, -0.012), (0, -0.026), (0.07, -0.012), (0.13, 0.04)], 0.029, taper=(0.6, 0.6))
+    fang = shape.resample([(0.04, -0.014), (0.085, 0.0), (0.066, -0.052)], 40)
+    add("Sly", "Teeth", patch(fang, 0.016, fang.mean(0), 0, 40))
+    line("Drowsy", [(-0.035, 0), (0, -0.008), (0.035, 0)], 0.026)
+    line("Pout", [(-0.058, -0.026), (-0.03, 0.01), (0.03, 0.01), (0.058, -0.026)], 0.03)
+    line("Flat", [(-0.07, 0), (0.07, 0)], 0.027)
+    line("Teary", [(-0.075, -0.02), (-0.04, 0.012), (0, -0.004), (0.04, 0.012), (0.075, -0.02)], 0.027)
+    opened("Yawn", ellipse(0, -0.055, 0.092, 0.118), (0, -0.15, 0.062, 0.05))
+    line("Munch", [(-0.05, 0.008), (-0.025, -0.014), (0, 0.004), (0.025, -0.014), (0.05, 0.008)], 0.027)
+    return out
+
+
+def tears():
+    """Around the middle of an eye."""
+    def drop(x, y, r):
+        a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        return np.stack([x + r * np.cos(a), y + r * np.sin(a) + 0.85 * r * np.maximum(0, np.sin(a)) ** 6], 1)
+
+    out = []
+    for name, (x, y, r) in (("Teary", (0.055, -0.205, 0.05)), ("Yawn", (0.165, -0.085, 0.036))):
+        xy, h, f = patch(drop(x, y, r), 0.022, (x, y), 0.02, 48)
+        out.append(("Tear", *hidden(xy), f, None, {name: (xy, h)}))
+        xy, h, f = patch(ellipse(x - 0.3 * r, y + 0.1 * r, 0.24 * r, 0.32 * r, 24), 0.046, None, 0, 24, 3)
+        out.append(("Glint", *hidden(xy), f, None, {name: (xy, h)}))
+    return out
+
+
+def blush():
+    """Over the cheeks, in their colour but redder."""
+    xy, h, f = patch(ellipse(0.0, 0.0, 0.165, 0.098), 0.02, None, 0.004, 48)
+    red = np.tile([1.0, 0.74, 0.76], (len(xy), 1))
+    out = [("Cheek", *hidden(xy), f, red, {"Blush": (xy, h)})]
+    for x in (-0.06, 0, 0.06):
+        xy, h, f = stroke([(x - 0.017, -0.036), (x + 0.017, 0.036)], 0.017, 0.028, 12, puff=0.004, taper=(0.7, 0.7))
+        out.append(("Cheek", *hidden(xy), f, np.tile([0.8, 0.4, 0.44], (len(xy), 1)), {"Blush": (xy, h)}))
+    return out
 
 
 # Noses -------------------------------------------------------------------------------

@@ -11,12 +11,151 @@
     "expressions": {
       "smile": [],
       "surprise": [],
-      "worry": []
+      "worry": [],
+      "sparkle": [
+        {
+          "node": "Sparkle.MouthInner",
+          "target": "Sparkle"
+        },
+        {
+          "node": "Sparkle.Tongue",
+          "target": "Sparkle"
+        },
+        {
+          "node": "Sparkle.Mouth",
+          "target": "Sparkle"
+        }
+      ],
+      "proud": [
+        {
+          "node": "Proud.Mouth",
+          "target": "Proud"
+        }
+      ],
+      "scared": [
+        {
+          "node": "Scared.Mouth",
+          "target": "Scared"
+        }
+      ],
+      "sly": [
+        {
+          "node": "Sly.Mouth",
+          "target": "Sly"
+        },
+        {
+          "node": "Sly.Teeth",
+          "target": "Sly"
+        }
+      ],
+      "drowsy": [
+        {
+          "node": "Drowsy.Mouth",
+          "target": "Drowsy"
+        }
+      ],
+      "pout": [
+        {
+          "node": "Head",
+          "target": "Pout"
+        },
+        {
+          "node": "Pout.Mouth",
+          "target": "Pout"
+        }
+      ],
+      "flat": [
+        {
+          "node": "Flat.Mouth",
+          "target": "Flat"
+        }
+      ],
+      "teary": [
+        {
+          "node": "Teary.Mouth",
+          "target": "Teary"
+        },
+        {
+          "node": "Teary.Tear.L",
+          "target": "Teary"
+        },
+        {
+          "node": "Teary.Glint.L",
+          "target": "Teary"
+        },
+        {
+          "node": "Teary.Tear.R",
+          "target": "Teary"
+        },
+        {
+          "node": "Teary.Glint.R",
+          "target": "Teary"
+        }
+      ],
+      "yawn": [
+        {
+          "node": "Yawn.MouthInner",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Tongue",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Mouth",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Tear.L",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Glint.L",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Tear.R",
+          "target": "Yawn"
+        },
+        {
+          "node": "Yawn.Glint.R",
+          "target": "Yawn"
+        }
+      ],
+      "blush": [
+        {
+          "node": "Blush.Cheek.L",
+          "target": "Blush"
+        },
+        {
+          "node": "Blush.Cheek.R",
+          "target": "Blush"
+        }
+      ],
+      "munch": [
+        {
+          "node": "Head",
+          "target": "Munch"
+        },
+        {
+          "node": "Munch.Mouth",
+          "target": "Munch"
+        }
+      ]
     },
     "overrideBlink": [
       "smile",
       "surprise",
-      "worry"
+      "worry",
+      "sparkle",
+      "proud",
+      "scared",
+      "sly",
+      "drowsy",
+      "pout",
+      "flat",
+      "teary",
+      "yawn"
     ],
     "anchors": {
       "head": {

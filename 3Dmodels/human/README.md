@@ -19,9 +19,19 @@
 - 顔の変形はモーフターゲット `FaceWidth`・`FaceLength`・`JawWidth`・`ChinPoint`・`CheekFull`・`CrownHeight`。重みは -1〜1 で、0 が元の形。どのパーツも `shape.py` の同じ式から差分を作るので、一緒に動く。ターゲットがないパーツは、その変形で動かない。
 - `EarSize`・`EarPoint` は耳だけ、`EyeSize` は目だけ、`EyeSpacing`・`EyeHeight` は目と眉だけにある。
 - まばたきは目の全ノードの `Blink`、眉上げは眉の `BrowUp`。`part.json` の `expressions` に書く。
-- 目が決めるのは、ふだんの形だけ。独自の表情 `smile`・`surprise`・`worry`（ターゲットは `Smile`・`Surprise`・`Worry`）は、どの目・眉・口も持つ。線の目も `surprise` では開く。1 プリミティブに結び付けられる 4 つを使い切っている。
-- 独自の表情は一度に 1 つだけ使う。目の形が変わるので、`character.json` の `overrideBlink` で、その間のまばたきを弱めている。
-- 色はマテリアル名で決まる: `Skin` `Hair` `Brow` `Iris` `Cheek` `Mouth`（変えられる色）、`EyeWhite` `EyeLine` `Glint` `MouthInner` `Tongue` `Teeth`。頂点カラーは陰影だけで、肌には少し赤みを付ける。色が目立つ目は、GLB に自分の `Iris` の初期色を持つ。
+- 目が決めるのは、ふだんの形だけ。独自の表情（下の表）は、どの目・眉でも同じ形になる。線の目も、開く表情では開く。
+- 目の形が変わる表情は一度に 1 つだけ使う。その間は、`character.json` の `overrideBlink` でまばたきを弱めている。`blush` と `munch` は目を変えないので、ほかの表情に重ねられる。
+- `smile`・`surprise`・`worry` のほかの表情の口は、素体が持つ。ふだんは肌の下に隠れ、表情が出るときだけ表に出る。だから口のパーツがない顔でも同じ表情になる。口のパーツは、その間は頭の中へ引っ込む（ターゲットの中身は全部同じで、GLB では 1 つを共有する）。涙と、赤くなったほおも素体が持つ。
+
+| 表情 | 見た目 |
+|---|---|
+| `smile` `surprise` `worry` | 笑顔、おどろき、困り顔 |
+| `sparkle` `proud` `scared` `sly` | わくわく、得意げ、びくびく、いたずら顔 |
+| `drowsy` `pout` `flat` `teary` `yawn` | 眠そう、むすっと、ジト目、涙目、あくび |
+| `blush` `munch` | ほおが赤い、もぐもぐ（重みを上げ下げすると噛む） |
+
+ターゲットの名前は、頭文字を大文字にしたもの。
+- 色はマテリアル名で決まる: `Skin` `Hair` `Brow` `Iris` `Cheek` `Mouth`（変えられる色）、`EyeWhite` `EyeLine` `Glint` `MouthInner` `Tongue` `Teeth` `Tear`。頂点カラーは陰影だけで、肌には少し赤みを付ける。色が目立つ目は、GLB に自分の `Iris` の初期色を持つ。
 - 髪は y = 0.08 で `Hair` と `HairTop` に分かれる。`covers` に `scalp` を持つ装備（帽子）を付けると `under` の指定で `HairTop` を隠し、代わりに、頭に沿わせた `HairTucked` を出す。
 - 髪の `raise` の `top` は、髪のない頭から髪の表面までの高さ。王冠やリボンが、どの髪型でも髪の上に載る。
 

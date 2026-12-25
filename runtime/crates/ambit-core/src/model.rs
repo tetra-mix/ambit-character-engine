@@ -11,6 +11,7 @@ use crate::motion::FACE_COUNT;
 use crate::player::Capabilities;
 
 pub const MAX_MODEL_BYTES: usize = 256 << 20;
+/** How many morph targets of a primitive count in one picture. It may have more. */
 pub const MAX_MORPHS: usize = 4;
 /** The standard expressions and those a character adds. Motions only know the first `FACE_COUNT`. */
 pub const MAX_EXPRESSIONS: usize = 32;
@@ -735,11 +736,6 @@ fn build_primitive(
             }
         }
     }
-    if morphs.len() > MAX_MORPHS {
-        let message = format!("more than 4 bound morph targets on node {}", name_of(&node.name));
-        return Err(ModelError { kind: ErrorKind::Config, message });
-    }
-
     let finite = |list: &[Vec3]| list.iter().all(|v| v.is_finite());
     if !world.is_finite()
         || !finite(&position)

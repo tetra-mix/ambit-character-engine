@@ -40,8 +40,8 @@ extern "C" {
 #define ANR_MAX_FACING_PITCH 15.0
 /* How far anr_bend tilts, in degrees, and how flat and how tall it makes an actor. */
 #define ANR_MAX_BEND_ROLL 45.0
-#define ANR_MIN_BEND_STRETCH 0.7
-#define ANR_MAX_BEND_STRETCH 1.15
+#define ANR_MIN_BEND_STRETCH 0.5
+#define ANR_MAX_BEND_STRETCH 1.3
 /* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
 #define ANR_MAX_STEP_SECONDS 0.1
 
@@ -163,8 +163,8 @@ ANR_API int32_t anr_face(anr_ctx* ctx, uint64_t actor, uint64_t generation, doub
 /*
  * Tilts an actor about its middle by `roll` degrees, clockwise in the picture, and stretches its height, on top of all that
  * it plays. It is there at once and stays until the next call: this is for a host that works out itself how something swings
- * or lands, and calls it before each frame. 0, 1 is upright. What it wears sways along. It has no effect while
- * ANR_REDUCED_MOTION is on. A new generation is upright.
+ * or lands, and calls it before each frame. 0, 1 is upright. A body that is very flat or tall reaches over its placement.
+ * What it wears sways along. It has no effect while ANR_REDUCED_MOTION is on. A new generation is upright.
  */
 ANR_API int32_t anr_bend(anr_ctx* ctx, uint64_t actor, uint64_t generation, double roll, double stretch);
 

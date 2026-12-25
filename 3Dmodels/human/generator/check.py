@@ -23,6 +23,7 @@ from compose import ROOT, compose, read
 KNOWN = {*shape.FIELDS, "EarSize", "EarPoint", "EyeSize", "EyeSpacing", "EyeHeight", "Blink", "BrowUp", *build.MOODS.values()}
 
 POSES = ("Blink", "BrowUp", *build.MOODS.values())
+# An expression that makes the cheeks full moves the head too.
 
 
 def load(path):
@@ -64,8 +65,9 @@ def main(validator=None, only=""):
     faces.update({f"{n} {w:+}": {n: w} for n in (*shape.FIELDS, "EyeSize", "EyeSpacing", "EyeHeight") for w in (-1, 1)})
     scenes = {}
     for name, weights in faces.items():
-        scenes[name] = EmbreeScene()
-        TriangleMesh(scenes[name], bend(base["Head"], weights).astype("f4"), base["Head"][1].astype("i4"))
+        for pose, w in ((None, 0), *((p, w) for p in build.PUFFS for w in (0.5, 1))):
+            scene = scenes[name, pose, w] = EmbreeScene()
+            TriangleMesh(scene, bend(base["Head"], {**weights, pose: w}).astype("f4"), base["Head"][1].astype("i4"))
     problems = 0
     folders = sorted((ROOT / "parts").glob(f"{only}*"))
     for folder in folders:
@@ -77,11 +79,13 @@ def main(validator=None, only=""):
             assert set(bound["hide"]) <= set(nodes), folder.name
         if manifest["slot"] == "hair":
             continue
+        # The head has the mouths of these, and a worn one goes inside.
+        away = build.face.EXPRESSION_MOUTHS if manifest["slot"] == "mouth" else ()
         for name, part in nodes.items():
-            top = height(scenes["rest"], part[0]) > 0.003  # the skirt around a piece starts inside the head
+            top = height(scenes["rest", None, 0], part[0]) > 0.003  # the skirt around a piece starts inside the head
             for face, weights in faces.items():
-                for pose, w in ((None, 0), *((n, w) for n in POSES if n in part[2] for w in (0.5, 1))):
-                    sunk = height(scenes[face], bend(part, {**weights, pose: w})[top])
+                for pose, w in ((None, 0), *((n, w) for n in POSES if n in part[2] and n not in away for w in (0.5, 1))):
+                    sunk = height(scenes[(face, pose, w) if pose in build.PUFFS else (face, None, 0)], bend(part, {**weights, pose: w})[top])
                     if (sunk < -0.003).mean() > 0.02:
                         problems += 1
                         print(f"{folder.name} {name}: {(sunk < 0).mean():.0%} inside the head, {sunk.min():.3f} ({face}, {pose} {w})")

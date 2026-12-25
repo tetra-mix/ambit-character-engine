@@ -1,7 +1,7 @@
 //! One character as a host sees it.
 
 use crate::appearance::{MaterialOverride, NamedColor, Part, extent_in, resolve_colors};
-use crate::attachment::{AssetDefaults, AttachError, AttachSpec, Attachments, CharacterFit, Item};
+use crate::attachment::{AssetDefaults, AttachError, AttachSpec, Attachments, CharacterFit, Item, outline};
 use crate::behavior::{Definition, Group, MAX_BEHAVIOR_SLOTS};
 use crate::controller::Controller;
 use crate::frame::{Extent, Frame, root_matrix};
@@ -83,6 +83,8 @@ struct Body {
     expressions: u32,
     materials: Vec<String>,
     anchors: Vec<String>,
+    /** In the current shape. */
+    places: Vec<Anchor>,
 }
 
 /** Eases the framing from one extent to another. */
@@ -176,12 +178,13 @@ impl Session {
             expressions: data.expressions,
             materials: data.materials.clone(),
             anchors: data.anchors.iter().map(|a| a.name.clone()).collect(),
+            places: data.anchors.clone(),
         };
         self.shape_extent = NO_EXTENT;
         self.parts.clear();
         self.colors.clear();
         self.body_colors.clear();
-        let missing = self.set_anchors(&data.anchors);
+        let missing = self.place_anchors();
         self.sync();
         self.extent = Easing::at(self.target_extent());
         self.generation += 1;
@@ -190,13 +193,21 @@ impl Session {
         missing.into_iter().map(warning).collect()
     }
 
-    fn set_anchors(&mut self, anchors: &[Anchor]) -> Vec<String> {
-        self.attachments.set_anchors(anchors.to_vec())
+    /** Puts the anchors where the shape and the parts have them. */
+    fn place_anchors(&mut self) -> Vec<String> {
+        let mut anchors = self.body.places.clone();
+        for (name, height) in self.parts.iter().flat_map(|w| &w.part.raise) {
+            for a in anchors.iter_mut().filter(|a| a.name == *name) {
+                a.matrix.w_axis.y += height;
+            }
+        }
+        self.attachments.set_anchors(anchors)
     }
 
     /** Puts the same model in another shape: `data` is what binding gives for it. Nothing that is playing stops. */
     pub fn set_shape(&mut self, data: &ModelData) {
-        self.set_anchors(&data.anchors);
+        self.body.places.clone_from(&data.anchors);
+        self.place_anchors();
         self.shape_extent = extent_in(data, &self.frame);
         self.sync();
         self.reframe();
@@ -219,7 +230,12 @@ impl Session {
             }
             self.expressions |= p.expressions;
         }
+        let raised = |parts: &[WornPart]| parts.iter().flat_map(|w| w.part.raise.clone()).collect::<Vec<_>>();
+        let before = raised(&self.parts);
         self.parts = parts.into_iter().map(|part| WornPart { part, materials: Vec::new() }).collect();
+        if raised(&self.parts) != before {
+            self.place_anchors();
+        }
         self.controller.set_capabilities(caps);
         self.recolor();
         self.reframe();
@@ -282,7 +298,7 @@ impl Session {
 
     /** Returns the handle, or None when `MAX_ASSETS` are alive. */
     pub fn add_asset(&mut self, defaults: AssetDefaults, data: &ModelData, held: bool) -> Option<i32> {
-        self.attachments.add_asset(defaults, (data.frame.lo, data.frame.hi), held, data.materials.clone())
+        self.attachments.add_asset(defaults, outline(data), held, data.materials.clone())
     }
     /** An asset that is not held goes away with the last thing that uses it. */
     pub fn hold_asset(&mut self, handle: i32, held: bool) {

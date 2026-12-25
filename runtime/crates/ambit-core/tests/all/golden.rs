@@ -4,6 +4,8 @@ use super::scenario::trace;
  * What the C++ version gave for the minute of `scenario`, before it was rewritten in Rust. Of the
  * values there is every 20th frame.
  */
+/** Where the framing is among the values. C++ took the box around an accessory for it, and that is larger. */
+const FRAMING: std::ops::Range<usize> = 20..22;
 const GOLDEN: &str = include_str!("../golden/minute.txt");
 
 #[test]
@@ -28,7 +30,8 @@ fn a_minute_gives_the_same_pictures_events_and_releases_as_before() {
         let (a, b) = (read(values), read(want_values));
         assert_eq!(a.len(), b.len(), "frame {frame}");
         for (i, (a, b)) in a.iter().zip(&b).enumerate() {
-            assert!((a - b).abs() < 1e-4, "frame {frame}, value {i}: {a} against {b}");
+            let less = if FRAMING.contains(&i) { 0.15 * b.max(1.0) } else { 1e-4 };
+            assert!(a - b < 1e-4 && b - a < less, "frame {frame}, value {i}: {a} against {b}");
         }
     }
     assert_eq!(wanted.next(), None, "less happens than before");

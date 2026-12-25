@@ -74,7 +74,7 @@ export interface Warning { code: WarningCode; message: string }
 export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
 export type AssetOutcome = { ok: true; handle: number } | { ok: false; code: ErrorCode; message: string }
 export type PartOutcome = { ok: true; handle: number; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
-export type PartSpec = Pick<ParsedPart, 'bindings' | 'under'>
+export type PartSpec = Pick<ParsedPart, 'bindings' | 'under' | 'raise'>
 export interface Look {
   parts: number[]
   shape: [string, number][]
@@ -211,8 +211,8 @@ export class Runtime {
   }
 
   /** Checks a part and keeps it until the next dress() that leaves it out. */
-  loadPart(bytes: ArrayBuffer, { bindings, under }: PartSpec): PartOutcome {
-    return answer(this.#c.load_part(new Uint8Array(bytes), JSON.stringify({ bindings, under })))
+  loadPart(bytes: ArrayBuffer, { bindings, under, raise }: PartSpec): PartOutcome {
+    return answer(this.#c.load_part(new Uint8Array(bytes), JSON.stringify({ bindings, under, raise })))
   }
 
   /** Shows the look at once, or changes nothing. */

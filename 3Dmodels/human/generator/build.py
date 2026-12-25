@@ -16,6 +16,7 @@ import glb
 import hair
 import looks
 import shape
+import wear
 from shape import features
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -176,6 +177,16 @@ def split(v, f, attributes, height):
         yield v[used], index.reshape(-1, 3), [a[used] for a in attributes]
 
 
+def tuck(p):
+    """Where the hair under a hat goes: inside the band, and above it close to the skull, whatever its volume."""
+    x, y, z = p.T
+    r = np.hypot(x, z)
+    within = lambda limit, k: 1 + (np.minimum(r, limit) / np.maximum(r, 1e-6) - 1) * k
+    s = np.minimum(within(0.97, shape.smooth(shape.TUCK_Y + 0.07, 0.3, y)), within(0.7, shape.smooth(0, 0.22, y - shape.HAT_Y)))
+    above = y - shape.HAT_Y
+    return np.stack([x * s, np.where(above > 0, shape.HAT_Y + 0.6 * np.minimum(above, 0.5), y), z * s], 1)
+
+
 def build_hair(style):
     v, f = hair.build(style)
     n = glb.normals(v, f)
@@ -183,8 +194,15 @@ def build_hair(style):
     sheen = np.clip((v[:, 1] - 0.05) * 1.3, 0, 1)
     shade = ((1 - 0.62 * dark) * (1 - 0.28 * warm(v)[:, 0]) + 0.18 * sheen) / 1.18
     nodes = []
-    for name, (p, g, (m, s)) in zip(("Hair", "HairTop"), split(v, f, [n, shade], shape.HAT_Y)):
+    for name, (p, g, (m, s)) in zip(("Hair", "HairTop"), split(v, f, [n, shade], shape.TUCK_Y)):
         nodes.append(dict(name=name, material="Hair", position=p, normal=m, faces=g, shade=s, targets=shape.field_targets(p)))
+    top = nodes[1]
+    q = tuck(top["position"])
+    # Where the two pieces meet, on edges that are not all at one height, nothing moves, or they would come apart.
+    lower = set(map(tuple, nodes[0]["position"]))
+    border = np.array([tuple(p) in lower for p in top["position"]])
+    q[border] = top["position"][border]
+    nodes.append(dict(name="HairTucked", material="Hair", position=q, faces=top["faces"], shade=top["shade"], targets=shape.field_targets(q)))
     return nodes
 
 
@@ -193,6 +211,8 @@ def build_hair(style):
 
 def build(job):
     slot, style = job
+    if slot == "wear":
+        return build_accessory(style)
     extra, colors = {}, {}
     if slot == "head":
         nodes, title = build_head(), None
@@ -201,7 +221,8 @@ def build(job):
         path = ROOT / "parts" / f"{slot}-{style}"
         if slot == "hair":
             title, nodes = hair.STYLES[style][0], build_hair(style)
-            extra["under"] = {"scalp": {"hide": ["HairTop"]}}
+            extra["raise"] = {"top": round(float(top_of(*hair.build(style)) - top_of(*shape.HEAD)), 3)}
+            extra["under"] = {"scalp": {"hide": ["HairTop"], "show": ["HairTucked"]}}
         elif slot == "eyes":
             title, eye, iris = face.eyes()[style]
             if iris:
@@ -231,6 +252,56 @@ def build(job):
     return path.name, sum(len(n["faces"]) for n in nodes), (path / "model.glb").stat().st_size
 
 
+def top_of(v, f):
+    """The height of the middle of the crown, whatever single locks stand out."""
+    from embreex.mesh_construction import TriangleMesh
+    from embreex.rtcore_scene import EmbreeScene
+
+    scene = EmbreeScene()
+    TriangleMesh(scene, v.astype("f4"), f.astype("i4"))
+    g = np.linspace(-0.4, 0.4, 15)
+    start = np.array([(x, 3, z) for x in g for z in g], "f4")
+    return 3 - np.median(scene.run(start, np.tile(np.array([0, -1, 0], "f4"), (len(start), 1)), query="DISTANCE"))
+
+
+def anchors():
+    """Where accessories sit, in the coordinates of the head."""
+    p = np.concatenate([n["position"] for n in build_head()])
+    lay = lambda x, y, lift=0.0: [round(float(v), 4) for v in shape.lay(x, y, lift)]
+    return {
+        "head": [0, shape.HAT_Y - 0.03, -0.02], "top": [0, round(float(top_of(*shape.HEAD)), 4), 0], "face": [0, float(shape.EYE[1]), lay(0, shape.EYE[1])[2] + 0.02],
+        "ear.left": [0.97, -0.456, 0.3], "ear.right": [-0.97, -0.456, 0.3],
+        "neck": [0, round(float(p[:, 1].min()), 4), 0.05], "front": lay(0, -0.75, 0.01), "back": [0, 0, round(float(p[:, 2].min()), 4)],
+    }
+
+
+def build_accessory(name):
+    title, anchor, slot, covers, colors, _ = wear.THINGS[name]
+    pieces = wear.build(name)
+    # A lens keeps no light from the frame around it.
+    dark = occlusion([(v, f) for _, v, f in pieces])
+    nodes = [dict(name=f"{material}{i}", material=material, position=v, faces=outward(v, f), shade=1 - 0.4 * d)
+             for i, ((material, v, f), d) in enumerate(zip(pieces, dark))]
+    path = ROOT / "accessories" / name
+    path.mkdir(parents=True, exist_ok=True)
+    glb.write(path / "model.glb", nodes, colors)
+    character = json.loads((ROOT / "human" / "character.json").read_text())["config"]
+    height = float(np.ptp(np.concatenate([n["position"] for n in build_head()])[:, 1]))
+    start = np.array(character["anchors"][anchor]["position"])
+    if anchor == "top":
+        # Drawn on the hair of the Soft Boy.
+        start[1] += json.loads((ROOT / "parts" / "hair-short" / "part.json").read_text())["raise"]["top"]
+    measurement = "eyeDistance" if anchor == "face" else "headWidth"
+    write_json(path / "accessory.json", dict(
+        packageVersion=2, kind="accessory", id=name, name=title, model="./model.glb", anchor=anchor, slot=slot,
+        **(dict(covers=covers) if covers else {}), followMode="rigid",
+        # The model has the coordinates of the head, and an accessory starts at its anchor.
+        transform=dict(position=(-start).round(4).tolist()),
+        fit=dict(measurement=measurement, reference=round(character["measurements"][measurement] * height, 4), referenceHeight=round(height, 4)),
+        **(dict(dynamics=wear.SWAY[name]) if name in wear.SWAY else {}), license=LICENSE))
+    return name, sum(len(n["faces"]) for n in nodes), (path / "model.glb").stat().st_size
+
+
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
@@ -254,7 +325,6 @@ def build_manifests():
     p = np.concatenate([n["position"] for n in nodes])
     skull = nodes[0]
     height = float(np.ptp(p[:, 1]))
-    lay = lambda x, y, lift=0.0: [round(float(v), 4) for v in shape.lay(x, y, lift)]
 
     def sizes(target=None):
         q = skull["position"] + (skull["targets"].get(target, 0) if target else 0)
@@ -264,16 +334,11 @@ def build_manifests():
         return {k: float(v) / height for k, v in dict(eyeDistance=2 * x, headWidth=width, headDepth=depth, faceWidth=width).items()}
 
     neutral = sizes()
-    anchors = {
-        "head": [0, shape.HAT_Y - 0.03, -0.02], "face": [0, float(shape.EYE[1]), lay(0, shape.EYE[1])[2] + 0.02],
-        "ear.left": [0.97, -0.456, 0.3], "ear.right": [-0.97, -0.456, 0.3],
-        "neck": [0, round(float(p[:, 1].min()), 4), 0.05], "front": lay(0, -0.75, 0.01), "back": [0, 0, round(float(p[:, 2].min()), 4)],
-    }
     write_json(ROOT / "human" / "character.json", dict(
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
-        config=dict(version=5, expressions={k: [] for k in MOODS}, overrideBlink=list(MOODS), anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
+        config=dict(version=5, expressions={k: [] for k in MOODS}, overrideBlink=list(MOODS), anchors={k: dict(node="Head", position=v) for k, v in anchors().items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
-                    # The hat covers the skull down to the height where hair parts are cut.
+                    # The hat covers the skull down to where hair is tucked.
                     accessoryOverrides=dict(hat=dict(scale=[2.0, 1.2, 2.0]), headphones=dict(scale=[0.89, 1.13, 1.0])))))
     home = lambda name: dict(slot=HOMES[name]) if name in HOMES else {}
     morphs = {}
@@ -298,7 +363,8 @@ def build_manifests():
 def update_catalog():
     """List the parts that are there now, in the order of the generator."""
     catalog = json.loads((ROOT / "catalog.json").read_text())
-    names = [f"{slot}-{style}" for slot, style in jobs() if slot != "head"]
+    names = [f"{slot}-{style}" for slot, style in jobs() if slot not in ("head", "wear")]
+    catalog["accessories"] = [*(a for a in catalog["accessories"] if a.split("/")[1] not in wear.THINGS), *(f"accessories/{n}/accessory.json" for n in wear.THINGS)]
     catalog["parts"] = {n: f"parts/{n}/part.json" for n in names if (ROOT / "parts" / n / "part.json").exists()}
     write_json(ROOT / "catalog.json", catalog)
 
@@ -306,7 +372,7 @@ def update_catalog():
 def jobs():
     yield "head", None
     for slot, styles in (("hair", hair.STYLES), ("eyes", face.eyes()), ("brows", face.brows()), ("mouth", face.mouths()),
-                         ("nose", face.noses()), ("cheeks", face.cheeks())):
+                         ("nose", face.noses()), ("cheeks", face.cheeks()), ("wear", wear.THINGS)):
         for style in styles:
             yield slot, style
 

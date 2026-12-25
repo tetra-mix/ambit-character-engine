@@ -1,0 +1,26 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "santa-hat",
+  "name": "サンタぼうし",
+  "model": "./model.glb",
+  "anchor": "head",
+  "slot": "headwear",
+  "covers": [
+    "scalp"
+  ],
+  "followMode": "rigid",
+  "transform": {
+    "position": [
+      -0.0,
+      -0.39,
+      0.02
+    ]
+  },
+  "fit": {
+    "measurement": "headWidth",
+    "reference": 1.7298,
+    "referenceHeight": 1.7
+  },
+  "license": "CC0-1.0"
+}

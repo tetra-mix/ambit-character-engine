@@ -1,3 +1,4 @@
+use super::corners;
 use ambit_core::appearance::{MaterialOverride, Placement};
 use ambit_core::attachment::{AssetDefaults, AttachSpec, Attachments, CharacterFit, Compatibility, Fit, attachment_matrix};
 use ambit_core::behavior::SlotAsset;
@@ -45,7 +46,7 @@ impl Worn {
             max_scale: 2.0,
         };
         let defaults = AssetDefaults { anchor: "face".into(), key: "glasses".into(), fit: Some(fit), ..AssetDefaults::default() };
-        let asset = m.add_asset(defaults, (Vec3::splat(-0.2), Vec3::splat(0.2)), true, Vec::new()).unwrap();
+        let asset = m.add_asset(defaults, corners(Vec3::splat(-0.2), Vec3::splat(0.2)), true, Vec::new()).unwrap();
         let spec = AttachSpec { asset, anchor: "face".into(), slot: "eyewear".into(), ..AttachSpec::default() };
         m.attach(1, spec).unwrap();
         Self { m, frame: frame(height), asset }
@@ -117,7 +118,7 @@ fn an_accessory_without_fit_or_override_goes_right_on_the_anchor() {
     m.set_anchors(face(anchor));
     let transform = Placement { position: Vec3::Z * 10.0, ..Placement::default() };
     let defaults = AssetDefaults { anchor: "face".into(), transform, ..AssetDefaults::default() };
-    let asset = m.add_asset(defaults, (Vec3::NEG_ONE, Vec3::ONE), true, Vec::new()).unwrap();
+    let asset = m.add_asset(defaults, corners(Vec3::NEG_ONE, Vec3::ONE), true, Vec::new()).unwrap();
     m.attach(1, AttachSpec { asset, anchor: "face".into(), transform, ..AttachSpec::default() }).unwrap();
     let (pose, f) = (Pose::default(), frame(240.0));
     let wanted = attachment_matrix(&pose, &f, &anchor, &transform.matrix(), Default::default());

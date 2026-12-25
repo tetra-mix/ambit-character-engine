@@ -82,7 +82,7 @@ async function readPart(id: string, url: URL, signal?: AbortSignal): Promise<Par
 export async function listParts(catalog: string | PartCatalog, options: { signal?: AbortSignal } = {}): Promise<PartInfo[]> {
   const parts = await readParts(catalog, options.signal)
   return Promise.all([...parts].map(async ([id, url]) => {
-    const { expressions: _, bindings: _bindings, under: _under, model: _model, ...info } = await readPart(id, url, options.signal)
+    const { expressions: _, bindings: _bindings, under: _under, raise: _raise, model: _model, ...info } = await readPart(id, url, options.signal)
     return info
   }))
 }

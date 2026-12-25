@@ -20,6 +20,8 @@ export interface ParsedPart extends PartInfo {
   expressions: string[]
   bindings: FaceBinding[]
   under: { place: string; hide: string[]; show: string[] }[]
+  /** How much higher these anchors are with the part, in the units of the model. */
+  raise: [anchor: string, height: number][]
 }
 
 export function manifestUrl(input: unknown): URL {
@@ -104,9 +106,10 @@ export function parseCharacterManifest(value: unknown, manifest: URL): Character
   return out
 }
 
-const PART = ['revision', 'family', 'slot', 'expressions', 'under'] as const
+const PART = ['revision', 'family', 'slot', 'expressions', 'under', 'raise'] as const
 const MAX_UNDER = 16
 const MAX_NODES = 64
+const MAX_RAISED = 16
 
 export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
   const where = manifest.href
@@ -121,6 +124,9 @@ export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
   const under = m.under === undefined ? {} : m.under
   if (!isRecord(under)) check.fail(`${where}: under must be an object`)
   if (Object.keys(under).length > MAX_UNDER) check.fail(`${where}: under has more than ${MAX_UNDER} places`)
+  const raise = m.raise === undefined ? {} : m.raise
+  if (!isRecord(raise)) check.fail(`${where}: raise must be an object`)
+  if (Object.keys(raise).length > MAX_RAISED) check.fail(`${where}: raise has more than ${MAX_RAISED} anchors`)
   const out: ParsedPart = {
     id: m.id as string,
     revision,
@@ -135,6 +141,8 @@ export function parsePartManifest(value: unknown, manifest: URL): ParsedPart {
       const u = check.record(v, at, ['hide', 'show'])
       return { place, hide: nodes(u.hide, `${at}.hide`), show: nodes(u.show, `${at}.show`) }
     }),
+    raise: Object.entries(raise).map(([anchor, height]) =>
+      [check.text(anchor, `${where}: raise.${anchor} name`, NAME), check.number(height, `${where}: raise.${anchor}`, -1e6, 1e6)]),
   }
   if (m.name !== undefined) out.name = m.name as string
   if (m.thumbnail !== undefined) out.thumbnail = reference(m.thumbnail, manifest, `${where}: thumbnail`)

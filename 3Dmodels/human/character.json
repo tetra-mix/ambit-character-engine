@@ -27,6 +27,14 @@
           -0.02
         ]
       },
+      "top": {
+        "node": "Head",
+        "position": [
+          0,
+          0.6613,
+          0
+        ]
+      },
       "face": {
         "node": "Head",
         "position": [

@@ -1,3 +1,4 @@
+use super::corners;
 use std::f32::consts::PI;
 
 use ambit_core::attachment::{AssetDefaults, AttachSpec, Attachments, Dynamics};
@@ -23,7 +24,7 @@ impl Rig {
         let mut m = Attachments::default();
         m.set_anchors(vec![Anchor { name: "head".into(), matrix: Mat4::from_translation(Vec3::Y * 1.2) }]);
         let defaults = AssetDefaults { anchor: "head".into(), ..AssetDefaults::default() };
-        let asset = m.add_asset(defaults, (Vec3::splat(-0.1), Vec3::splat(0.1)), true, Vec::new()).unwrap();
+        let asset = m.add_asset(defaults, corners(Vec3::splat(-0.1), Vec3::splat(0.1)), true, Vec::new()).unwrap();
         m.attach(1, AttachSpec { asset, anchor: "head".into(), dynamics, ..AttachSpec::default() }).unwrap();
         let mut rig = Self { m, pose: Pose::default() };
         rig.run(0.1, dt);

@@ -232,7 +232,7 @@ fn a_preset_that_does_not_fit_is_refused_with_a_reason() {
     refused(with(r#""parts": {"hair": "hair-bob@0"}"#), "ID of a part");
     refused(with(r#""morphs": {"faceWidth": 1.5}"#), "faceWidth");
     refused(with(r#""materials": {"hair": {"color": "red"}}"#), "#RRGGBB");
-    refused(look(r#", "accessories": {"headwear": {"asset": "crown"}}"#), "crown");
+    refused(look(r#", "accessories": {"headwear": {"asset": "halo"}}"#), "halo");
     refused(c.look(human, b"{"), "not valid JSON");
     refused(c.look(boy, br#"{"version": 2, "characterId": "soft-boy", "accessories": {}}"#), "no customization");
 }
@@ -252,6 +252,8 @@ fn parts_and_customizations() {
     assert_eq!(why(part("")), "");
     refused(part(r#", "revision": 1.5"#), "whole");
     refused(part(r#", "under": {"scalp": {"fold": []}}"#), "fold");
+    refused(part(r#", "raise": {"head": "high"}"#), "raise.head");
+    assert_eq!(part(r#", "raise": {"head": 0.5}"#).unwrap().description.raise, [("head".to_string(), 0.5)]);
     write("");
     refused(Catalog::read(&dir.write("c.json", r#"{"catalogVersion": 1, "parts": {"b": "p.json"}}"#)), "the ID is a");
 

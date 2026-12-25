@@ -7,10 +7,16 @@
   "family": "human-v1",
   "slot": "hair",
   "model": "./model.glb",
+  "raise": {
+    "top": 0.149
+  },
   "under": {
     "scalp": {
       "hide": [
         "HairTop"
+      ],
+      "show": [
+        "HairTucked"
       ]
     }
   },

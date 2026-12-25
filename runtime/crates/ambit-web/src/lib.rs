@@ -210,6 +210,7 @@ struct Under {
 struct PartSpec {
     bindings: Vec<Bound>,
     under: Vec<Under>,
+    raise: Vec<(String, f32)>,
 }
 
 /** What is worn, by the character or during an activity. */
@@ -330,7 +331,7 @@ impl Character {
         }
         let file = ModelAsset::parse(copy(bytes, "part")?)?;
         let under = spec.under.into_iter().map(|u| Cover { place: u.place, hide: u.hide, show: u.show }).collect();
-        let description = PartDescription { bindings: bindings(spec.bindings), under };
+        let description = PartDescription { bindings: bindings(spec.bindings), under, raise: spec.raise };
         let targets = file.bind(&description.bindings, &[], &Vec::new(), warnings)?.targets;
         if self.parts.len() >= MAX_PARTS {
             return Err(Refusal(Status::LimitExceeded, "more than 32 parts are loaded".into()));

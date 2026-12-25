@@ -86,6 +86,10 @@ pub struct Cover {
 pub struct PartDescription {
     pub bindings: Vec<Binding>,
     pub under: Vec<Cover>,
+    /**
+     * How much higher an anchor is with this part, in the units of the model. A crown lies on the hair and not on the skull.
+     */
+    pub raise: Vec<(String, f32)>,
 }
 
 /** What a session keeps of a part. The meshes stay with the host. */
@@ -102,6 +106,7 @@ pub struct Part {
     /** The name of the node of each primitive. */
     pub nodes: Vec<String>,
     pub under: Vec<Cover>,
+    pub raise: Vec<(String, f32)>,
 }
 
 impl Part {
@@ -115,6 +120,7 @@ impl Part {
             materials: data.materials.clone(),
             nodes: data.primitives.iter().map(|p| p.node.clone()).collect(),
             under: description.under.clone(),
+            raise: description.raise.clone(),
         }
     }
 

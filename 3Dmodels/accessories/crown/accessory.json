@@ -1,0 +1,23 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "crown",
+  "name": "おうかん",
+  "model": "./model.glb",
+  "anchor": "top",
+  "slot": "headwear",
+  "followMode": "rigid",
+  "transform": {
+    "position": [
+      -0.0,
+      -0.8973,
+      -0.0
+    ]
+  },
+  "fit": {
+    "measurement": "headWidth",
+    "reference": 1.7298,
+    "referenceHeight": 1.7
+  },
+  "license": "CC0-1.0"
+}

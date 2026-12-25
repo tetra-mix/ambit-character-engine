@@ -38,13 +38,15 @@
   "family": "human-v1",
   "slot": "hair",
   "model": "./model.glb",
-  "under": { "scalp": { "hide": ["HairTop"] } }
+  "under": { "scalp": { "hide": ["HairTop"] } },
+  "raise": { "top": 0.24 }
 }
 ```
 
 - `family` は `customization.json` の `family`、`slot` は `slots` の名前から選ぶ。
 - 公開したモデルを直したら、ID はそのままで `revision` を 1 増やす。
 - `under`（髪など、帽子に隠れるパーツだけ）: `scalp` が覆われたときに隠すノードを `hide` に、代わりに出すノードを `show` に書く。帽子から突き出る部分は、別のノードに分けておく。
+- `raise`（髪など、小物が上に載るパーツだけ）: `character.json` の接続点を、このパーツを付けたときにどれだけ上げるか。モデルの単位で書く。`human-v1` の `top` は髪のない頭の上なので、頭のてっぺんから髪の表面までの高さにする。
 - `expressions`（目や眉など、表情で動くパーツだけ）: `{ "blinkLeft": [{ "node": "Eye.L", "target": "Blink" }] }`。左右はキャラクター本人から見た向き。使える名前は `blinkLeft`・`blinkRight`・`browLeft`・`browRight` と、`character.json` の `config.expressions` にあるもの。1 つの node に結び付けられるターゲットは 4 つまで。
 - 利用条件が分からないときは、`license` を推測で書かない。
 

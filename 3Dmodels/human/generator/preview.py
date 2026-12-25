@@ -77,9 +77,11 @@ FACE_BOX = (0.17, 0.42, 0.83, 0.93)  # the part of a bald head below the forehea
 def sheets():
     """name -> (title, columns, crop, [(label, [(look, options, blink), ...])])"""
     turned = dict(turn=-42)
-    yield "hair", ("髪型", 3, None, [(t, [(part_look("hair", i), {}, 0), (part_look("hair", i), dict(turn=-55), 0), (part_look("hair", i), dict(turn=180), 0)]) for i, t in titles("hair").items()])
+    yield "hair", ("髪型（正面・ななめ・うしろ）", 3, None, [(t, [(part_look("hair", i), {}, 0), (part_look("hair", i), dict(turn=-55), 0), (part_look("hair", i), dict(turn=180), 0)]) for i, t in ordered("hair")])
     yield "eyes", ("目", 6, HAIR_BOX, [(t, [(part_look("eyes", i), {}, 0)]) for i, t in ordered("eyes")])
     yield "blink", ("まばたき（ふだん・半分・閉じる）", 4, HAIR_BOX, [(t, [(part_look("eyes", i), {}, b) for b in (0, 0.5, 1)]) for i, t in ordered("eyes")])
+    moods = [({}, 0), ({}, 1), (dict(pose=dict(Smile=1)), 0), (dict(pose=dict(Surprise=1)), 0), (dict(pose=dict(Worry=1)), 0)]
+    yield "moods", ("目の表情（ふだん・まばたき・にっこり・びっくり・困り顔）", 2, HAIR_BOX, [(t, [(part_look("eyes", i), o, b) for o, b in moods]) for i, t in ordered("eyes")])
     for slot, title in (("brows", "眉"), ("mouth", "口"), ("cheeks", "ほお")):
         yield slot, (title, 5, FACE_BOX, [(t, [(part_look(slot, i, ["hair"]), {}, 0)]) for i, t in titles(slot).items()])
     yield "nose", ("鼻（正面・ななめ）", 4, FACE_BOX, [(t, [(part_look("nose", i, ["hair"]), o, 0) for o in ({}, turned)]) for i, t in titles("nose").items()])

@@ -12,12 +12,74 @@
       {
         "node": "EyeLine.L",
         "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
       }
     ],
     "blinkRight": [
       {
         "node": "EyeLine.R",
         "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      }
+    ],
+    "smile": [
+      {
+        "node": "EyeLine.L",
+        "target": "Smile"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Smile"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Smile"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "EyeLine.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Surprise"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "EyeLine.L",
+        "target": "Worry"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Worry"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Worry"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Worry"
       }
     ]
   },

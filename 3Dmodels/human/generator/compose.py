@@ -19,9 +19,10 @@ def read(path):
     return json.loads(data[20 : 20 + size]), data[28 + size :]
 
 
-def compose(folder, look, turn=0.0, wear=None):
+def compose(folder, look, turn=0.0, wear=None, pose=None):
     """look: parts {slot: id}, morphs {name: weight}, materials {name: "#rrggbb"}.
 
+    pose: weights of expressions of the family, {"Smile": 1}, drawn as part of the shape.
     wear: the id of an accessory in 3Dmodels/accessories. Hair hides what `under` says.
     """
     folder = Path(folder)
@@ -40,10 +41,11 @@ def compose(folder, look, turn=0.0, wear=None):
             sources.append(ROOT / "parts" / part / "model.glb")
             manifest = json.loads((ROOT / "parts" / part / "part.json").read_text())
             for key, bindings in manifest.get("expressions", {}).items():
-                expressions.setdefault(key, []).extend(bindings)
+                if key.startswith(("blink", "brow")):  # Config v4 has no names of its own
+                    expressions.setdefault(key, []).extend(bindings)
             for place in covers:
                 hide.update(manifest.get("under", {}).get(place, {}).get("hide", []))
-    morphs = look.get("morphs", {})
+    morphs = {**look.get("morphs", {}), **(pose or {})}
     for source in sources:
         d, b = read(source)
         views, accessors = len(doc["bufferViews"]), len(doc["accessors"])
@@ -92,7 +94,7 @@ def compose(folder, look, turn=0.0, wear=None):
     config["measurements"] = {k: v * ratio for k, v in config["measurements"].items()}
     for anchor in config["anchors"].values():
         anchor["node"] = "Root"
-    config["expressions"] = expressions
+    config.update(version=4, expressions=expressions)
     package = dict(packageVersion=1, kind="character", id=folder.name, model="./model.glb", license="CC0-1.0",
                    config=config)
     (folder / "character.json").write_text(json.dumps(package, indent=2) + "\n")

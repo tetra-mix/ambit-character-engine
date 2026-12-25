@@ -117,11 +117,11 @@ def place(pieces, origin, sides, prefix="", moves=lambda side, centre: {}):
             groups.setdefault(piece[0], []).append(piece)
         for material, group in groups.items():
             position, faces, shades, targets, base = [], [], [], {}, 0
-            for _, xy, lift, f, shade, closed in group:
+            for _, xy, lift, f, shade, poses in group:
                 world = centre + xy * [side, 1]
                 rest, move = follow(world, centre, lift, moves(side, centre))
-                if closed is not None:
-                    move["Blink"] = shape.lay(*(centre + closed[0] * [side, 1]).T, closed[1]) - rest
+                for name, (to, up) in (poses or {}).items():
+                    move[name] = shape.lay(*(centre + to * [side, 1]).T, up) - rest
                 position.append(rest)
                 faces.append((f if side > 0 else f[:, ::-1]) + base)
                 shades.append(np.ones(len(xy)) if shade is None else shade)
@@ -155,6 +155,14 @@ def brow_moves(side, centre):
 
 def bind(nodes, target, left, right):
     return {key: [dict(node=n["name"], target=target) for n in nodes if n["name"].endswith(s)] for key, s in ((left, ".L"), (right, ".R"))}
+
+
+MOODS = dict(smile="Smile", surprise="Surprise", worry="Worry")
+
+
+def bind_moods(nodes):
+    """Expressions of the family itself, which move both sides."""
+    return {key: [dict(node=n["name"], target=target) for n in nodes if target in n["targets"]] for key, target in MOODS.items()}
 
 
 # Hair --------------------------------------------------------------------------------
@@ -199,7 +207,7 @@ def build(job):
             if iris:
                 colors["Iris"] = iris
             nodes = place(eye.pieces, shape.EYE, LR, moves=eye_moves)
-            extra["expressions"] = bind(nodes, "Blink", "blinkLeft", "blinkRight")
+            extra["expressions"] = bind(nodes, "Blink", "blinkLeft", "blinkRight") | bind_moods(nodes)
         elif slot == "brows":
             title, pieces = face.brows()[style]
             nodes = place(pieces, shape.EYE + [0.0, 0.3], LR, moves=brow_moves)
@@ -262,7 +270,7 @@ def build_manifests():
     }
     write_json(ROOT / "human" / "character.json", dict(
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
-        config=dict(version=4, anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
+        config=dict(version=5, expressions={k: [] for k in MOODS}, anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
                     # The hat covers the skull down to the height where hair parts are cut.
                     accessoryOverrides=dict(hat=dict(scale=[1.8, 1.25, 1.8]), headphones=dict(scale=[0.88, 1.1, 1])))))

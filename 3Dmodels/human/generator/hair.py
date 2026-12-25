@@ -14,7 +14,7 @@ unit=lambda v:v/np.linalg.norm(v)
 def ring(ang,y,r,dz=-8):
     a=np.radians(ang);return A(r*np.sin(a),y,r*np.cos(a)+dz)
 class Clay:
-    def __init__(s,half=(262,250,222),mid=(0,-10,0)):
+    def __init__(s,half=(262,250,252),mid=(0,-10,-32)):
         s.lo=A(*mid)-half; s.n=(2*A(*half)/CELL).astype(int)+1
         s.ax=[s.lo[k]+np.arange(s.n[k])*CELL for k in range(3)]
         s.f=np.full(s.n,99.,'f4')
@@ -59,7 +59,7 @@ class Clay:
         m=trimesh.Trimesh(v,t);
         if m.volume<0:m.invert()
         trimesh.smoothing.filter_taubin(m,iterations=8)
-        v,t=fast_simplification.simplify(m.vertices.astype('f4'),m.faces.astype('i4'),target_count=min(count,len(m.faces)-1),agg=4)
+        v,t=fast_simplification.simplify(m.vertices.astype('f4'),m.faces.astype('i4'),target_count=min(count,len(m.faces)-1),agg=7)
         return v.astype(float)/160,t
 # the boy's own groups
 def nape(h):
@@ -90,7 +90,7 @@ def curtain(h,angs,end,r1,w=58,d=30,mid=0,rm=158,taper=.25,k=8,top=100,rt=78,yr=
         n=ring(a,0,1,0);h.lock(ring(a,top,rt),ring(a,mid,rm+14),ring(a,end,r1),w,d,n,taper,k)
 def lobes(h,angs,end=30,r=158,w=30,k=7):
     for a in angs:
-        p=[ring(a,126,20),ring(a,132,72),ring(a,98,122),ring(a,60,r-8),ring(a,end,r)]
+        p=[ring(a,136,12),ring(a,124,70),ring(a,94,120),ring(a,60,r-8),ring(a,end,r)]
         h.sweep([(*q,x) for q,x in zip(p,(w*.6,w*.9,w*1.1,w*.8,7))],ring(a,.6,1,0),.72,k)
 
 
@@ -127,7 +127,7 @@ def buns(h):
     h.both(lambda s:h.sweep([(84*s,70,84,22),(122*s,30,86,22),(134*s,-20,86,17),(128*s,-68,84,7)],(s,0,.5),.8,8))
     for a in [(-30,-88,-10,40,-8),(-4,-14,-20,42,-4),(26,70,-10,40,6)]:bang(h,*a[:4],bow=a[4])
 def nape_soft(h):
-    curtain(h,(78,115,150,180,-150,-115,-78),-98,134,w=54,d=27,taper=.3,k=10,rm=146)
+    curtain(h,(78,115,150,180,-150,-115,-78),-96,136,w=58,d=28,taper=-.05,k=14,rm=146)
 def center(h):
     h.cap(line=48);nape(h);temples(h,False)
     def f(s):
@@ -155,9 +155,170 @@ def pigtails(h):
     for a in [(30,-112,-14,38,-14),(34,-60,-4,40,-14),(40,-4,2,36,-10),(40,64,2,38,6),(44,112,-16,36,8)]:bang(h,*a[:4],bow=a[4])
 
 
+def full_bangs(h, tip=-8, spots=((-112, 34), (-66, 36), (-20, 37), (26, 37), (70, 36), (112, 34)), r=38, end=13):
+    """A row of soft locks over the forehead."""
+    for x, w in spots:
+        bang(h, x * 0.55, x, tip - 10 * (x / 112) ** 2, w, end=end, bow=x * 0.06)
+
+
+def side_locks(h, end=-60, out=134, r=22):
+    h.both(lambda s: h.sweep([(82 * s, 72, 80, r), (120 * s, 34, 86, r + 2), (out * s, (34 + end) / 2, 84, r - 3), ((out - 4) * s, end, 80, 7)], (s, 0, 0.5), 0.8, 8))
+
+
+def mushroom(h):
+    h.cap(6, 40)
+    curtain(h, (70, 98, 126, 154, 180, -154, -126, -98, -70), -72, 144, w=52, d=34, mid=0, rm=146, taper=-0.15, k=14)
+    lobes(h, (54, 90, 126, 162, -162, -126, -90, -54), end=-10, r=160, w=34, k=12)
+    full_bangs(h, 2, r=40, end=20)
+
+
+def side_part(h):
+    h.cap(line=50); nape(h); temples(h, False)
+    # A long lock across the forehead, and a short one on the other side of the parting.
+    h.sweep([(-52, 126, 40, 24), (-20, 112, 104, 36), (40, 70, 140, 42), (92, 26, 132, 34), (132, -18, 104, 9)], (0.3, 0.3, 1), 0.8, 7)
+    h.sweep([(-50, 134, 10, 24), (10, 134, 60, 36), (76, 104, 84, 38), (128, 58, 66, 32), (158, 2, 30, 8)], (0.5, 0.7, 0.5), 0.78, 7)
+    h.sweep([(-56, 122, 44, 22), (-76, 98, 96, 32), (-108, 52, 104, 32), (-134, 2, 86, 9)], (-0.5, 0.3, 1), 0.8, 7)
+    h.sweep([(-58, 128, 10, 22), (-104, 104, 50, 34), (-144, 52, 44, 28), (-160, -8, 14, 7)], (-1, 0.4, 0.3), 0.78, 7)
+    h.sweep([(-46, 130, -30, 26), (20, 142, -40, 34), (90, 116, -40, 34), (142, 50, -40, 10)], (0.3, 1, 0), 0.75, 9)
+
+
+def spiky(h):
+    h.cap(line=50); nape(h); temples(h, False)
+    for az, el, size, r in [(0, 62, 74, 40), (42, 52, 72, 38), (-42, 52, 72, 38), (84, 40, 66, 36), (-84, 40, 66, 36), (20, 88, 82, 42),
+                            (120, 58, 72, 40), (-120, 58, 72, 40), (180, 56, 74, 42), (150, 24, 60, 38), (-150, 24, 60, 38), (105, 8, 46, 32), (-105, 8, 46, 32)]:
+        a, e = np.radians(az), np.radians(el)
+        d = A(np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e))
+        root = d * A(128, 122, 124) + A(0, 2, -8)
+        tip = root + unit(d + A(0.18, 0.38, 0)) * size
+        h.lock(root - d * 34, root + (tip - root) * 0.25, tip, r, r * 0.8, unit(np.cross(d, A(0.3, 0.1, 1))), 0.72, 10)
+    for x0, x1, tip, w, bow in ((-44, -104, 6, 34, -8), (-14, -46, -8, 36, -4), (12, 14, 2, 36, 2), (32, 66, -10, 36, 6), (52, 112, 4, 32, 8)):
+        bang(h, x0, x1, tip, w, bow=bow, end=7)
+
+
+def swept_back(h):
+    h.cap(line=74); nape(h)
+    for x in (-92, -56, -18, 20, 58, 94):
+        z, lower = zf(x * 0.92, 66) - 14, 0.0052 * x * x
+        h.sweep([(x * 0.9, 70, z, 20), (x * 0.98, 112 - lower * 0.6, z * 0.76, 34), (x, 142 - lower, 10, 40), (x * 0.92, 112 - lower, -90, 38), (x * 0.62, 50, -146, 14)],
+                (x / 90, 1, 0.3), 0.72, 9)
+    h.both(lambda s: h.sweep([(110 * s, 44, 74, 17), (136 * s, 40, 34, 32), (144 * s, 22, -30, 34), (112 * s, -20, -104, 14)], (s, 0.2, 0), 0.72, 9))
+    h.both(lambda s: h.sweep([(122 * s, 14, 56, 16), (138 * s, -14, 48, 17), (134 * s, -46, 56, 7)], (s, 0, 0.3), 0.75, 9))
+
+
+def afro(h):
+    h.cap()
+    n = 130
+    for i in range(n):
+        y = 1 - 2 * (i + 0.5) / n
+        r = np.sqrt(1 - y * y)
+        p = A(r * np.sin(i * 2.399963), y, r * np.cos(i * 2.399963)) * A(176, 164, 160) + A(0, 40, -34)
+        if p[1] > 0.95 * p[2] - 62 and p[1] > -88:
+            h.ball(p, 38 + 4 * np.sin(i * 5.0), 14)
+    h.ball((0, 44, -40), (172, 158, 142), 10)
+    for x, y in ((-104, 26), (-62, 44), (-18, 50), (26, 50), (68, 42), (106, 24)):
+        h.ball((x, y, zf(x, y) - 14), 32, 12)
+
+
+def wolf(h):
+    h.cap(); nape(h); temples(h); crown(h)
+    # Long thin ends that leave the neck.
+    for az, out, end in ((102, 168, -140), (134, 160, -176), (168, 152, -192), (-160, 156, -178), (-128, 162, -186), (-100, 170, -146)):
+        n = ring(az, 0, 1, 0)
+        h.lock(ring(az, 10, 118), ring(az, -100, 140), ring(az, end, out), 46, 26, n, 0.55, 9)
+    for x0, x1, tip, w, bow in ((-40, -110, -34, 34, -10), (-18, -58, -22, 36, -6), (4, 6, -34, 34, 0), (24, 60, -20, 36, 6), (40, 112, -36, 34, 10)):
+        bang(h, x0, x1, tip, w, bow=bow, end=6)
+
+
+def blunt_bob(h):
+    h.cap(4)
+    curtain(h, (76, 100, 124, 152, 180, -152, -124, -100, -76), -128, 140, w=52, d=32, taper=-0.3, k=14, mid=-20, rm=140)
+    lobes(h, (70, 110, 150, -150, -110, -70), end=0, r=156, w=30, k=12)
+    h.both(lambda s: h.lock((96 * s, 70, 48), (146 * s, -30, 62), (132 * s, -126, 62), 36, 26, (s, 0, 0.4), -0.2, 12))
+    full_bangs(h, -12, end=26)
+
+
+def flip(h):
+    h.cap()
+    curtain(h, (84, 112, 146, 180, -146, -112, -84), -96, 126, w=56, d=30, taper=0.05, k=10, mid=-10, rm=142)
+    for az in (72, 104, 138, 180, -138, -104, -72):
+        h.sweep([(*ring(az, 60, 118), 26), (*ring(az, -30, 146), 32), (*ring(az, -104, 124), 32), (*ring(az, -148, 156), 25), (*ring(az, -128, 194), 7)],
+                ring(az, 0.3, 1, 0), 0.72, 8)
+    lobes(h, (66, 110, 150, -150, -110, -66), end=20)
+    for a in ((-24, -108, -18, 40, -12), (-6, -54, -4, 40, -8), (10, 6, -14, 38, 0), (28, 72, -4, 40, 8), (36, 118, -26, 34, 12)):
+        bang(h, *a[:4], bow=a[4])
+
+
+def wavy(h):
+    h.cap()
+    curtain(h, (90, 118, 150, 180, -150, -118, -90), -188, 138, w=60, d=34, mid=-20, rm=146, taper=-0.1, k=12)
+    for i, az in enumerate((70, 94, 120, 148, 180, -148, -120, -94, -70)):
+        k = 1 if i % 2 else -1
+        path = [(118, 70, 22), (60, 136, 32), (0, 158, 36), (-60, 142, 33), (-118, 166, 34), (-172, 150, 32), (-208, 160, 14)]
+        h.sweep([(*ring(az + k * (6 if n % 2 else -6), y, r), w) for n, (y, r, w) in enumerate(path)], ring(az, 0.2, 1, 0), 0.76, 8)
+    center_fringe(h)
+
+
+def center_fringe(h):
+    def side(s):
+        h.sweep([(4 * s, 124, 48, 26), (28 * s, 106, 112, 38), (74 * s, 58, 138, 42), (112 * s, 4, 124, 32), (134 * s, -50, 92, 9)], (0.5 * s, 0.2, 1), 0.8, 7)
+        h.sweep([(8 * s, 132, 18, 24), (62 * s, 120, 70, 36), (116 * s, 74, 82, 36), (148 * s, 10, 58, 30), (150 * s, -70, 40, 9)], (s, 0.3, 0.5), 0.78, 7)
+
+    h.both(side)
+
+
+def tied(h, x, y, z):
+    """Hair pulled over the skull towards a point at the back."""
+    for az in (100, 126, 154, 180, -154, -126, -100):
+        a, b = ring(az, -96 if abs(az) > 120 else -60, 128), ring(az, -10, 148)
+        c = (b + A(x, y, z)) / 2 * A(1.12, 1, 1.12)
+        h.sweep([(*a, 16), (*b, 32), (*c, 32), (x, y, z, 18)], ring(az, 0.4, 1, 0), 0.72, 10)
+
+
+def ponytail(h):
+    h.cap(); tied(h, 0, 92, -132)
+    h.both(lambda s: h.sweep([(70 * s, 104, 70, 20), (112 * s, 84, 40, 32), (110 * s, 96, -50, 32), (20 * s, 98, -128, 16)], (s, 0.6, 0), 0.74, 10))
+    h.ball((0, 98, -152), (27, 27, 24), 6)
+    h.sweep([(0, 104, -156, 22), (0, 132, -196, 42), (4, 60, -222, 50), (-6, -40, -196, 42), (18, -116, -186, 8)], (0, 0.3, -1), 0.85, 8)
+    h.sweep([(-8, 104, -160, 20), (-42, 104, -196, 32), (-40, 20, -204, 34), (-48, -66, -184, 7)], (-0.6, 0, -1), 0.85, 8)
+    h.sweep([(8, 104, -160, 20), (44, 100, -194, 30), (44, 24, -204, 32), (36, -50, -190, 7)], (0.6, 0, -1), 0.85, 8)
+    side_locks(h, -74)
+    for a in ((-20, -96, -14, 38, -10), (-4, -42, -4, 40, -6), (14, 20, -12, 38, 2), (30, 84, -6, 40, 8)):
+        bang(h, *a[:4], bow=a[4])
+
+
+def braids(h):
+    h.cap(); nape_soft(h)
+    lobes(h, (100, 150, -150, -100), end=0)
+
+    def side(s):
+        h.sweep([(70 * s, 104, 60, 24), (124 * s, 50, 64, 32), (146 * s, -20, 20, 30), (144 * s, -74, 10, 20)], (s, 0.2, 0.3), 0.76, 9)
+        for i in range(5):  # plaits: two rows of tilted drops
+            y, r = -86 - 30 * i, 34 - 3.0 * i
+            for k in (-1, 1):
+                h.lock((146 * s + k * 15, y + 18, 14 + 3 * i), (146 * s + k * 13, y, 20 + 3 * i), (146 * s - k * 5, y - 24, 16 + 3 * i), r * 0.72, r * 0.86, (0, 0, 1), 0.2, 2.5)
+        h.ball((146 * s, -226, 30), (15, 9, 15), 3)
+        h.lock((146 * s, -222, 30), (149 * s, -236, 32), (146 * s, -254, 32), 21, 18, (0, 0, 1), -0.1, 3)
+
+    h.both(side)
+    center_fringe_short(h)
+
+
+def center_fringe_short(h):
+    for a in ((-8, -104, -6, 40, -14), (-4, -46, 10, 38, -10), (6, 46, 10, 38, 10), (10, 104, -6, 40, 14)):
+        bang(h, *a[:4], bow=a[4])
+
+
+def buzz(h):
+    h.cap(-3, 84)
+    h.both(lambda s: h.lock((112 * s, 40, 30), (134 * s, 0, 40), (133 * s, -36, 52), 24, 9, (s, 0, 0.3), 0.3, 12))
+
+
 STYLES = {
-    "short": ("ショート（もとの髪）", boy), "center-part": ("センター分け", center), "bob": ("ボブ", bob), "curly": ("くるくる", curly),
-    "long": ("ロング", long), "buns": ("おだんご", buns), "twin-tails": ("ツインテール", pigtails),
+    "short": ("ショート（もとの髪）", boy), "side-part": ("七三", side_part), "center-part": ("センター分け", center), "mushroom": ("マッシュ", mushroom),
+    "buzz": ("ぼうず", buzz), "spiky": ("ツンツン", spiky), "swept-back": ("オールバック", swept_back), "wolf": ("ウルフ", wolf),
+    "curly": ("くるくる", curly), "afro": ("アフロ", afro), "bob": ("ボブ", bob), "blunt-bob": ("ぱっつんボブ", blunt_bob), "flip": ("外ハネ", flip),
+    "long": ("ロング", long), "wavy": ("ウェーブ", wavy), "ponytail": ("ポニーテール", ponytail), "twin-tails": ("ツインテール", pigtails),
+    "buns": ("おだんご", buns), "braids": ("みつあみ", braids),
 }
 
 

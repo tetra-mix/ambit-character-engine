@@ -13,12 +13,15 @@ import numpy as np
 from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 
+import build
 import glb
 import looks
 import shape
 from compose import ROOT, compose, read
 
-KNOWN = {*shape.FIELDS, "EarSize", "EarPoint", "EyeSize", "EyeSpacing", "EyeHeight", "Blink", "BrowUp"}
+KNOWN = {*shape.FIELDS, "EarSize", "EarPoint", "EyeSize", "EyeSpacing", "EyeHeight", "Blink", "BrowUp", *build.MOODS.values()}
+
+POSES = ("Blink", "BrowUp", *build.MOODS.values())
 
 
 def load(path):
@@ -76,11 +79,11 @@ def main(validator=None, only=""):
         for name, part in nodes.items():
             top = height(scenes["rest"], part[0]) > 0.003  # the skirt around a piece starts inside the head
             for face, weights in faces.items():
-                for blink in (0, 0.5, 1) if "Blink" in part[2] else (0,):
-                    sunk = height(scenes[face], bend(part, {**weights, "Blink": blink})[top])
+                for pose, w in ((None, 0), *((n, w) for n in POSES if n in part[2] for w in (0.5, 1))):
+                    sunk = height(scenes[face], bend(part, {**weights, pose: w})[top])
                     if (sunk < -0.003).mean() > 0.02:
                         problems += 1
-                        print(f"{folder.name} {name}: {(sunk < 0).mean():.0%} inside the head, {sunk.min():.3f} ({face}, blink {blink})")
+                        print(f"{folder.name} {name}: {(sunk < 0).mean():.0%} inside the head, {sunk.min():.3f} ({face}, {pose} {w})")
     print(f"{len(folders)} parts, {problems} sunken pieces")
     if validator and not only:
         with tempfile.TemporaryDirectory() as folder:

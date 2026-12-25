@@ -37,49 +37,127 @@ def below(y, slant=0.0):
     return [(-1, -1), (1, -1), (1, y + slant), (-1, y - slant)]
 
 
+def polar(xy, centre, count):
+    """For the vertices of a patch: the share of the way to the outline, and the direction of their spoke."""
+    rings = (len(xy) - 1) // count - 1
+    o = xy[-count:] - centre
+    size = np.maximum(np.abs(o).max(0), 1e-9)
+    angle = np.arctan2(o[:, 1] / size[1], o[:, 0] / size[0])
+    k = np.concatenate([[0], np.repeat(np.linspace(0, 1, rings + 1)[1:], count), np.ones(count)])
+    return k, np.concatenate([[0], np.tile(angle, rings + 1)])
+
+
 class Eye:
-    """Layers of an eye. Shut, they all fold into one soft line and the lights hide behind it."""
+    """Layers of an eye and what they become in every expression.
 
-    def __init__(self, w, shut=-0.035, sag=0.03, thick=0.042):
-        self.w, self.shut, self.sag, self.thick, self.pieces = w, shut, sag, thick, []
+    An eye only decides how a face looks at rest. The expressions are the same for all of them:
+    Blink closes it, Smile makes an arch, Surprise opens it wide and Worry lowers the outer corner.
+    A primitive can have four bound targets, so these are all there can be.
+    """
 
-    def closed_y(self, x):
-        return self.shut - self.sag * (1 - (np.asarray(x) / self.w) ** 2)
+    THICK = 0.044
 
-    def fill(self, points, lift=0.006, material="Iris", centre=None, puff=0.004, shade=None, count=48, wide=None):
-        """wide: half-width of the shut line, for the layer that draws it."""
+    def __init__(self, w=0.112, wide=None):
+        """w: half-width when shut. wide: half-axes of a surprised eye that is a line or half shut at rest."""
+        self.w, self.wide, self.pieces = w, wide, []
+        self.edge, self.slope = 0.04, 0.42
+
+    def shut(self, x):
+        return -0.035 - 0.03 * (1 - (x / self.w) ** 2)
+
+    @staticmethod
+    def arch(x):
+        return -0.045 + 0.115 * (1 - (x / 0.12) ** 2)
+
+    def lid(self, x):
+        """The upper edge of a worried eye."""
+        return self.edge - self.slope * x
+
+    def open(self, xy):
+        """Where a surprised eye takes a point near its edge."""
+        return xy * [1.2, 1.16] + [0, 0.012]
+
+    def fill(self, points, lift=0.006, material="Iris", centre=None, puff=0.004, shade=None, count=48, main=False, pupil=False):
         xy, h, f = patch(points, lift, centre, puff, count)
-        size = np.abs(xy[:, 0]).max()
-        middle, tall = (xy[:, 1].min() + xy[:, 1].max()) / 2, np.ptp(xy[:, 1])
-        x = xy[:, 0] * (wide or size) / size
-        thick = self.thick if wide else self.thick * 0.3
-        shut = np.stack([x, self.closed_y(np.clip(x, -self.w, self.w)) + (xy[:, 1] - middle) * thick / tall], 1)
-        # Raised while it folds: a flat fold over the round face would cut into it.
-        raised = np.where(h > 0, 0.024 if wide else 0.012, h)
-        self.pieces.append((material, xy, h, f, None if shade is None else shade(xy), (shut, raised)))
+        if main:
+            size = np.abs(xy).max(0)
+            self.edge, self.slope = max(0.4 * xy[:, 1].max(), 0.04), 0.06 / size[0]
+        centre = xy[0]
+        k, angle = polar(xy, centre, count)
+        c, s = np.cos(angle), np.sin(angle)
+        bar = k / (np.abs(c) ** 5 + np.abs(s) ** 5) ** 0.2  # the piece as a bar with round ends
+        inside = 1 if main else 0.25
+
+        def fold(line, w, thick):
+            x = bar * c * (w if main else min(w * 0.7, np.abs(xy[:, 0]).max()))
+            slope = (line(x + 0.001) - line(x - 0.001)) / 0.002
+            # Raised while it folds: a flat fold over the round face would cut into it.
+            return np.stack([x, line(x) + bar * s * thick / 2 * inside * np.sqrt(1 + slope**2)], 1), np.where(h > 0, 0.028 if main else 0.012, h)
+
+        if self.wide and main:
+            wide = np.stack([k * c * self.wide[0], k * s * self.wide[1]], 1)
+        elif pupil:
+            wide = self.open(centre + (xy - centre) * 0.72)
+        else:
+            wide = self.open(xy)
+        worry = xy * [1, 0.94]
+        worry[:, 1] = np.minimum(worry[:, 1], self.lid(xy[:, 0]) - (0 if main else 0.018))
+        self.pieces.append((material, xy, h, f, None if shade is None else shade(xy), {
+            "Blink": fold(self.shut, self.w, self.THICK), "Smile": fold(self.arch, 0.13, 0.056),
+            "Surprise": (wide, h + 0.008 * (h > 0)), "Worry": (worry, h + 0.004 * (h > 0))}))
         return self
 
-    def line(self, points, width, lift=0.008, shut=None, material="EyeLine", count=28, puff=0.004, taper=(0.8, 0.8), raise_shut=0.018):
-        xy, h, f = stroke(points, width, lift, count, puff=puff, taper=taper)
-        if shut is None:
-            x = np.linspace(-self.w, self.w, 9)
-            shut = np.stack([x, self.closed_y(x)], 1)
-        sxy, sh, _ = stroke(shut, min(width, self.thick), lift, count, puff=puff, taper=taper)
-        self.pieces.append((material, xy, h, f, None, (sxy, np.where(sh > 0, sh + raise_shut, sh))))
+    def light(self, x, y, r, tall=1.0, lift=0.016, points=None, rest=1.0):
+        """rest=0 hides it behind the line of an eye that is shut at rest."""
+        self.fill(ellipse(x, y, r, r * tall) if points is None else points, lift, "Glint", (x, y), 0.002, count=24 if points is None else 80)
+        material, xy, h, f, shade, targets = self.pieces.pop()
+        size = np.abs(xy - [x, y]).max()
+        down = np.array([x * 0.8, min(y, self.lid(x * 0.8) - size * 0.85 - 0.03)])
+        targets["Worry"] = down + (xy - [x, y]) * 0.85, h + 0.004 * (h > 0)
+        if self.wide:
+            a, b = self.wide
+            targets["Surprise"] = [-0.18 * a, 0.4 * b] + (xy - [x, y]) * 0.39 * a / size, h + 0.008 * (h > 0)
+        if not rest:
+            xy = (xy - [x, y]) * 0.1 + self.pieces[0][1][len(self.pieces[0][1]) // 2]
+            h = np.minimum(h, 0.003)
+            targets.update({k: (xy, h) for k in ("Blink", "Smile", "Worry")})
+        self.pieces.append((material, xy, h, f, shade, targets))
         return self
 
-    def light(self, x, y, r, tall=1.0, lift=0.016, points=None):
-        o = ellipse(x, y, r, r * tall) if points is None else points
-        return self.fill(o, lift, "Glint", (x, y), 0.002, count=24 if points is None else 80)
+    def line(self, points, width, lift=0.008, shut=None, count=28, taper=(0.8, 0.8), main=False, extra=None):
+        """main: the line is the eye itself. extra: points in other expressions, for a line beside the eye."""
+        draw = lambda p, w, up=0.0, t=taper: (lambda q: (q[0], np.where(q[1] > 0, q[1] + up, q[1])))(stroke(p, w, lift, count, puff=0.004, taper=t))
+        xy, h, f = stroke(points, width, lift, count, puff=0.004, taper=taper)
+        x = np.linspace(-1, 1, 9)
+        across = lambda w, y: np.stack([x * w, y(x * w)], 1)
+        w = self.w if main else self.w * 0.95
+        targets = {"Blink": draw(across(w, self.shut) if shut is None else shut, min(width, self.THICK), 0.018),
+                   "Smile": draw(across(0.12, self.arch), 0.056 if main else 0.03, 0.02),
+                   "Worry": draw(across(0.115 if main else 0.12, (lambda x: -0.01 - 0.42 * x - 1.2 * x**2) if main else lambda x: self.lid(x) + 0.006), width, 0.018)}
+        if main:
+            t = np.repeat(np.linspace(0, 1, len(xy) // 7), 7)
+            side = np.tile([-1, -1, -0.6, 0, 0.6, 1, 1], len(xy) // 7)
+            targets["Surprise"] = np.stack([-self.wide[0] * np.cos(np.pi * t), self.wide[1] * side * np.sin(np.pi * t)], 1), np.where(h > 0, h + 0.014, h)
+        else:
+            a = np.radians(np.linspace(140, 40, 9))
+            rx, ry = np.multiply(self.wide or (0.13, 0.172), 0.88)
+            targets["Surprise"] = draw(np.stack([rx * np.cos(a), ry * np.sin(a)], 1), width * 0.8, 0.014)
+        targets.update({k: draw(p, width, 0.028 if k == "Blink" else 0.022) for k, p in (extra or {}).items()})
+        self.pieces.append(("EyeLine", xy, h, f, None, targets))
+        return self
 
     def lashes(self, *tips, width=0.032):
-        """Short thick lashes: (start, end) of each. Shut, they hang from the outer corner."""
+        """Short thick lashes: (start, end) of each. In every expression they stay at the outer corner."""
         for i, (a, b) in enumerate(tips):
             a, b = np.asarray(a, float), np.asarray(b, float)
-            q = np.array([self.w * (0.92 - 0.3 * i), 0])
-            q[1] = self.closed_y(q[0])
-            d = np.array([0.045 - 0.012 * i, -0.04])
-            self.line([a, (a + b) / 2 + [0.006, -0.006], b], width, 0.008, [q, q + d * 0.55 + [0.004, 0], q + d], count=12, taper=(1, 0.45), raise_shut=0.028)
+            bent = lambda a, b: [a, (a + b) / 2 + [0.006, -0.006], b]
+            hang = lambda line, w, d: (lambda q: [q, q + np.array(d) * 0.55 + [0.004, 0], q + d])(np.array([w, line(w)]))
+            opened = [np.array([0.09 - 0.012 * i, 0.105 - 0.05 * i]), np.array([0.165 + 0.01 * i, 0.175 - 0.07 * i])] if self.wide else [self.open(a), self.open(b)]
+            drop = lambda p: np.array([p[0], min(p[1], self.lid(p[0]) + 0.012 + 0.6 * max(0, p[1] - a[1]))])
+            self.line(bent(a, b), width, 0.008, count=12, taper=(1, 0.45), extra={
+                "Blink": hang(self.shut, self.w * (0.92 - 0.3 * i), [0.045 - 0.012 * i, -0.04]),
+                "Smile": hang(self.arch, 0.112 - 0.022 * i, [0.055, 0.012 + 0.022 * i]),
+                "Surprise": bent(*opened), "Worry": bent(drop(a), drop(b))})
         return self
 
 
@@ -93,6 +171,9 @@ def spiral(turns=2.3, r=0.13, n=26):
     return np.stack([r * a / a[-1] * np.cos(a), 1.15 * r * a / a[-1] * np.sin(a)], 1)
 
 
+WIDE = 0.108, 0.158  # a surprised eye that is not fully open at rest
+
+
 def eyes():
     """id -> (name, eye, default colour of Iris or None for black)."""
     out = {}
@@ -100,10 +181,9 @@ def eyes():
     def add(name, title, eye, iris=None):
         out[name] = title, eye, iris
 
-    def solid(points, w=None, **more):
+    def solid(points, **more):
         o = np.asarray(points, float)
-        w = w or np.abs(o[:, 0]).max()
-        return Eye(max(w, 0.1) * 1.12, **more).fill(o, wide=max(w, 0.1) * 1.12, puff=0.006)
+        return Eye(max(np.abs(o[:, 0]).max(), 0.1) * 1.12, **more).fill(o, main=True, puff=0.006)
 
     pill, egg, circle = capsule(0.0744, 0.1925), ellipse(0, 0, 0.098, 0.165), ellipse(0, -0.01, 0.112, 0.125)
     large = ellipse(0, 0, 0.128, 0.175, power=2.2)
@@ -117,8 +197,8 @@ def eyes():
     add("round", "まる", solid(circle).light(-0.018, 0.04, 0.041))
     add("lashes", "まるまつげ", solid(circle).light(-0.018, 0.04, 0.041)
         .lashes(((0.06, 0.09), (0.105, 0.17)), ((0.09, 0.055), (0.165, 0.115)), ((0.105, 0.01), (0.19, 0.04))))
-    add("dot", "点", solid(ellipse(0, -0.02, 0.085, 0.095)).light(-0.012, 0.02, 0.033))
-    add("tiny", "まめつぶ", solid(ellipse(0, -0.03, 0.052, 0.058), thick=0.036))
+    add("dot", "点", solid(ellipse(0, -0.02, 0.085, 0.095), wide=(0.112, 0.135)).light(-0.012, 0.02, 0.033))
+    add("tiny", "まめつぶ", solid(ellipse(0, -0.03, 0.052, 0.058), wide=(0.085, 0.1)).light(0, 0, 0.03, rest=0))
     add("big", "ぱっちり", solid(large).light(-0.034, 0.078, 0.05).light(0.045, -0.085, 0.024))
     add("sparkle", "きらきら", solid(large).light(-0.042, 0.08, 0.05).light(0.058, 0.062, 0.02).light(0.044, -0.082, 0.034).light(-0.052, -0.07, 0.017))
     crescent = np.vstack([ellipse(0, 0.015, 0.104, 0.15)[24:], ellipse(0, 0.0, 0.104, 0.072)[24:][::-1][1:-1]])
@@ -131,9 +211,9 @@ def eyes():
     # Coloured eyes: a black rim around an iris that takes any colour.
     def colored(border, inner, pupil, top=0.09, bottom=-0.12, dark=0.3):
         e = Eye(np.abs(border[:, 0]).max() * 1.12)
-        e.fill(border, material="EyeLine", wide=e.w, puff=0.003)
+        e.fill(border, material="EyeLine", main=True, puff=0.003)
         e.fill(inner, 0.012, shade=glow(top, bottom, dark), puff=0.001)
-        return e.fill(pupil, 0.0165, "EyeLine", puff=0.001) if pupil is not None else e
+        return e.fill(pupil, 0.0165, "EyeLine", puff=0.001, pupil=True) if pupil is not None else e
 
     add("glow", "グラデーション", colored(large, ellipse(0, -0.006, 0.108, 0.152, power=2.2), None, 0.07, -0.15, 0.05).light(-0.036, 0.078, 0.046, lift=0.018), "#b06a3c")
     add("ring", "くりくり", colored(ellipse(0, 0, 0.122, 0.15), ellipse(0, -0.004, 0.1, 0.126), ellipse(0, 0, 0.052, 0.068), dark=0.55)
@@ -142,35 +222,35 @@ def eyes():
     add("cat", "ねこ目", colored(almond, turn(ellipse(0, 0, 0.128, 0.115, power=1.85), 12), ellipse(0, 0, 0.026, 0.092), dark=0.7)
         .light(-0.045, 0.035, 0.024, lift=0.022), "#e0b340")
     white = ellipse(0, 0, 0.125, 0.158, power=2.2)
-    e = Eye(0.14).fill(white, material="EyeLine", wide=0.14, puff=0.002).fill(white * [0.86, 0.885], 0.012, "EyeWhite", puff=0.001)
-    add("white", "しろめ", e.fill(ellipse(-0.012, -0.012, 0.06, 0.085), 0.017, puff=0.002).light(-0.026, 0.026, 0.021, lift=0.023))
+    e = Eye(0.14).fill(white, material="EyeLine", main=True, puff=0.002).fill(white * [0.86, 0.885], 0.012, "EyeWhite", puff=0.001)
+    add("white", "しろめ", e.fill(ellipse(-0.012, -0.012, 0.06, 0.085), 0.017, puff=0.002, pupil=True).light(-0.026, 0.026, 0.021, lift=0.023))
 
     # Moods.
     tilted = lambda a, w=0.1, h=0.15: turn(ellipse(0, 0, w, h, power=2.1), a)
     droop = cut(tilted(14, 0.122, 0.165), below(0.115, -0.05))
-    add("droopy", "たれ目", solid(droop).light(-0.03, 0.045, 0.036).line([(-0.1, 0.128), (0.0, 0.135), (0.095, 0.085), (0.165, -0.01)], 0.046, taper=(0.6, 0.7),
+    add("droopy", "たれ目", solid(droop, wide=WIDE).light(-0.03, 0.045, 0.036).line([(-0.1, 0.128), (0.0, 0.135), (0.095, 0.085), (0.165, -0.01)], 0.046, taper=(0.6, 0.7),
         shut=[(-0.1, -0.05), (0, -0.063), (0.1, -0.053), (0.155, -0.075)]))
     raised = turn(ellipse(0, -0.005, 0.128, 0.128, power=1.8), 16)
-    add("upturned", "つり目", solid(raised).light(-0.03, 0.035, 0.036).line([(-0.03, 0.118), (0.05, 0.128), (0.105, 0.115), (0.185, 0.155)], 0.042, taper=(0.4, 0.4),
+    add("upturned", "つり目", solid(raised, wide=WIDE).light(-0.03, 0.035, 0.036).line([(-0.03, 0.118), (0.05, 0.128), (0.105, 0.115), (0.185, 0.155)], 0.042, taper=(0.4, 0.4),
         shut=[(-0.1, -0.055), (0, -0.062), (0.095, -0.036), (0.16, 0.0)]))
     half = cut(ellipse(0, -0.01, 0.122, 0.15), below(0.018, -0.004))
-    add("sleepy", "ねむそう", solid(half).light(-0.03, -0.035, 0.024).line([(-0.142, 0.008), (-0.05, 0.028), (0.05, 0.024), (0.145, -0.01)], 0.048))
+    add("sleepy", "ねむそう", solid(half, wide=WIDE).light(-0.03, -0.035, 0.024).line([(-0.142, 0.008), (-0.05, 0.028), (0.05, 0.024), (0.145, -0.01)], 0.048))
     stare = cut(ellipse(0, -0.015, 0.115, 0.14), below(0.035, 0.0))
-    add("flat", "ジト目", solid(stare).line([(-0.145, 0.042), (0, 0.044), (0.145, 0.042)], 0.05, taper=(0.9, 0.9)))
+    add("flat", "ジト目", solid(stare, wide=WIDE).line([(-0.145, 0.042), (0, 0.044), (0.145, 0.042)], 0.05, taper=(0.9, 0.9)).light(0, 0, 0.04, rest=0))
     glare = cut(ellipse(0, -0.01, 0.12, 0.14), below(0.05, 0.05))
-    add("sharp", "きりっ", solid(glare).light(-0.022, -0.02, 0.028).line([(-0.14, -0.022), (0, 0.05), (0.142, 0.12)], 0.052, taper=(0.75, 0.7),
+    add("sharp", "きりっ", solid(glare, wide=WIDE).light(-0.022, -0.02, 0.028).line([(-0.14, -0.022), (0, 0.05), (0.142, 0.12)], 0.052, taper=(0.75, 0.7),
         shut=[(-0.125, -0.07), (0, -0.05), (0.13, -0.015)]))
 
     # Drawn with one line.
-    line = lambda w=0.13, **more: Eye(w, **more)
-    add("smile", "にっこり", line().line([(-0.12, -0.045), (-0.07, 0.04), (0, 0.072), (0.07, 0.04), (0.12, -0.045)], 0.056))
-    add("content", "うっとり", line().line([(-0.12, 0.02), (-0.065, -0.045), (0, -0.066), (0.065, -0.045), (0.12, 0.02)], 0.052))
-    add("content-lash", "うっとりまつげ", line().line([(-0.12, 0.02), (-0.065, -0.045), (0, -0.066), (0.065, -0.045), (0.12, 0.02)], 0.05)
+    drawn = lambda points, width, **more: Eye(0.13, WIDE).line(points, width, main=True, **more).light(0, 0, 0.04, rest=0)
+    add("smile", "にっこり", drawn([(-0.12, -0.045), (-0.07, 0.04), (0, 0.072), (0.07, 0.04), (0.12, -0.045)], 0.056))
+    add("content", "うっとり", drawn([(-0.12, 0.02), (-0.065, -0.045), (0, -0.066), (0.065, -0.045), (0.12, 0.02)], 0.052))
+    add("content-lash", "うっとりまつげ", drawn([(-0.12, 0.02), (-0.065, -0.045), (0, -0.066), (0.065, -0.045), (0.12, 0.02)], 0.05)
         .lashes(((0.108, 0.0), (0.175, -0.032)), ((0.07, -0.042), (0.118, -0.098)), width=0.03))
-    add("narrow", "糸目", line().line([(-0.125, -0.012), (0, 0.004), (0.13, -0.006)], 0.044))
-    add("squint", "ぎゅっ", line().line([(-0.1, 0.09), (-0.02, 0.045), (0.085, 0.0), (0.085, -0.004), (-0.02, -0.049), (-0.1, -0.094)][::1], 0.054,
+    add("narrow", "糸目", drawn([(-0.125, -0.012), (0, 0.004), (0.13, -0.006)], 0.044))
+    add("squint", "ぎゅっ", drawn([(-0.1, 0.09), (-0.02, 0.045), (0.085, 0.0), (0.085, -0.004), (-0.02, -0.049), (-0.1, -0.094)][::1], 0.054,
         shut=[(-0.1, 0.05), (-0.02, 0.02), (0.085, 0.0), (0.085, -0.004), (-0.02, -0.024), (-0.1, -0.054)]))
-    add("dizzy", "ぐるぐる", line().line(spiral(), 0.034, count=90, taper=(0.8, 0.8)))
+    add("dizzy", "ぐるぐる", drawn(spiral(), 0.034, count=90, taper=(0.8, 0.8)))
     add("square", "ドット絵", solid(ellipse(0, 0, 0.082, 0.14, power=14)).light(-0.026, 0.075, 0, points=ellipse(-0.026, 0.075, 0.03, 0.036, 80, 14)))
     return out
 

@@ -7,13 +7,16 @@ use std::rc::{Rc, Weak};
 use ambit_core::appearance::{MaterialOverride, NamedColor, Part, resolve_colors};
 use ambit_core::attachment::{AttachError, AttachSpec, MAX_BASE_ATTACHMENTS};
 use ambit_core::model::{Binding, MAX_MODEL_BYTES, ModelAsset, ModelData, Shape};
-use ambit_core::motion::{Activity, Motion};
-use ambit_core::player::PlayResult;
+use ambit_core::motion::{Activity, FACE_COUNT, Motion};
+use ambit_core::player::{Bend, PlayResult};
 use ambit_core::session::{MAX_ASSET_BYTES, Session, load_accessory};
 use ambit_core::view::{Camera, MeshRef, PixelRect, View, character_view};
 
 use crate::error::{Error, Result, Status};
 use crate::package::{AccessoryPackage, CharacterPackage, Look, WornAccessory, read_file};
+
+/** The standard expression that closes both eyes. */
+const EYELIDS: &str = "eyelids";
 
 /** Where meshes are made. The scene knows nothing else about the GPU. */
 pub trait MeshStore {
@@ -340,6 +343,29 @@ where
     /** In degrees. See `Controller::set_facing`. */
     pub fn set_facing(&mut self, a: ActorRef, yaw: f32, pitch: f32) -> Result<()> {
         self.actor_mut(a)?.session.set_facing(yaw, pitch);
+        Ok(())
+    }
+
+    /** See `Controller::set_bend`. */
+    pub fn set_bend(&mut self, a: ActorRef, bend: Bend) -> Result<()> {
+        self.actor_mut(a)?.session.set_bend(bend);
+        Ok(())
+    }
+    /** Holds an expression, or lets go of it. `EYELIDS` is both of them. */
+    pub fn set_expression(&mut self, a: ActorRef, name: &str, weight: Option<f32>) -> Result<()> {
+        let session = &mut self.actor_mut(a)?.session;
+        let own = session.description().expressions.iter().position(|own| own == name).map(|i| FACE_COUNT + i);
+        let faces = match own {
+            Some(face) => face..face + 1,
+            None if name == EYELIDS => 0..2,
+            None => return Err(Error::unsupported(format!("this character has no expression {name}"))),
+        };
+        if !faces.clone().all(|face| session.supports_expression(face)) {
+            return Err(Error::unsupported(format!("this model cannot show {name}")));
+        }
+        for face in faces {
+            session.set_expression(face, weight);
+        }
         Ok(())
     }
 

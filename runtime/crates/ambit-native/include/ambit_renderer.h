@@ -38,6 +38,10 @@ extern "C" {
 /* The furthest anr_face turns, in degrees. */
 #define ANR_MAX_FACING_YAW 45.0
 #define ANR_MAX_FACING_PITCH 15.0
+/* How far anr_bend tilts, in degrees, and how flat and how tall it makes an actor. */
+#define ANR_MAX_BEND_ROLL 45.0
+#define ANR_MIN_BEND_STRETCH 0.7
+#define ANR_MAX_BEND_STRETCH 1.15
 /* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
 #define ANR_MAX_STEP_SECONDS 0.1
 
@@ -137,6 +141,21 @@ ANR_API int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uin
  * by 90 degrees by itself, shows the back of the head when it is added to a yaw to the right.
  */
 ANR_API int32_t anr_face(anr_ctx* ctx, uint64_t actor, uint64_t generation, double yaw, double pitch);
+
+/*
+ * Tilts an actor about its middle by `roll` degrees, clockwise in the picture, and stretches its height, on top of all that
+ * it plays. It is there at once and stays until the next call: this is for a host that works out itself how something swings
+ * or lands, and calls it before each frame. 0, 1 is upright. What it wears sways along. It has no effect while
+ * ANR_REDUCED_MOTION is on. A new generation is upright.
+ */
+ANR_API int32_t anr_bend(anr_ctx* ctx, uint64_t actor, uint64_t generation, double roll, double stretch);
+
+/*
+ * Holds an expression at a weight from 0 to 1, at once and until the next call for the same one. A negative weight lets go of
+ * it. `key` is one that the character names itself, such as worry, or eyelids for both of its own: while the eyes are
+ * held, an actor does not blink. ANR_UNSUPPORTED when the character does not have it. A new generation holds none.
+ */
+ANR_API int32_t anr_express(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str key, double weight);
 
 /*
  * Moves the placed actors on by `dt` seconds and draws them, the last one in front. The others stand still. With no

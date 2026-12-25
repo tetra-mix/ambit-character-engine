@@ -112,6 +112,21 @@ struct Turn {
     speed: f32,
 }
 
+/** What a host does to the body from outside, such as letting it swing. */
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bend {
+    /** In degrees, clockwise in the picture. */
+    pub roll: f32,
+    /** Of the height. The width makes up for it. */
+    pub stretch: f32,
+}
+
+impl Default for Bend {
+    fn default() -> Self {
+        Self { roll: 0.0, stretch: 1.0 }
+    }
+}
+
 pub struct Player {
     caps: Capabilities,
     config: MotionConfig,
@@ -130,6 +145,7 @@ pub struct Player {
     pointer: [f32; 2],
     pointer_weight: f32,
     facing: [Turn; 2],
+    bend: Bend,
     events: Vec<Event>,
     ended: Vec<(Source, u32)>,
 }
@@ -161,6 +177,7 @@ impl Player {
             pointer: [0.0; 2],
             pointer_weight: 1.0,
             facing: [Turn::default(); 2],
+            bend: Bend::default(),
             events: Vec::new(),
             ended: Vec::new(),
         };
@@ -282,6 +299,10 @@ impl Player {
         if !self.updated || self.reduced {
             self.finish_turn();
         }
+    }
+
+    pub(crate) fn set_bend(&mut self, bend: Bend) {
+        self.bend = bend;
     }
 
     fn finish_turn(&mut self) {
@@ -486,6 +507,10 @@ impl Player {
         p.body.rotate = facing * look * p.body.rotate * Quat::from_axis_angle(Vec3::X, self.mood.pitch.to_radians());
         p.body.scale_y *= 1.0 + BREATHE_STRETCH * breathe.amplitude * (1.0 - (TAU * breathe.phase).cos()) * 0.5;
         p.body.scale_y *= self.mood.sink;
+        if !self.reduced {
+            p.body.rotate = Quat::from_axis_angle(Vec3::Z, -self.bend.roll.to_radians()) * p.body.rotate;
+            p.body.scale_y *= self.bend.stretch;
+        }
         for (f, weight) in p.face.iter_mut().enumerate() {
             match self.held[f] {
                 Some(held) => *weight = held,

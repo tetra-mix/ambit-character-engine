@@ -473,7 +473,7 @@ impl Behavior {
         if let Some(a) = self.pick(&idle, player, rng) {
             let mirror = match idle.mirror {
                 MirrorMode::Random => rng.uniform(0.0, 1.0) < 0.5,
-                MirrorMode::Alternate => self.gestures_made % 2 == 0,
+                MirrorMode::Alternate => self.gestures_made.is_multiple_of(2),
                 MirrorMode::None => false,
             };
             let started = player.try_start(a.motion, Source::Activity, a.speed, a.intensity, mirror, self.group.run);

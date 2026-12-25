@@ -62,11 +62,11 @@ pub fn resolve_colors(colors: &[NamedColor], materials: &[String]) -> Vec<Materi
     let of = |c: &NamedColor| {
         let NamedColor { color, opacity, .. } = *c;
         let name = c.material.clone();
-        materials
-            .iter()
-            .enumerate()
-            .filter(move |(_, m)| **m == name)
-            .map(move |(material, _)| MaterialOverride { material, color, opacity })
+        materials.iter().enumerate().filter(move |(_, m)| **m == name).map(move |(material, _)| MaterialOverride {
+            material,
+            color,
+            opacity,
+        })
     };
     colors.iter().flat_map(of).collect()
 }

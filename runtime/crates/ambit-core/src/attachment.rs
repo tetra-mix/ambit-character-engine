@@ -234,7 +234,11 @@ fn rotation_vector(q: Quat) -> Vec3 {
 
 fn from_rotation_vector(r: Vec3) -> Quat {
     let angle = r.length();
-    if angle < 1e-7 { Quat::from_xyzw(0.5 * r.x, 0.5 * r.y, 0.5 * r.z, 1.0).normalize() } else { Quat::from_axis_angle(r / angle, angle) }
+    if angle < 1e-7 {
+        Quat::from_xyzw(0.5 * r.x, 0.5 * r.y, 0.5 * r.z, 1.0).normalize()
+    } else {
+        Quat::from_axis_angle(r / angle, angle)
+    }
 }
 
 fn anchor_scale(anchor: &Mat4) -> f32 {
@@ -648,8 +652,7 @@ impl Attachments {
             if scale <= 0.0 {
                 return None;
             }
-            let mut matrix =
-                attachment_matrix(pose, frame, anchor, &v.local, v.follow) * Mat4::from_scale(Vec3::splat(scale));
+            let mut matrix = attachment_matrix(pose, frame, anchor, &v.local, v.follow) * Mat4::from_scale(Vec3::splat(scale));
             if let (Some(_), Some(s)) = (v.dynamics, v.spring) {
                 let at = attachment_matrix(pose, frame, anchor, &Mat4::IDENTITY, v.follow);
                 let pivot = at.w_axis.truncate();

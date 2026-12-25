@@ -181,11 +181,8 @@ pub fn trace(seed: u64) -> Vec<String> {
             Event::Finished(m) => [1, m as i32, 0],
             Event::Cancelled(m) => [1, m as i32, 1],
         });
-        let others = [
-            ('a', state.items.iter().map(|i| i.asset).collect::<Vec<_>>()),
-            ('e', events.collect()),
-            ('r', s.take_released()),
-        ];
+        let others =
+            [('a', state.items.iter().map(|i| i.asset).collect::<Vec<_>>()), ('e', events.collect()), ('r', s.take_released())];
         lines.extend(others.iter().filter(|(_, v)| !v.is_empty()).map(|(kind, v)| line(*kind, v)));
     }
     lines

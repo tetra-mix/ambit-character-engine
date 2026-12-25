@@ -364,8 +364,11 @@ fn name_of(name: &Option<String>) -> &str {
     name.as_deref().unwrap_or("(unnamed)")
 }
 
-/** The JSON of a GLB, and where the binary chunk starts and ends. */
-fn chunks(bytes: &[u8]) -> Option<(&[u8], Option<(usize, usize)>)> {
+/** Where a chunk starts, and its size. */
+type Chunk = (usize, usize);
+
+/** The JSON of a GLB, and its binary chunk. */
+fn chunks(bytes: &[u8]) -> Option<(&[u8], Option<Chunk>)> {
     let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize);
     if word(4)? != 2 || word(8)? > bytes.len() || word(16)? != 0x4E4F534A {
         return None;
@@ -503,7 +506,11 @@ impl Document {
         if read.map(|(_, i)| i).chain(&p.indices).any(|i| accessor(i).sparse.is_some()) {
             return Err(unsupported("sparse accessors are not supported"));
         }
-        if p.targets.iter().flat_map(|t| t.iter()).any(|(k, i)| (k == "POSITION" || k == "NORMAL") && accessor(i).components() != 3) {
+        if p.targets
+            .iter()
+            .flat_map(|t| t.iter())
+            .any(|(k, i)| (k == "POSITION" || k == "NORMAL") && accessor(i).components() != 3)
+        {
             return Err(unsupported(format!("mesh {mesh} has a morph target that is not VEC3")));
         }
         Ok(())
@@ -632,8 +639,7 @@ fn resolve_bindings(d: &Document, bindings: &[Binding], warnings: &mut Vec<Warni
             let found = d.node_named(&b.node).map_err(|why| format!("node {}{why}", b.node)).and_then(|node| {
                 let mesh = d.root.nodes[node].mesh.map(|m| &d.root.meshes[m]);
                 let target = mesh.and_then(|m| m.target_names().iter().rposition(|n| *n == b.target));
-                let target =
-                    target.ok_or_else(|| format!("morph target {} was not found on node {}", b.target, b.node))?;
+                let target = target.ok_or_else(|| format!("morph target {} was not found on node {}", b.target, b.node))?;
                 if bound.get(&node).is_some_and(|t| t.contains_key(&target)) {
                     return Err(format!("node {} is already bound to another expression", b.node));
                 }
@@ -687,7 +693,7 @@ fn build_primitive(
     let mut normal = d.vectors(p.attributes["NORMAL"]);
     let count = position.len();
     let index = p.indices.map_or_else(|| (0..count as u32).collect(), |i| d.indices(i));
-    if index.len() % 3 != 0 {
+    if !index.len().is_multiple_of(3) {
         return Err(invalid(format!("mesh {} has a partial triangle", name_of(&mesh.name))));
     }
 

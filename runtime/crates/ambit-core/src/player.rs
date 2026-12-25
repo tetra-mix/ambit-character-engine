@@ -195,6 +195,11 @@ impl Player {
         (0..FACE_COUNT).all(|f| required & face_channel(f) == 0 || self.caps[f])
     }
 
+    /** What is playing now: who started it, the motion, and the seconds of it that have passed. */
+    pub fn playing(&self) -> impl Iterator<Item = (Source, Motion, f32)> {
+        self.tracks.iter().map(|t| (t.source, t.motion, t.t))
+    }
+
     pub(crate) fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
     }

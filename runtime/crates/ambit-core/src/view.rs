@@ -157,9 +157,11 @@ pub fn character_view<M: MeshRef>(
     let root = camera.orbit * state.root;
     let face = Some(&state.face);
     let mut items = vec![DrawItem { mesh: body, matrix: root, face, materials: &state.materials, hidden: &[] }];
-    items.extend(state.parts.iter().filter_map(|p| {
-        Some(DrawItem { mesh: part(p.part)?, matrix: root, face, materials: &p.materials, hidden: &p.hidden })
-    }));
+    items.extend(
+        state.parts.iter().filter_map(|p| {
+            Some(DrawItem { mesh: part(p.part)?, matrix: root, face, materials: &p.materials, hidden: &p.hidden })
+        }),
+    );
     items.extend(state.items.iter().filter_map(|i| {
         let matrix = camera.orbit * i.matrix;
         Some(DrawItem { mesh: item(i.asset)?, matrix, face: None, materials: &i.materials, hidden: &[] })

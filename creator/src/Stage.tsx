@@ -16,6 +16,10 @@ const MOTIONS: [Motion, string][] = [
   ['LittleHop', 'はねる'], ['TakeABow', 'おじぎ'], ['Pirouette', 'まわる'],
 ]
 
+/** The names of the expressions that characters often add. Another one is shown as it is written. */
+const EXPRESSIONS: Record<string, string> = { smile: '笑顔', surprise: 'おどろき', worry: '困り顔' }
+const EASE_MS = 160
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 interface Props {
@@ -33,11 +37,37 @@ export function Stage({ pkg, catalog, assets, look, onReady, onError }: Props) {
   const [view, setView] = useState<View>(FRONT)
   const [ready, setReady] = useState(false)
   const [activity, setActivity] = useState<Activity>('None')
+  const [expression, setExpression] = useState<string | null>(null)
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
     if (ready) character.current?.setView(view)
   }, [ready, view])
+
+  const expressions = (ready && character.current?.getOwnExpressions()) || []
+  const weights = useRef<Record<string, number>>({})
+  useEffect(() => {
+    let frame = 0
+    let last: number | undefined
+    const step = (now: number) => {
+      // The first frame can carry a time from before the click, so the clock starts with it.
+      const most = (now - (last ?? now)) / EASE_MS
+      let moving = false
+      for (const name of expressions) {
+        const from = weights.current[name] ?? 0
+        const to = name === expression ? 1 : 0
+        if (from === to) continue
+        const next = from + clamp(to - from, -most, most)
+        weights.current[name] = next
+        character.current?.setExpression(name, next)
+        moving ||= next !== to
+      }
+      last = now
+      if (moving) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [expression, expressions.join()])
 
   const zoom = (factor: number) => setView((v) => ({ ...v, zoom: clamp(v.zoom * factor, 0.5, 4) }))
   useEffect(() => {
@@ -94,6 +124,15 @@ export function Stage({ pkg, catalog, assets, look, onReady, onError }: Props) {
             <Plus size={18} />
           </button>
         </div>
+        {expressions.length > 0 && (
+          <div className="row" role="group" aria-label="表情">
+            {[null, ...expressions].map((name) => (
+              <button key={name} aria-pressed={expression === name} onClick={() => setExpression(name)}>
+                {name === null ? 'ふつうの顔' : (EXPRESSIONS[name] ?? name)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="row" role="group" aria-label="動きの確認">
           <button className="icon" aria-label={paused ? '動かす' : '止める'} onClick={() => setPaused(!paused)}>
             {paused ? <Play size={18} /> : <Pause size={18} />}

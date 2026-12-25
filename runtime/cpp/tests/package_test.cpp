@@ -162,7 +162,8 @@ TEST("catalog: a character with a customization has a default look, and a preset
   CHECK(human.customization && human.customization->family == "human-v1");
   CHECK(!c.character("soft-boy")->customization && c.look(*c.character("soft-boy")).parts.empty());
   const ResolvedLook plain = c.look(human);
-  CHECK(plain.parts.size() == human.customization->slots.size() && plain.colors.empty() && plain.accessories.empty());
+  const auto& slots = human.customization->slots;
+  CHECK(int(plain.parts.size()) == std::count_if(slots.begin(), slots.end(), [](const auto& s) { return !s.part.empty(); }) && plain.colors.empty() && plain.accessories.empty());
   CHECK(plain.measurements == human.description.fit.measurements);
 
   const ResolvedLook look = c.look(human, R"({"version": 2, "characterId": "human-v1", "parts": {"hair": "hair-bob@7", "cheeks": null},

@@ -137,6 +137,18 @@ const tests = {
     await press(page, '拡大')
     await new Promise((done) => setTimeout(done, 200))
     assert.notEqual(await picture(), side)
+    await press(page, '正面')
+    await new Promise((done) => setTimeout(done, 200))
+    const plain = await picture()
+    for (const [id, name] of [['smile', '笑顔'], ['surprise', 'おどろき'], ['worry', '困り顔']]) {
+      await press(page, name)
+      await new Promise((done) => setTimeout(done, 600))
+      assert.notEqual(await picture(), plain, name)
+      await shot(page, `expression-${id}`)
+    }
+    await press(page, 'ふつうの顔')
+    await new Promise((done) => setTimeout(done, 600))
+    assert.equal(await picture(), plain)
     await press(page, '動かす')
     await press(page, 'はねる')
     return page

@@ -36,6 +36,10 @@ add_custom_target(ambit_cargo ALL COMMAND cargo rustc ${arguments} BYPRODUCTS ${
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
+set(soname ${name})
+if(APPLE)
+  set(soname @rpath/${name})
+endif()
 configure_file(ambitConfig.cmake.in ambitConfig.cmake @ONLY)
 write_basic_package_version_file(ambitConfigVersion.cmake VERSION ${AMBIT_VERSION} COMPATIBILITY SameMinorVersion)
 if(AMBIT_SHARED AND WIN32)
@@ -59,8 +63,6 @@ if(NOT AMBIT_EXAMPLES)
   return()
 endif()
 enable_testing()
-# CMake looks into a library to see that macOS needs this, but there is no library yet when it does.
-set(CMAKE_BUILD_RPATH ${target_dir}/release)
 
 # Hosts in C that know nothing but the headers and the library.
 function(add_c_test test)
@@ -90,10 +92,8 @@ if(AMBIT_RENDERER)
   elseif(WIN32)
     add_subdirectory(examples/overlay-windows)
     set_target_properties(overlay PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    if(AMBIT_SHARED)
-      add_custom_command(TARGET overlay POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ambit::ambit> $<TARGET_FILE_DIR:overlay>)
-    endif()
+    # Which puts the DLL into the same directory.
+    add_dependencies(overlay ambit_renderer)
     # Looks at the screen and moves the real mouse.
     add_test(NAME overlay COMMAND overlay --check ${CMAKE_CURRENT_BINARY_DIR}/overlay.bmp)
   endif()

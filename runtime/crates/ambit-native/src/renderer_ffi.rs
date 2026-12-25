@@ -10,6 +10,7 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use ambit_core::motion::{Activity, Motion};
+use ambit_core::player::Bend;
 use ambit_core::view::PixelRect;
 
 use crate::error::{Error, Result};
@@ -33,6 +34,9 @@ const GESTURES: u32 = 6;
 const MAX_PLACEMENTS: usize = 2;
 const MAX_FACING_YAW: f64 = 45.0;
 const MAX_FACING_PITCH: f64 = 15.0;
+const MAX_BEND_ROLL: f64 = 45.0;
+const MIN_BEND_STRETCH: f64 = 0.7;
+const MAX_BEND_STRETCH: f64 = 1.15;
 const MAX_STEP_SECONDS: f64 = 0.1;
 const MAX_PRESET: usize = 64 * 1024;
 const MAX_POSITION: u32 = 1 << 20;
@@ -336,6 +340,29 @@ pub unsafe extern "C" fn anr_face(ctx: *mut AnrCtx, actor: u64, generation: u64,
         let fine = yaw.abs() <= MAX_FACING_YAW && pitch.abs() <= MAX_FACING_PITCH;
         require(fine, "the angles are out of range")?;
         ctx.scene.set_facing(ActorRef { actor, generation }, yaw as f32, pitch as f32)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn anr_bend(ctx: *mut AnrCtx, actor: u64, generation: u64, roll: f64, stretch: f64) -> i32 {
+    guard(|| {
+        // SAFETY: as the header asks.
+        let ctx = unsafe { borrow(ctx, "ctx") }?;
+        // Written so that a NaN fails too.
+        let fine = roll.abs() <= MAX_BEND_ROLL && (MIN_BEND_STRETCH..=MAX_BEND_STRETCH).contains(&stretch);
+        require(fine, "the bend is out of range")?;
+        ctx.scene.set_bend(ActorRef { actor, generation }, Bend { roll: roll as f32, stretch: stretch as f32 })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn anr_express(ctx: *mut AnrCtx, actor: u64, generation: u64, key: AnrStr, weight: f64) -> i32 {
+    guard(|| {
+        // SAFETY: as the header asks.
+        let (ctx, key) = unsafe { (borrow(ctx, "ctx")?, text(key, "key")?) };
+        require(weight <= 1.0, "the weight is out of range")?;
+        let weight = (weight >= 0.0).then_some(weight as f32);
+        ctx.scene.set_expression(ActorRef { actor, generation }, key, weight)
     })
 }
 

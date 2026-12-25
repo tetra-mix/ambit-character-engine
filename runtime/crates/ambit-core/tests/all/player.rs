@@ -6,7 +6,7 @@ use ambit_core::frame::Frame;
 use ambit_core::glam::{Mat4, Vec3};
 use ambit_core::motion::{Activity, Motion, MotionConfig, Pose};
 use ambit_core::player::Event::{Cancelled, Finished, Start};
-use ambit_core::player::{PlayResult, Profile};
+use ambit_core::player::{Bend, PlayResult, Profile};
 
 use super::{STEP, controller, eyed, pitch, roll, run, yaw};
 
@@ -497,6 +497,29 @@ fn facing_adds_to_a_turn_of_the_body_and_is_there_before_the_first_update() {
         front.update(STEP);
         near!(yaw(c.pose().body.rotate), yaw(front.pose().body.rotate) - 30.0, 0.05);
     }
+}
+
+#[test]
+fn a_bend_is_there_at_once_on_top_of_what_plays_but_not_under_reduced_motion() {
+    let (mut c, mut upright) = (eyed(), eyed());
+    let bend = Bend { roll: 20.0, stretch: 0.8 };
+    c.set_bend(bend);
+    c.play(Motion::LittleHop, 1.0, 1.0);
+    upright.play(Motion::LittleHop, 1.0, 1.0);
+    for _ in 0..60 {
+        c.update(STEP);
+        upright.update(STEP);
+        let (bent, plain) = (c.pose().body, upright.pose().body);
+        near!(roll(bent.rotate) - roll(plain.rotate), -20.0, 0.05);
+        near!(bent.scale_y, plain.scale_y * 0.8, 1e-5);
+    }
+    c.set_reduced_motion(true);
+    upright.set_reduced_motion(true);
+    assert_eq!(c.pose().body, upright.pose().body);
+    c.set_reduced_motion(false);
+    c.set_bend(Bend::default());
+    upright.set_reduced_motion(false);
+    assert_eq!(c.pose().body, upright.pose().body);
 }
 
 #[test]

@@ -9,7 +9,7 @@ use crate::model::{
     Anchor, AnchorSpec, Binding, MAX_EXPRESSIONS, ModelAsset, ModelData, ModelError, Warning, WarningCode, unsupported,
 };
 use crate::motion::{Activity, FACE_COUNT, Motion, MotionConfig, smoothstep};
-use crate::player::{Capabilities, Event, PlayResult, Profile};
+use crate::player::{Bend, Capabilities, Event, PlayResult, Profile};
 use glam::{Mat4, Quat, Vec3};
 
 pub const MAX_ASSET_BYTES: usize = 64 << 20;
@@ -406,6 +406,10 @@ impl Session {
     /** See `Controller::set_facing`. */
     pub fn set_facing(&mut self, yaw: f32, pitch: f32) {
         self.controller.set_facing(yaw, pitch);
+    }
+    /** See `Controller::set_bend`. */
+    pub fn set_bend(&mut self, bend: Bend) {
+        self.controller.set_bend(bend);
     }
     pub fn stop(&mut self) {
         self.controller.stop();

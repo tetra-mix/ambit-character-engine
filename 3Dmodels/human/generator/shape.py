@@ -20,7 +20,7 @@ MOUTH_Y = -0.62
 NOSE_Y = -0.5
 HAT_Y = 0.42
 # Hair is in two pieces, and hats change the upper one. The band of a hat reaches down almost to here.
-TUCK_Y = 0.14
+TUCK_Y = 0.08
 
 
 def smooth(a, b, x):

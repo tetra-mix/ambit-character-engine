@@ -182,7 +182,7 @@ def tuck(p):
     x, y, z = p.T
     r = np.hypot(x, z)
     within = lambda limit, k: 1 + (np.minimum(r, limit) / np.maximum(r, 1e-6) - 1) * k
-    s = np.minimum(within(0.97, shape.smooth(shape.TUCK_Y, 0.3, y)), within(0.7, shape.smooth(0, 0.22, y - shape.HAT_Y)))
+    s = np.minimum(within(0.97, shape.smooth(shape.TUCK_Y + 0.07, 0.3, y)), within(0.7, shape.smooth(0, 0.22, y - shape.HAT_Y)))
     above = y - shape.HAT_Y
     return np.stack([x * s, np.where(above > 0, shape.HAT_Y + 0.6 * np.minimum(above, 0.5), y), z * s], 1)
 
@@ -198,6 +198,10 @@ def build_hair(style):
         nodes.append(dict(name=name, material="Hair", position=p, normal=m, faces=g, shade=s, targets=shape.field_targets(p)))
     top = nodes[1]
     q = tuck(top["position"])
+    # Where the two pieces meet, on edges that are not all at one height, nothing moves, or they would come apart.
+    lower = set(map(tuple, nodes[0]["position"]))
+    border = np.array([tuple(p) in lower for p in top["position"]])
+    q[border] = top["position"][border]
     nodes.append(dict(name="HairTucked", material="Hair", position=q, faces=top["faces"], shade=top["shade"], targets=shape.field_targets(q)))
     return nodes
 

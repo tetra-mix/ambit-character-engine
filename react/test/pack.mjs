@@ -20,8 +20,8 @@ const pack = dir => JSON.parse(npm(['pack', '--json', '--pack-destination', work
 const runtimeTar = pack(runtimeDir)
 const reactTar = pack(here)
 const files = t => t.files.map(f => f.path).sort()
-for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'bin/validate.mjs', 'dist/index.d.ts', 'dist/index.js', 'dist/runtime.mjs',
-  'dist/runtime.wasm']) {
+for (const f of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'bin/validate.mjs', 'dist/index.d.ts', 'dist/index.js', 'dist/webgpu.js',
+  'dist/webgpu_bg.wasm', 'dist/webgl.js', 'dist/webgl_bg.wasm']) {
   assert.ok(files(runtimeTar).includes(f), `ambit-character contains ${f}`)
 }
 assert.deepEqual(files(reactTar), ['LICENSE', 'README.md', 'dist/index.d.ts', 'dist/index.js', 'package.json'])
@@ -61,7 +61,7 @@ await build({
   absWorkingDir: app, entryPoints: ['main.tsx'], outfile: join(pub, 'app.js'), bundle: true, format: 'esm',
   logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' },
 })
-cpSync(join(app, 'node_modules/ambit-character/dist/runtime.wasm'), join(pub, 'runtime.wasm'))
+for (const f of ['webgpu_bg.wasm', 'webgl_bg.wasm']) cpSync(join(app, 'node_modules/ambit-character/dist', f), join(pub, f))
 cpSync(new URL('../../runtime/test/fixtures/packages/sphere/', import.meta.url).pathname, join(pub, 'sphere'), { recursive: true })
 writeFileSync(join(pub, 'index.html'),
   '<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><div id="root"></div><script type="module" src="/app.js"></script>')

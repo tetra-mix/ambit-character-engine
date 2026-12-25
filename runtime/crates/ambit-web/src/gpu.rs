@@ -66,7 +66,8 @@ impl Gpu {
             (None, None) => unreachable!(),
         };
         let can = surface.get_capabilities(&adapter);
-        let format = can.formats.iter().copied().find(|f| *f == f.remove_srgb_suffix()).ok_or_else(|| failed("no usable format"))?;
+        let format =
+            can.formats.iter().copied().find(|f| *f == f.remove_srgb_suffix()).ok_or_else(|| failed("no usable format"))?;
         let premultiplied = wgpu::CompositeAlphaMode::PreMultiplied;
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,

@@ -307,6 +307,30 @@ test('stage 5: the boy comes back after the WebGL context is lost and restored',
   assert.equal(await page.evaluate(() => a.play('Wink')), 'started')
 })
 
+test('without gestures the character only moves when it is told to', async page => {
+  await page.evaluate(async pkg => {
+    await make('a', { package: pkg,
+      behaviors: { None: { idle: { selection: 'random', interval: [100, 100], animations: [{ animation: 'LookAround' }] } } } })
+    a.setGestures(false)
+  }, BOY_PACKAGE)
+  const moved = async () => {
+    const start = await shot(page)
+    let most = 0
+    for (let i = 0; i < 6; i++) {
+      await sleep(250)
+      const { changedLeft, changedRight } = await analyze(page, start, await shot(page))
+      most = Math.max(most, changedLeft + changedRight)
+    }
+    return most
+  }
+  const without = await moved()
+  await page.evaluate(() => a.setGestures(true))
+  await sleep(500)
+  const withThem = await moved()
+  assert.ok(withThem > without * 2, `${withThem} pixels changed with gestures, ${without} without`)
+  return `${withThem} pixels changed with gestures, ${without} without`
+})
+
 test('contract: invalid arguments throw without breaking the character', async page => {
   await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
   const names = await page.evaluate(() => {

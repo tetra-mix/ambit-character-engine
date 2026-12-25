@@ -621,12 +621,7 @@ impl Character {
         let Ok(numbers) = transform.try_into() else { return false };
         let p = placement(numbers);
         let on = |bit| mask & bit != 0;
-        self.session.set_transform(
-            id,
-            on(1).then_some(p.position),
-            on(2).then_some(p.rotation),
-            on(4).then_some(p.scale),
-        )
+        self.session.set_transform(id, on(1).then_some(p.position), on(2).then_some(p.rotation), on(4).then_some(p.scale))
     }
     pub fn set_materials(&mut self, id: i32, numbers: &[f32]) -> bool {
         self.session.set_materials(id, materials(numbers))
@@ -676,5 +671,7 @@ pub fn behavior_default(activity: usize) -> Vec<f32> {
 /** The channels a motion moves and those a model needs for it, as bits, and how long it takes in seconds. */
 #[wasm_bindgen]
 pub fn motion_info(motion: usize) -> Vec<f32> {
-    Motion::from_index(motion).map(|m| m.def()).map_or(Vec::new(), |d| vec![f32::from(d.channels), f32::from(d.required), d.duration])
+    Motion::from_index(motion)
+        .map(|m| m.def())
+        .map_or(Vec::new(), |d| vec![f32::from(d.channels), f32::from(d.required), d.duration])
 }

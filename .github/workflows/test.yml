@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      EMSDK_VERSION: 4.0.10
       CHROME_PATH: /usr/bin/google-chrome
     defaults:
       run:
@@ -36,36 +35,43 @@ jobs:
           cache-dependency-path: '**/package-lock.json'
       - uses: actions/cache@v4
         with:
-          path: ~/emsdk
-          key: emsdk-${{ env.EMSDK_VERSION }}
-      - name: Install Emscripten
-        run: |
-          [ -d ~/emsdk/.git ] || git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
-          ~/emsdk/emsdk install "$EMSDK_VERSION"
-          ~/emsdk/emsdk activate "$EMSDK_VERSION"
-          echo "$HOME/emsdk" >> "$GITHUB_PATH"
-          echo "$HOME/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+          path: |
+            ~/.cargo/registry
+            runtime/target
+          key: web-${{ hashFiles('runtime/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: web-${{ hashFiles('runtime/Cargo.lock') }}-
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown && rustup default stable
 
       - name: 'runtime: build'
         id: runtime
         working-directory: runtime
         run: npm ci && npm run build 2>&1 | tee "$RUNNER_TEMP/runtime-build.log"
-      - name: 'runtime: native tests'
+      - name: 'runtime: format and lints'
         if: '!cancelled()'
         working-directory: runtime
-        run: npm run test:native 2>&1 | tee "$RUNNER_TEMP/runtime-native.log"
+        run: |
+          {
+            cargo fmt --all --check
+            cargo clippy --locked --workspace --exclude ambit-web --all-targets -- -D warnings
+            for gpu in webgpu webgl; do
+              cargo clippy --locked --package ambit-web --target wasm32-unknown-unknown --features "$gpu" -- -D warnings
+            done
+          } 2>&1 | tee "$RUNNER_TEMP/runtime-lints.log"
       - name: 'runtime: unit tests'
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
         run: npm run test:unit 2>&1 | tee "$RUNNER_TEMP/runtime-unit.log"
-      - name: 'runtime: native and Wasm give the same trace'
+      - name: 'runtime: browser tests with WebGL2'
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
-        run: npm run test:parity 2>&1 | tee "$RUNNER_TEMP/runtime-parity.log"
-      - name: 'runtime: browser tests'
+        run: npm run test:browser 2>&1 | tee "$RUNNER_TEMP/runtime-webgl.log"
+      - name: 'runtime: browser tests with WebGPU'
         if: "!cancelled() && steps.runtime.outcome == 'success'"
         working-directory: runtime
-        run: npm run test:browser 2>&1 | tee "$RUNNER_TEMP/runtime-browser.log"
+        env:
+          GPU: webgpu
+        run: npm run test:browser 2>&1 | tee "$RUNNER_TEMP/runtime-webgpu.log"
 
       - name: 'react: build'
         id: react
@@ -113,7 +119,7 @@ jobs:
             creator/test-output/
           retention-days: 3
 
-  # The C library without a browser. macOS and Windows cost more Actions time, so they run by hand only.
+  # The core and the C library without a browser. macOS and Windows cost more Actions time, so they run by hand only.
   native:
     if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'claude/project-thread-stv4ah' && github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
@@ -121,11 +127,11 @@ jobs:
       matrix:
         include: >-
           ${{ fromJSON(github.event_name == 'workflow_dispatch'
-          && '[{"name":"linux","os":"ubuntu-24.04"},{"name":"linux-sanitizers","os":"ubuntu-24.04"},{"name":"macos","os":"macos-15"},{"name":"windows","os":"windows-2025"}]'
-          || '[{"name":"linux","os":"ubuntu-24.04"},{"name":"linux-sanitizers","os":"ubuntu-24.04"}]') }}
+          && '[{"name":"linux","os":"ubuntu-24.04"},{"name":"macos","os":"macos-15"},{"name":"windows","os":"windows-2025"}]'
+          || '[{"name":"linux","os":"ubuntu-24.04"}]') }}
     name: native (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -134,18 +140,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install the headers of OpenGL
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            runtime/target
+          key: native-${{ matrix.name }}-${{ hashFiles('runtime/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-${{ matrix.name }}-${{ hashFiles('runtime/Cargo.lock') }}-
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install a GPU in software
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgl-dev libegl-dev
-      - name: Build
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      # One of them compares a minute with the record of the C++ version.
+      - name: Tests in Rust
+        run: cargo test --locked --package ambit-core --package ambit-render --package ambit-native
+      - name: Build the C library
         run: |
-          if [ "${{ matrix.name }}" = linux-sanitizers ]; then
-            export CFLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all' CXXFLAGS='-fsanitize=address,undefined -fno-sanitize-recover=all'
-          fi
-          cmake -S cpp -B build/native -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build build/native --config RelWithDebInfo --parallel
-      - name: Test
-        run: ctest --test-dir build/native -C RelWithDebInfo --output-on-failure
+          cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native --config Release
+      - name: Tests in C
+        run: ctest --test-dir build/native -C Release --output-on-failure
       - name: Keep what the screen showed
         if: "!cancelled() && runner.os == 'Windows'"
         uses: actions/upload-artifact@v4
@@ -153,48 +168,21 @@ jobs:
           name: overlay-windows
           path: runtime/build/native/*.bmp
           retention-days: 3
-      - name: Save a trace
-        run: |
-          "$(find build/native -name parity_trace -type f -o -name parity_trace.exe | head -1)" .. 1 > "trace-${{ matrix.name }}.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: trace-${{ matrix.name }}
-          path: runtime/trace-${{ matrix.name }}.txt
-          retention-days: 1
       - name: Only the C interface is visible
         if: matrix.name == 'linux'
         run: |
-          nm -D --defined-only build/native/libambit.so | awk '$2 == "T" { print $3 }' | tee symbols.txt
-          ! grep -v '^ambit_' symbols.txt
-          diff <(sort symbols.txt) <(grep -oE '\bambit_[a-z_]+\(' cpp/api/ambit.h | tr -d '(' | sort -u)
+          nm -D --defined-only build/native/cargo/release/libambit_native.so | awk '$2 == "T" { print $3 }' | sort | tee symbols.txt
+          diff symbols.txt <(cat crates/ambit-native/include/*.h | grep -oE '\b(ambit|anr)_[a-z_0-9]+\(' | tr -d '(' | sort -u)
       - name: The headless example against the installed library, shared and static
-        if: matrix.name != 'linux-sanitizers'
         run: |
-          cmake --install build/native --config RelWithDebInfo --prefix "$RUNNER_TEMP/shared"
-          cmake -S cpp -B build/static -DAMBIT_SHARED=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build build/static --config RelWithDebInfo --parallel --target ambit_native
-          cmake --install build/static --config RelWithDebInfo --prefix "$RUNNER_TEMP/static"
+          cmake --install build/native --config Release --prefix "$RUNNER_TEMP/shared"
+          cmake -S native -B build/static -DAMBIT_SHARED=OFF -DAMBIT_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/static --config Release
+          cmake --install build/static --config Release --prefix "$RUNNER_TEMP/static"
           for kind in shared static; do
-            cmake -S native/examples/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=RelWithDebInfo
-            cmake --build "build/headless-$kind" --config RelWithDebInfo
+            cmake -S native/examples/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/headless-$kind" --config Release
             exe=$(find "build/headless-$kind" -name 'headless' -type f -o -name 'headless.exe' | head -1)
             PATH="$RUNNER_TEMP/$kind/bin:$PATH" "$exe" ../3Dmodels/boy/model.glb | tee "$RUNNER_TEMP/$kind.txt"
           done
           diff "$RUNNER_TEMP/shared.txt" "$RUNNER_TEMP/static.txt"
-
-  traces:
-    name: every system gives the same trace
-    needs: native
-    if: "!cancelled() && needs.native.result != 'skipped'"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: trace-*
-          path: traces
-          merge-multiple: true
-      - run: node runtime/test/parity/compare.mjs traces/trace-linux.txt $(ls traces/*.txt | grep -v trace-linux.txt)

@@ -4,3 +4,4 @@ dist/
 test/browser/output/
 test/scratch/
 __pycache__/
+target/

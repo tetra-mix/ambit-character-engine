@@ -178,12 +178,13 @@ def split(v, f, attributes, height):
 
 
 def tuck(p):
-    """Where the hair above the brim of a hat goes: close to the skull, whatever its volume. At the brim it stays."""
+    """Where the hair under a hat goes: inside the band, and above it close to the skull, whatever its volume."""
     x, y, z = p.T
-    k = shape.smooth(0, 0.22, y - shape.HAT_Y)
     r = np.hypot(x, z)
-    inner = np.minimum(r, 0.7) / np.maximum(r, 1e-6)
-    return np.stack([x * (1 + (inner - 1) * k), shape.HAT_Y + 0.6 * np.minimum(y - shape.HAT_Y, 0.5), z * (1 + (inner - 1) * k)], 1)
+    within = lambda limit, k: 1 + (np.minimum(r, limit) / np.maximum(r, 1e-6) - 1) * k
+    s = np.minimum(within(0.97, shape.smooth(shape.TUCK_Y, 0.3, y)), within(0.7, shape.smooth(0, 0.22, y - shape.HAT_Y)))
+    above = y - shape.HAT_Y
+    return np.stack([x * s, np.where(above > 0, shape.HAT_Y + 0.6 * np.minimum(above, 0.5), y), z * s], 1)
 
 
 def build_hair(style):
@@ -193,7 +194,7 @@ def build_hair(style):
     sheen = np.clip((v[:, 1] - 0.05) * 1.3, 0, 1)
     shade = ((1 - 0.62 * dark) * (1 - 0.28 * warm(v)[:, 0]) + 0.18 * sheen) / 1.18
     nodes = []
-    for name, (p, g, (m, s)) in zip(("Hair", "HairTop"), split(v, f, [n, shade], shape.HAT_Y)):
+    for name, (p, g, (m, s)) in zip(("Hair", "HairTop"), split(v, f, [n, shade], shape.TUCK_Y)):
         nodes.append(dict(name=name, material="Hair", position=p, normal=m, faces=g, shade=s, targets=shape.field_targets(p)))
     top = nodes[1]
     q = tuck(top["position"])
@@ -333,7 +334,7 @@ def build_manifests():
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
         config=dict(version=5, expressions={k: [] for k in MOODS}, overrideBlink=list(MOODS), anchors={k: dict(node="Head", position=v) for k, v in anchors().items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
-                    # The hat covers the skull down to the height where hair parts are cut.
+                    # The hat covers the skull down to where hair is tucked.
                     accessoryOverrides=dict(hat=dict(scale=[2.0, 1.2, 2.0]), headphones=dict(scale=[0.89, 1.13, 1.0])))))
     home = lambda name: dict(slot=HOMES[name]) if name in HOMES else {}
     morphs = {}

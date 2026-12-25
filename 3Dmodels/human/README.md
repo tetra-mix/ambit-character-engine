@@ -22,7 +22,7 @@
 - 目が決めるのは、ふだんの形だけ。独自の表情 `smile`・`surprise`・`worry`（ターゲットは `Smile`・`Surprise`・`Worry`）は、どの目・眉・口も持つ。線の目も `surprise` では開く。1 プリミティブに結び付けられる 4 つを使い切っている。
 - 独自の表情は一度に 1 つだけ使う。目の形が変わるので、`character.json` の `overrideBlink` で、その間のまばたきを弱めている。
 - 色はマテリアル名で決まる: `Skin` `Hair` `Brow` `Iris` `Cheek` `Mouth`（変えられる色）、`EyeWhite` `EyeLine` `Glint` `MouthInner` `Tongue` `Teeth`。頂点カラーは陰影だけで、肌には少し赤みを付ける。色が目立つ目は、GLB に自分の `Iris` の初期色を持つ。
-- 髪は y = 0.42 で `Hair` と `HairTop` に分かれる。`covers` に `scalp` を持つ装備（帽子）を付けると `under` の指定で `HairTop` を隠し、代わりに、頭に沿わせた `HairTucked` を出す。
+- 髪は y = 0.14 で `Hair` と `HairTop` に分かれる。`covers` に `scalp` を持つ装備（帽子）を付けると `under` の指定で `HairTop` を隠し、代わりに、頭に沿わせた `HairTucked` を出す。
 - 髪の `raise` の `top` は、髪のない頭から髪の表面までの高さ。王冠やリボンが、どの髪型でも髪の上に載る。
 
 ## 作り直す

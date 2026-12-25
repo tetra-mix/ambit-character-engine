@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 #define ANR_VERSION 1u
-#define ANR_MAX_PLACEMENTS 2u
+#define ANR_MAX_PLACEMENTS 8u
 /* The furthest anr_face turns, in degrees. */
 #define ANR_MAX_FACING_YAW 45.0
 #define ANR_MAX_FACING_PITCH 15.0

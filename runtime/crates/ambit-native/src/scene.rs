@@ -9,6 +9,7 @@ use ambit_core::attachment::{AttachError, AttachSpec, MAX_BASE_ATTACHMENTS};
 use ambit_core::model::{Binding, MAX_MODEL_BYTES, ModelAsset, ModelData, Shape};
 use ambit_core::motion::{Activity, FACE_COUNT, Motion};
 use ambit_core::player::{Bend, PlayResult};
+use ambit_core::reaction::Reaction;
 use ambit_core::session::{MAX_ASSET_BYTES, Session, load_accessory};
 use ambit_core::view::{Camera, MeshRef, PixelRect, View, character_view};
 
@@ -115,6 +116,14 @@ fn colors_of(key: &str, colors: &[NamedColor], materials: &[String]) -> Result<V
         return Err(Error::invalid(format!("{key} {why} {}", c.material)));
     }
     Ok(resolve_colors(colors, materials))
+}
+
+fn started(result: PlayResult, what: &str) -> Result<()> {
+    match result {
+        PlayResult::Started => Ok(()),
+        PlayResult::Unsupported => Err(Error::unsupported(format!("this model cannot play {what}"))),
+        PlayResult::Blocked => Err(Error::new(Status::Blocked, format!("{what} cannot start now"))),
+    }
 }
 
 fn accessory_data(package: &AccessoryPackage) -> Result<ModelData> {
@@ -325,11 +334,11 @@ where
         Ok(())
     }
     pub fn play(&mut self, a: ActorRef, motion: Motion) -> Result<()> {
-        match self.actor_mut(a)?.session.play(motion, 1.0, 1.0) {
-            PlayResult::Started => Ok(()),
-            PlayResult::Unsupported => Err(Error::unsupported(format!("this model cannot play {}", motion.name()))),
-            PlayResult::Blocked => Err(Error::new(Status::Blocked, format!("{} cannot start now", motion.name()))),
-        }
+        started(self.actor_mut(a)?.session.play(motion, 1.0, 1.0), motion.name())
+    }
+    /** See `Controller::react`. */
+    pub fn react(&mut self, a: ActorRef, reaction: Reaction, strength: f32) -> Result<()> {
+        started(self.actor_mut(a)?.session.react(reaction, strength), &format!("{reaction:?}"))
     }
     pub fn set_reduced_motion(&mut self, a: ActorRef, reduced: bool) -> Result<()> {
         self.actor_mut(a)?.session.set_reduced_motion(reduced);

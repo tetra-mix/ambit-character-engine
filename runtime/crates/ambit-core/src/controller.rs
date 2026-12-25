@@ -3,6 +3,7 @@
 use crate::behavior::{Behavior, Definition, Group};
 use crate::motion::{Activity, Motion, MotionConfig, Pose};
 use crate::player::{Bend, Capabilities, Event, PlayResult, Player, Profile};
+use crate::reaction::Reaction;
 use crate::rng::Rng;
 
 pub struct Controller {
@@ -61,6 +62,16 @@ impl Controller {
         let result = self.player.play(motion, speed, intensity);
         self.hear();
         result
+    }
+    /**
+     * Shows a feeling, from 0 to 1 strong, with a motion that suits it. It starts as `play` does, and counts as started when
+     * there is nothing to be seen of it.
+     */
+    pub fn react(&mut self, reaction: Reaction, strength: f32) -> PlayResult {
+        match reaction.motion(strength, self.player.reduced_motion()) {
+            Some(motion) => self.play(motion, 1.0, 1.0),
+            None => PlayResult::Started,
+        }
     }
     /** Plays a group as an answer to the user. It gives way to `play`, and gestures give way to it. */
     pub fn interact(&mut self, group: Option<Group>) -> bool {

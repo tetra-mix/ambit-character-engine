@@ -27,6 +27,7 @@ int main(void) {
   if (anr_face(NULL, 1, 1, 0.0, 0.0) != ANR_INVALID) return 6;
   if (anr_bend(NULL, 1, 1, 0.0, 1.0) != ANR_INVALID) return 7;
   if (anr_express(NULL, 1, 1, none, 0.0) != ANR_INVALID) return 8;
+  if (anr_react(NULL, 1, 1, ANR_ENJOY, 1.0) != ANR_INVALID) return 9;
   anr_unload(NULL, 1, 1);
   anr_destroy(&ctx);
   anr_destroy(NULL);

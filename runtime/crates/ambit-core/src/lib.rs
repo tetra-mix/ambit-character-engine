@@ -16,6 +16,7 @@ pub mod frame;
 pub mod model;
 pub mod motion;
 pub mod player;
+pub mod reaction;
 mod rng;
 pub mod session;
 pub mod view;

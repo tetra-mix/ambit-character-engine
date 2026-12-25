@@ -10,6 +10,7 @@ use crate::model::{
 };
 use crate::motion::{Activity, FACE_COUNT, Motion, MotionConfig, smoothstep};
 use crate::player::{Bend, Capabilities, Event, PlayResult, Profile};
+use crate::reaction::Reaction;
 use glam::{Mat4, Quat, Vec3};
 
 pub const MAX_ASSET_BYTES: usize = 64 << 20;
@@ -379,6 +380,10 @@ impl Session {
     }
     pub fn play(&mut self, motion: Motion, speed: f32, intensity: f32) -> PlayResult {
         self.controller.play(motion, speed, intensity)
+    }
+    /** See `Controller::react`. */
+    pub fn react(&mut self, reaction: Reaction, strength: f32) -> PlayResult {
+        self.controller.react(reaction, strength)
     }
     /**
      * Holds an expression at a weight, or lets go of it. A standard one goes back to what the motions do, one of the

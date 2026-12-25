@@ -74,6 +74,16 @@ enum {
   ANR_GESTURES = 6
 };
 
+/* For anr_react: what an actor feels about something that happens to it. */
+enum {
+  ANR_ENJOY = 1,   /* It likes that. From a strength of 0.6 on it shows that with more than a smile. */
+  ANR_NOTICE = 2,  /* It becomes aware of that, and neither likes nor dislikes it. */
+  ANR_DISLIKE = 3,
+  ANR_ASK = 4,     /* It wants more of what has just ended. */
+  ANR_WONDER = 5,  /* It does not know where something has gone, or why. */
+  ANR_RELAX = 6    /* It is over, and it takes a breath. */
+};
+
 typedef struct anr_str {
   const char* ptr;
   size_t len;
@@ -132,6 +142,14 @@ ANR_API int32_t anr_load(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_
 ANR_API int32_t anr_dress(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str preset);
 
 ANR_API int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t kind, anr_str key, anr_str slot);
+
+/*
+ * Shows what an actor feels, once, with a motion that Ambit picks. `strength` is from 0 to 1. It is not kept: how
+ * expressive someone is, the host knows. Like a motion of ANR_PLAY it starts at once, cuts off one that plays, leaves the
+ * activity as it is and returns ANR_BLOCKED or ANR_UNSUPPORTED. While ANR_REDUCED_MOTION is on, there may be nothing to be seen
+ * of a feeling, and that is ANR_OK. For how it feels for longer, use anr_express and anr_bend.
+ */
+ANR_API int32_t anr_react(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t reaction, double strength);
 
 /*
  * Turns an actor, such as towards another one. In degrees, seen from the front: a positive `yaw` is to the right of the

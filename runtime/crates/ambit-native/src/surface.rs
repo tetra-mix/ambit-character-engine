@@ -29,9 +29,11 @@ pub struct Surface {
 
 fn instance() -> wgpu::Instance {
     let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
+    // On Windows only Direct3D shows a window with transparency, and wgpu would take Vulkan first where there is a driver.
+    let usual = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::all() };
     // WGPU_BACKEND picks another one, for tests.
-    d.backends = wgpu::Backends::from_env().unwrap_or(wgpu::Backends::all());
-    // The only way on Windows that keeps the transparency.
+    d.backends = wgpu::Backends::from_env().unwrap_or(usual);
+    // The way that keeps the transparency.
     d.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
     wgpu::Instance::new(d)
 }

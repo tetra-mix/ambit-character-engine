@@ -183,10 +183,10 @@ pub unsafe extern "C" fn anr_surface_window(hwnd: *mut c_void, width: i32, heigh
         require(!hwnd.is_null(), "hwnd is NULL")?;
         #[cfg(windows)]
         {
-            use raw_window_handle::{RawWindowHandle, Win32WindowHandle};
+            use raw_window_handle::{RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle};
             let hwnd = std::num::NonZeroIsize::new(hwnd as isize).expect("not NULL");
             let target = wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle: None,
+                raw_display_handle: Some(RawDisplayHandle::Windows(WindowsDisplayHandle::new())),
                 raw_window_handle: RawWindowHandle::Win32(Win32WindowHandle::new(hwnd)),
             };
             // SAFETY: the header asks for a window that lives longer than the surface.

@@ -1,24 +1,16 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "eyes-almond",
+  "id": "eyes-oval",
   "revision": 1,
-  "name": "アーモンド",
+  "name": "たまご",
   "family": "human-v1",
   "slot": "eyes",
   "model": "./model.glb",
   "expressions": {
     "blinkLeft": [
       {
-        "node": "EyeWhite.L",
-        "target": "Blink"
-      },
-      {
         "node": "Iris.L",
-        "target": "Blink"
-      },
-      {
-        "node": "EyeLine.L",
         "target": "Blink"
       },
       {
@@ -28,15 +20,7 @@
     ],
     "blinkRight": [
       {
-        "node": "EyeWhite.R",
-        "target": "Blink"
-      },
-      {
         "node": "Iris.R",
-        "target": "Blink"
-      },
-      {
-        "node": "EyeLine.R",
         "target": "Blink"
       },
       {

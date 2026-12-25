@@ -1,0 +1,41 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "eyes-sharp",
+  "revision": 1,
+  "name": "きりっ",
+  "family": "human-v1",
+  "slot": "eyes",
+  "model": "./model.glb",
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Iris.L",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Iris.R",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Blink"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

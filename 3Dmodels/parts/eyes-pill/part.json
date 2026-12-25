@@ -3,7 +3,7 @@
   "kind": "part",
   "id": "eyes-pill",
   "revision": 1,
-  "name": "たて長",
+  "name": "たて長（もとの目）",
   "family": "human-v1",
   "slot": "eyes",
   "model": "./model.glb",

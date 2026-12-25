@@ -8,16 +8,17 @@ import os
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import face
+import hair
 import looks
 from compose import ROOT, compose
 
 HERE = Path(__file__).resolve().parent
-BASE = dict(hair="hair-short", eyes="eyes-big", brows="brows-natural", mouth="mouth-smile", nose="nose-button", cheeks="cheeks-oval")
+BASE = dict(hair="hair-short", eyes="eyes-pill", brows=None, mouth=None, nose=None, cheeks="cheeks-oval")
 PAPER, INK = "#f6f3ef", "#4b4340"
 
 
@@ -26,8 +27,12 @@ def shoot(jobs, dist, size):
     with tempfile.TemporaryDirectory() as folder:
         for i, (look, options, _) in enumerate(jobs):
             compose(Path(folder) / str(i), look, **options)
-        (Path(folder) / "list.json").write_text(json.dumps([dict(id=str(i), blink=j[2], wear=j[1].get("wear")) for i, j in enumerate(jobs)]))
-        subprocess.run(["node", HERE / "shoot.mjs", f"{folder}/list.json", folder, dist], check=True, env={**os.environ, "SIZE": str(size)})
+        listed = [dict(id=str(i), blink=j[2], wear=j[1].get("wear")) for i, j in enumerate(jobs)]
+        browsers = []
+        for k in range(min(4, len(jobs))):
+            (Path(folder) / f"list{k}.json").write_text(json.dumps(listed[k::4]))
+            browsers.append(subprocess.Popen(["node", HERE / "shoot.mjs", f"{folder}/list{k}.json", folder, dist], env={**os.environ, "SIZE": str(size)}))
+        assert not any([b.wait() for b in browsers])
         return [Image.open(f"{folder}/{i}.png").convert("RGBA").copy() for i in range(len(jobs))]
 
 
@@ -59,6 +64,13 @@ def sample(character):
     return face_look(face, {k: v and f"{k}-{v}" for k, v in parts.items()}, colors)
 
 
+def ordered(slot):
+    """Parts in the order of the generator, which goes from plain to unusual."""
+    names = titles(slot)
+    return [(f"{slot}-{k}", names[f"{slot}-{k}"]) for k in {"eyes": face.eyes, "hair": lambda: hair.STYLES}[slot]()]
+
+
+HAIR_BOX = (0.18, 0.38, 0.82, 0.86)
 FACE_BOX = (0.17, 0.42, 0.83, 0.93)  # the part of a bald head below the forehead
 
 
@@ -66,7 +78,8 @@ def sheets():
     """name -> (title, columns, crop, [(label, [(look, options, blink), ...])])"""
     turned = dict(turn=-42)
     yield "hair", ("髪型", 3, None, [(t, [(part_look("hair", i), {}, 0), (part_look("hair", i), dict(turn=-55), 0), (part_look("hair", i), dict(turn=180), 0)]) for i, t in titles("hair").items()])
-    yield "eyes", ("目（ふだん・半分・閉じる）", 3, FACE_BOX, [(t, [(part_look("eyes", i, ["hair"]), {}, b) for b in (0, 0.5, 1)]) for i, t in titles("eyes").items()])
+    yield "eyes", ("目", 6, HAIR_BOX, [(t, [(part_look("eyes", i), {}, 0)]) for i, t in ordered("eyes")])
+    yield "blink", ("まばたき（ふだん・半分・閉じる）", 4, HAIR_BOX, [(t, [(part_look("eyes", i), {}, b) for b in (0, 0.5, 1)]) for i, t in ordered("eyes")])
     for slot, title in (("brows", "眉"), ("mouth", "口"), ("cheeks", "ほお")):
         yield slot, (title, 5, FACE_BOX, [(t, [(part_look(slot, i, ["hair"]), {}, 0)]) for i, t in titles(slot).items()])
     yield "nose", ("鼻（正面・ななめ）", 4, FACE_BOX, [(t, [(part_look("nose", i, ["hair"]), o, 0) for o in ({}, turned)]) for i, t in titles("nose").items()])
@@ -83,7 +96,7 @@ def sheets():
 
 def draw(name, sheet, dist, out, font):
     title, columns, crop, items = sheet
-    size = 460 if crop else 300
+    size = (460 if len(items[0][1]) > 1 else 560) if crop else 300
     images = iter(shoot([j for _, group in items for j in group], dist, size))
     box = tuple(round(size * k) for k in crop) if crop else (0, round(size * 0.02), size, size)
     w, h = box[2] - box[0], box[3] - box[1]
@@ -109,9 +122,8 @@ def main(dist, out, font, only=()):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     todo = [(n, s) for n, s in sheets() if not only or n in only]
-    with ThreadPoolExecutor(4) as pool:
-        for done in pool.map(lambda j: draw(*j, dist, out, font), todo):
-            print(done, flush=True)
+    for job in todo:
+        print(draw(*job, dist, out, font), flush=True)
 
 
 if __name__ == "__main__":

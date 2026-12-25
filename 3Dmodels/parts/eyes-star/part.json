@@ -10,15 +10,7 @@
   "expressions": {
     "blinkLeft": [
       {
-        "node": "EyeWhite.L",
-        "target": "Blink"
-      },
-      {
         "node": "Iris.L",
-        "target": "Blink"
-      },
-      {
-        "node": "EyeLine.L",
         "target": "Blink"
       },
       {
@@ -28,15 +20,7 @@
     ],
     "blinkRight": [
       {
-        "node": "EyeWhite.R",
-        "target": "Blink"
-      },
-      {
         "node": "Iris.R",
-        "target": "Blink"
-      },
-      {
-        "node": "EyeLine.R",
         "target": "Blink"
       },
       {

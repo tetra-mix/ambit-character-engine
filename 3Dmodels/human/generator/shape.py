@@ -1,15 +1,24 @@
-"""The neutral human-v1 head, the face-shape fields, and helpers that lay flat parts on it.
+"""The human-v1 head, the face-shape fields, and helpers that lay flat parts on it.
 
-Units: the head is about 2 wide. +Y is up, +Z is the front, +X is the character's left.
+The head and ears are the ones of the Soft Boy (3Dmodels/boy), so that the family keeps his look.
+Units: 160 of his are 1 here; the head is about 1.7 wide. +Y is up, +Z the front, +X the character's left.
 """
+
+import sys
+from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import RectBivariateSpline, griddata
 
-EYE = np.array([0.37, -0.24])
-MOUTH_Y = -0.575
-NOSE_Y = -0.415
-HAT_Y = 0.52
+sys.path.append(str(Path(__file__).resolve().parents[2] / "boy" / "generator"))
+import features  # noqa: E402
+
+UNIT = 160
+EYE = np.array([0.3656, -0.35625])
+CHEEK = np.array([0.5, -0.606])
+MOUTH_Y = -0.62
+NOSE_Y = -0.5
+HAT_Y = 0.42
 
 
 def smooth(a, b, x):
@@ -21,17 +30,9 @@ def bell(x):
     return np.exp(-np.asarray(x) ** 2)
 
 
-def head(d):
-    """Map unit directions to the neutral head surface."""
-    d = np.asarray(d, float)
-    p = 2.12
-    q = d / (np.abs(d) ** p).sum(-1, keepdims=True) ** (1 / p)
-    x, y, z = np.moveaxis(q, -1, 0)
-    # A soft egg: widest at the cheeks, a little narrower at the crown, a small round chin.
-    x = x * (1 + 0.045 * bell((y + 0.42) / 0.42)) * (1 - 0.02 * smooth(-0.35, -1.0, y))
-    z = np.where(z > 0, z * (0.95 + 0.03 * bell((y + 0.35) / 0.4)), z * 0.97 * (1 - 0.2 * smooth(-0.05, -0.95, y)))
-    y = np.where(y > 0, y * 0.98, y * 0.93)
-    return np.stack([x, y, z], -1)
+def head():
+    m = features.head()
+    return m.vertices / UNIT, m.faces
 
 
 def cube_sphere(n):
@@ -56,40 +57,8 @@ def cube_sphere(n):
     return key / np.linalg.norm(key, axis=1, keepdims=True), f
 
 
-def direction(az, el):
-    """az: 0 is the front, 90 the character's left, 180 the back. el: 90 is the top."""
-    a, e = np.radians(az), np.radians(el)
-    return np.stack([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)], -1)
-
-
-def on_head(az, el, lift=0.0):
-    return head(direction(az, el)) * (1 + np.asarray(lift))[..., None]
-
-
-def _radius_table():
-    # The head map changes directions a little, so tabulate radius by true direction.
-    d, _ = cube_sphere(90)
-    p = head(d)
-    r = np.linalg.norm(p, axis=1)
-    from scipy.spatial import cKDTree
-
-    return cKDTree(p / r[:, None]), r
-
-
-_tree, _radii = _radius_table()
-
-
-def head_radius(p):
-    """Distance from the origin to the head surface in the direction of p."""
-    u = p / np.maximum(np.linalg.norm(p, axis=-1, keepdims=True), 1e-9)
-    dist, i = _tree.query(u, k=4)
-    w = 1 / (dist + 1e-6)
-    return (w * _radii[i]).sum(-1) / w.sum(-1)
-
-
 def _front():
-    d, _ = cube_sphere(80)
-    p = head(d[d[:, 2] > 0.05])
+    p = HEAD[0][HEAD[0][:, 2] > 0.2]
     g = np.linspace(-0.98, 0.98, 141)
     x, y = np.meshgrid(g, g, indexing="ij")
     z = griddata(p[:, :2], p[:, 2], (x, y), "cubic")
@@ -97,6 +66,7 @@ def _front():
     return RectBivariateSpline(g, g, np.where(np.isnan(z), near, z))
 
 
+HEAD = head()
 _depth = _front()
 
 
@@ -114,38 +84,41 @@ def lay(x, y, lift=0.0):
 # samples the same fields, so hair, eyes and head keep touching at any weight.
 
 
+# They are gentle: the round, soft head has to stay recognisable at -1 and 1.
+
+
 def _face_width(p):
     x, y, z = p.T
-    return np.stack([0.13 * x * (1 - 0.6 * smooth(0.35, 1.0, y)), 0 * x, 0 * x], 1)
+    return np.stack([0.1 * x * (1 - 0.5 * smooth(0.2, 1.0, y)), 0 * x, 0 * x], 1)
 
 
 def _face_length(p):
     x, y, z = p.T
-    return np.stack([0 * x, -0.17 * smooth(0.05, -0.95, y), 0 * x], 1)
+    return np.stack([0 * x, -0.11 * smooth(0.05, -0.95, y), 0 * x], 1)
 
 
 def _jaw_width(p):
     x, y, z = p.T
-    k = smooth(-0.15, -0.65, y) * (1 - smooth(-1.0, -1.5, y))
-    return np.stack([0.16 * x * k, 0 * x, 0.05 * z * k * (z > 0)], 1)
+    k = smooth(-0.35, -0.85, y) * (1 - smooth(-1.05, -1.5, y))
+    return np.stack([0.13 * x * k, 0 * x, 0.03 * z * k * (z > 0)], 1)
 
 
 def _chin_point(p):
     x, y, z = p.T
-    k = smooth(-0.3, -0.92, y) * smooth(-0.5, 0.35, z) * (1 - smooth(1.05, 1.4, np.abs(y)))
-    c = bell(x / 0.55)
-    return np.stack([-0.2 * x * k, -0.1 * k * c, 0.03 * k * c], 1)
+    k = smooth(-0.5, -0.98, y) * smooth(-0.5, 0.35, z) * (1 - smooth(1.1, 1.5, np.abs(y)))
+    c = bell(x / 0.45)
+    return np.stack([-0.16 * x * k, -0.06 * k * c, 0.02 * k * c], 1)
 
 
 def _cheek_full(p):
     x, y, z = p.T
-    k = bell((np.abs(x) - 0.72) / 0.3) * bell((y + 0.52) / 0.36) * smooth(-0.2, 0.4, z)
-    return np.stack([0.085 * np.sign(x) * k, -0.02 * k, 0.05 * k], 1)
+    k = bell((np.abs(x) - 0.7) / 0.3) * bell((y + 0.62) / 0.3) * smooth(-0.2, 0.4, z)
+    return np.stack([0.06 * np.sign(x) * k, -0.015 * k, 0.035 * k], 1)
 
 
 def _crown_height(p):
     x, y, z = p.T
-    return np.stack([0 * x, 0.16 * smooth(0.1, 0.95, y), 0 * x], 1)
+    return np.stack([0 * x, 0.12 * smooth(0.0, 0.9, y), 0 * x], 1)
 
 
 FIELDS = {

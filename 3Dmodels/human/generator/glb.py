@@ -6,9 +6,9 @@ import struct
 import numpy as np
 
 COLORS = {  # sRGB defaults. Appearance data replaces them by material name.
-    "Skin": "#fbd9c3", "Hair": "#5a4238", "Brow": "#4a362e", "Iris": "#6b4a35",
-    "EyeWhite": "#ffffff", "EyeLine": "#2a2224", "Glint": "#ffffff", "Mouth": "#8a4038",
-    "MouthInner": "#8f3436", "Tongue": "#f08c8c", "Teeth": "#ffffff", "Cheek": "#ff9d97",
+    "Skin": "#ffdecd", "Hair": "#322d2e", "Brow": "#322d2e", "Iris": "#110f10",
+    "EyeWhite": "#ffffff", "EyeLine": "#110f10", "Glint": "#ffffff", "Mouth": "#8a4038",
+    "MouthInner": "#8f3436", "Tongue": "#f08c8c", "Teeth": "#ffffff", "Cheek": "#f68b89",
 }
 
 
@@ -26,8 +26,12 @@ def normals(p, f):
     return np.where(size > 1e-12, n / np.maximum(size, 1e-12), [0.0, 0.0, 1.0])
 
 
-def write(path, nodes):
-    """nodes: dicts with name, material, position, faces, and optional normal, shade, targets."""
+def write(path, nodes, colors=None):
+    """nodes: dicts with name, material, position, faces, and optional normal, shade, targets.
+
+    colors replaces some of the default COLORS for this file.
+    """
+    palette = {**COLORS, **(colors or {})}
     blob, views, accessors, meshes, out, materials = b"", [], [], [], [], []
 
     def add(data, kind, component, target):
@@ -51,8 +55,10 @@ def write(path, nodes):
             materials.append(name)
         attributes = dict(POSITION=add(p, "VEC3", 5126, 34962), NORMAL=add(n, "VEC3", 5126, 34962))
         if "shade" in node:
-            grey = np.clip(np.round(node["shade"] * 255), 0, 255).astype("u1")
-            attributes["COLOR_0"] = add(np.stack([grey, grey, grey, np.full_like(grey, 255)], 1), "VEC4", 5121, 34962)
+            s = np.asarray(node["shade"], float)
+            s = np.repeat(s[:, None], 3, 1) if s.ndim == 1 else s
+            rgb = np.clip(np.round(s * 255), 0, 255).astype("u1")
+            attributes["COLOR_0"] = add(np.c_[rgb, np.full(len(rgb), 255, "u1")], "VEC4", 5121, 34962)
         index = f.ravel().astype("<u2" if len(p) < 65535 else "<u4")
         prim = dict(attributes=attributes, indices=add(index, "SCALAR", 5123 if index.dtype == "<u2" else 5125, 34963),
                     material=materials.index(name))
@@ -67,7 +73,7 @@ def write(path, nodes):
         asset=dict(version="2.0", generator="ambit human-v1"), scene=0, scenes=[dict(nodes=list(range(len(out))))],
         nodes=out, meshes=meshes, buffers=[dict(byteLength=len(blob))], bufferViews=views, accessors=accessors,
         materials=[dict(name=m, doubleSided=True, pbrMetallicRoughness=dict(
-            baseColorFactor=[*linear(COLORS[m]).round(5).tolist(), 1.0], metallicFactor=0.0,
+            baseColorFactor=[*linear(palette[m]).round(5).tolist(), 1.0], metallicFactor=0.0,
             roughnessFactor=0.55 if m == "Hair" else 0.8)) for m in materials],
     )
     text = json.dumps(doc, separators=(",", ":")).encode()

@@ -3,7 +3,7 @@
   "kind": "part",
   "id": "hair-short",
   "revision": 1,
-  "name": "ショート",
+  "name": "ショート（もとの髪）",
   "family": "human-v1",
   "slot": "hair",
   "model": "./model.glb",

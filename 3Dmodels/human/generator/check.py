@@ -1,6 +1,6 @@
 """Check the generated files: names, bindings, and that no face part sinks into the head.
 
-    python3 check.py [ambit-character-validate script]
+    python3 check.py [ambit-character-validate script] [first letters of the parts]
 """
 
 import json
@@ -54,7 +54,7 @@ def height(scene, p):
     return p[:, 2] - 3 + scene.run(start, np.tile(np.array([0, 0, -1], "f4"), (len(p), 1)), query="DISTANCE")
 
 
-def main(validator=None):
+def main(validator=None, only=""):
     base = load(ROOT / "human" / "model.glb")
     faces = {"rest": {}, **{f"face {k}": m for k, (_, m) in looks.FACES.items()}}
     faces.update({f"{n} {w:+}": {n: w} for n in (*shape.FIELDS, "EyeSize", "EyeSpacing", "EyeHeight") for w in (-1, 1)})
@@ -63,7 +63,7 @@ def main(validator=None):
         scenes[name] = EmbreeScene()
         TriangleMesh(scenes[name], bend(base["Head"], weights).astype("f4"), base["Head"][1].astype("i4"))
     problems = 0
-    folders = sorted((ROOT / "parts").iterdir())
+    folders = sorted((ROOT / "parts").glob(f"{only}*"))
     for folder in folders:
         manifest, nodes = json.loads((folder / "part.json").read_text()), load(folder / "model.glb")
         assert manifest["id"] == folder.name
@@ -78,13 +78,11 @@ def main(validator=None):
             for face, weights in faces.items():
                 for blink in (0, 0.5, 1) if "Blink" in part[2] else (0,):
                     sunk = height(scenes[face], bend(part, {**weights, "Blink": blink})[top])
-                    if blink == 1 and not name.startswith(("EyeLine", "Iris" if len(nodes) < 6 else "EyeLine")):
-                        continue  # the closed line covers the other layers
                     if (sunk < -0.003).mean() > 0.02:
                         problems += 1
                         print(f"{folder.name} {name}: {(sunk < 0).mean():.0%} inside the head, {sunk.min():.3f} ({face}, blink {blink})")
     print(f"{len(folders)} parts, {problems} sunken pieces")
-    if validator:
+    if validator and not only:
         with tempfile.TemporaryDirectory() as folder:
             for name, (_, shape_id, parts, colors) in looks.CHARACTERS.items():
                 look = dict(parts={k: v and f"{k}-{v}" for k, v in parts.items()}, morphs=looks.FACES[shape_id][1],

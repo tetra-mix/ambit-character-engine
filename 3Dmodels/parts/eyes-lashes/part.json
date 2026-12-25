@@ -3,44 +3,36 @@
   "kind": "part",
   "id": "eyes-lashes",
   "revision": 1,
-  "name": "まつげ",
+  "name": "まるまつげ",
   "family": "human-v1",
   "slot": "eyes",
   "model": "./model.glb",
   "expressions": {
     "blinkLeft": [
       {
-        "node": "EyeWhite.L",
-        "target": "Blink"
-      },
-      {
         "node": "Iris.L",
-        "target": "Blink"
-      },
-      {
-        "node": "EyeLine.L",
         "target": "Blink"
       },
       {
         "node": "Glint.L",
         "target": "Blink"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Blink"
       }
     ],
     "blinkRight": [
-      {
-        "node": "EyeWhite.R",
-        "target": "Blink"
-      },
       {
         "node": "Iris.R",
         "target": "Blink"
       },
       {
-        "node": "EyeLine.R",
+        "node": "Glint.R",
         "target": "Blink"
       },
       {
-        "node": "Glint.R",
+        "node": "EyeLine.R",
         "target": "Blink"
       }
     ]

@@ -9,22 +9,22 @@
     },
     "eyes": {
       "name": "目",
-      "default": "eyes-big",
+      "default": "eyes-pill",
       "required": true
     },
     "brows": {
       "name": "眉",
-      "default": "brows-natural",
+      "default": null,
       "required": false
     },
     "nose": {
       "name": "鼻",
-      "default": "nose-button",
+      "default": null,
       "required": false
     },
     "mouth": {
       "name": "口",
-      "default": "mouth-smile",
+      "default": null,
       "required": false
     },
     "cheeks": {
@@ -40,9 +40,9 @@
       "min": -1,
       "max": 1,
       "measurements": {
-        "eyeDistance": 0.0504,
-        "headWidth": 0.139,
-        "faceWidth": 0.139
+        "eyeDistance": 0.043,
+        "headWidth": 0.1017,
+        "faceWidth": 0.1017
       }
     },
     "faceLength": {
@@ -57,9 +57,9 @@
       "min": -1,
       "max": 1,
       "measurements": {
-        "eyeDistance": 0.0053,
-        "headWidth": 0.0148,
-        "faceWidth": 0.0148
+        "headWidth": 0.0348,
+        "headDepth": 0.004,
+        "faceWidth": 0.0348
       }
     },
     "chinPoint": {
@@ -74,9 +74,9 @@
       "min": -1,
       "max": 1,
       "measurements": {
-        "eyeDistance": 0.0125,
-        "headWidth": 0.0028,
-        "faceWidth": 0.0028
+        "eyeDistance": 0.0094,
+        "headWidth": 0.0303,
+        "faceWidth": 0.0303
       }
     },
     "crownHeight": {
@@ -111,7 +111,7 @@
       "min": -1,
       "max": 1,
       "measurements": {
-        "eyeDistance": 0.0628
+        "eyeDistance": 0.0706
       }
     },
     "eyeHeight": {

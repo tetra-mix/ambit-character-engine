@@ -1,0 +1,23 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "square-glasses",
+  "name": "しかくめがね",
+  "model": "./model.glb",
+  "anchor": "face",
+  "slot": "eyewear",
+  "followMode": "rigid",
+  "transform": {
+    "position": [
+      -0.0,
+      0.3562,
+      -0.9921
+    ]
+  },
+  "fit": {
+    "measurement": "eyeDistance",
+    "reference": 0.7312,
+    "referenceHeight": 1.7
+  },
+  "license": "CC0-1.0"
+}

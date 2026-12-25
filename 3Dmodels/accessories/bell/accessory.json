@@ -1,0 +1,23 @@
+{
+  "packageVersion": 2,
+  "kind": "accessory",
+  "id": "bell",
+  "name": "すず",
+  "model": "./model.glb",
+  "anchor": "neck",
+  "slot": "neckwear",
+  "followMode": "rigid",
+  "transform": {
+    "position": [
+      -0.0,
+      0.975,
+      -0.05
+    ]
+  },
+  "fit": {
+    "measurement": "headWidth",
+    "reference": 1.7298,
+    "referenceHeight": 1.7
+  },
+  "license": "CC0-1.0"
+}

@@ -247,7 +247,7 @@ TEST("renderer: every refusal has its status and a reason") {
   CHECK(s.apply(1, ANR_PLAY, "Dance") == ANR_INVALID && s.apply(1, 9, "") == ANR_INVALID);
   CHECK(s.apply(1, ANR_ACTIVITY, "Bored") == ANR_INVALID && s.apply(1, ANR_REDUCED_MOTION, "yes") == ANR_INVALID);
   CHECK(s.apply(1, ANR_EQUIP, "cape") == ANR_INVALID && s.apply(1, ANR_EQUIP, "hat", "a b") == ANR_INVALID);
-  CHECK(anr_face(s.ctx, 1, 1, 61, 0) == ANR_INVALID && anr_face(s.ctx, 1, 1, 0, -16) == ANR_INVALID);
+  CHECK(anr_face(s.ctx, 1, 1, 46, 0) == ANR_INVALID && anr_face(s.ctx, 1, 1, 0, -16) == ANR_INVALID);
   CHECK(anr_face(s.ctx, 1, 1, std::numeric_limits<double>::quiet_NaN(), 0) == ANR_INVALID && anr_face(s.ctx, 1, 2, 0, 0) == ANR_STALE);
   // The test characters have no eyes that close.
   CHECK(s.apply(1, ANR_PLAY, "Wink") == ANR_UNSUPPORTED);

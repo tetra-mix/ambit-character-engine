@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "appearance/appearance.hpp"
 #include "attachment/attachment.hpp"
 #include "core/controller.hpp"
 #include "core/frame.hpp"
@@ -21,6 +22,8 @@ inline constexpr size_t kMaxAssetBytes = 64u << 20;
 struct ModelDescription {
   /** The names of the expressions the character adds. The first one has the number kFaceCount. */
   std::vector<std::string> expressions;
+  /** A bit for each expression that shapes the eyes. The eyelids open as its weight goes up, since morph targets add up. */
+  uint32_t overrideBlink = 0;
   std::vector<Binding> bindings;
   std::vector<AnchorSpec> anchors;
   MotionConfig config;
@@ -33,6 +36,10 @@ struct Inspection {
   LoadResult result;
   std::vector<std::string> anchors;
   std::vector<std::string> materials;
+  /** The morph targets a Shape can set. */
+  std::vector<std::string> targets;
+  /** The names of the nodes with a mesh. */
+  std::vector<std::string> nodes;
   float height = 0.0f;
 };
 
@@ -59,6 +66,15 @@ class Session {
 
   /** Shows a parsed model. Returns the warnings about anchors that attachments use and the model lacks. */
   std::vector<Warning> setModel(const ModelData& data, ModelDescription description);
+  /** Puts the same model in another shape: `data` is what loadModel gives for it. Nothing that is playing stops. */
+  void setShape(const ModelData& data);
+  /** Replaces those of the description. */
+  void setMeasurements(std::vector<std::pair<std::string, float>> measurements);
+  /** Replaces all parts. A new model starts without parts, in its own shape and colors. */
+  void setParts(std::vector<Part> parts);
+  void setColors(std::vector<NamedColor> colors);
+  const Frame& frame() const { return frame_; }
+
   bool hasModel() const { return generation_ > 0; }
   const ModelDescription& description() const { return description_; }
   const std::vector<std::string>& anchorNames() const { return anchorNames_; }
@@ -66,6 +82,7 @@ class Session {
 
   /** Returns the handle, or 0 when kMaxAssets are alive. */
   int addAsset(AssetDefaults defaults, const ModelData& data, bool held);
+  void addCover(int handle, std::string place);
   void holdAsset(int handle, bool held);
   void dropLeaving(int handle);
   bool assetAlive(int handle) const { return attachments_.alive(handle); }
@@ -110,9 +127,17 @@ class Session {
   std::vector<Event> takeEvents() { return controller_.takeEvents(); }
 
  private:
+  struct WornPart {
+    Part part;
+    std::vector<MaterialOverride> materials;
+  };
+
   void sync();
   void retarget();
-  Extent targetExtent() const { return attachments_.extent(frame_, controller_.behaviorSlots()); }
+  /** After a change of the look. A model that has not moved yet starts in the right size. */
+  void reframe();
+  void recolor();
+  Extent targetExtent() const;
 
   std::function<void(int)> release_;
   Controller controller_;
@@ -120,6 +145,13 @@ class Session {
   Frame frame_;
   ModelDescription description_;
   std::vector<std::string> anchorNames_;
+  Capabilities modelCaps_;
+  uint32_t modelExpressions_ = 0;
+  std::vector<std::string> modelMaterials_;
+  Extent shapeExtent_{0.0f, -0.5f};
+  std::vector<WornPart> parts_;
+  std::vector<NamedColor> colors_;
+  std::vector<MaterialOverride> modelColors_;
   uint32_t expressions_ = 0;
   /** Of the character's own expressions. */
   float weights_[kMaxExpressions] = {};
@@ -128,6 +160,7 @@ class Session {
   float extentT_;
   uint64_t frameNo_ = 0;
   uint64_t generation_ = 0;
+  bool moved_ = false;
 };
 
 }

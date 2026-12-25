@@ -3,8 +3,8 @@
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { CSSProperties, MouseEventHandler } from 'react'
 import type {
-  AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, CharacterSession,
-  CharacterState, Config, InteractionConfig, Model, RuntimeEvent, SessionFailure, SessionSnapshot,
+  AccessoryAssetOptions, Activity, AppearancePreset, AppearancePresetV2, AttachmentOptions, BehaviorDefinition, BehaviorPatch, Character, CharacterProfile, CharacterSession,
+  CharacterState, Config, InteractionConfig, Model, PartCatalog, RuntimeEvent, SessionFailure, SessionSnapshot,
 } from 'ambit-character'
 
 export interface AmbitCharacterProps {
@@ -13,6 +13,10 @@ export interface AmbitCharacterProps {
   model?: Model
   config?: Config
   package?: string
+  /** Where the parts of the character are: the URL of a catalog.json, or the parts themselves. */
+  catalog?: string | PartCatalog
+  /** The whole look, as `appearance.export()` gives it. A slot that is also in `accessories` is taken from there. */
+  appearance?: AppearancePreset | AppearancePresetV2
   activity?: Activity
   profile?: CharacterProfile
   assets?: readonly (AccessoryAssetOptions | string)[]
@@ -37,13 +41,13 @@ export interface AmbitCharacterProps {
 type Create = (initial: CharacterState) => CharacterSession
 
 function stateOf(p: AmbitCharacterProps): CharacterState {
-  const { activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps } = p
+  const { catalog, appearance, activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps } = p
   if (p.src !== undefined && (p.package !== undefined || p.model !== undefined || p.config !== undefined)) {
     throw new TypeError('src cannot be combined with package, model or config')
   }
   const pkg = p.src ?? p.package
   const source = pkg !== undefined ? { package: pkg } : { model: p.model!, config: p.config }
-  return { source, activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps }
+  return { source, catalog, appearance, activity, profile, assets, behaviors, behaviorPatches, accessories, interactions, paused, fps }
 }
 
 export const AmbitCharacter = forwardRef<Character | null, AmbitCharacterProps>(function AmbitCharacter(props, ref) {

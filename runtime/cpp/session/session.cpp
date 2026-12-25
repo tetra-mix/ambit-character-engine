@@ -23,6 +23,8 @@ Inspection inspectModel(const uint8_t* bytes, size_t size, const std::vector<Bin
   out.result = loadModel(bytes, size, bindings, data, anchors);
   out.anchors = namesOf(data.anchors);
   out.materials = std::move(data.materials);
+  out.targets = std::move(data.targets);
+  for (const Primitive& p : data.primitives) out.nodes.push_back(p.node);
   out.height = data.frame.height;
   return out;
 }
@@ -46,10 +48,16 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   description_ = std::move(description);
   description_.fit.height = data.frame.height;
   controller_.setModel(data.caps, description_.config);
-  expressions_ = data.expressions;
+  expressions_ = modelExpressions_ = data.expressions;
   std::fill(std::begin(weights_), std::end(weights_), 0.0f);
   attachments_.setCharacter(description_.fit);
   anchorNames_ = namesOf(data.anchors);
+  modelCaps_ = data.caps;
+  modelMaterials_ = data.materials;
+  shapeExtent_ = {0.0f, -0.5f};
+  parts_.clear();
+  colors_.clear();
+  modelColors_.clear();
   std::vector<Warning> warnings;
   for (const std::string& name : attachments_.setAnchors(data.anchors)) {
     warnings.push_back({WarningCode::AnchorMissing, "anchor " + name + " is not on this model"});
@@ -58,7 +66,63 @@ std::vector<Warning> Session::setModel(const ModelData& data, ModelDescription d
   extent_ = extentFrom_ = extentTo_ = targetExtent();
   extentT_ = kExtentEase;
   generation_++;
+  moved_ = false;
   return warnings;
+}
+
+void Session::setMeasurements(std::vector<std::pair<std::string, float>> measurements) {
+  description_.fit.measurements = measurements;
+  attachments_.setMeasurements(std::move(measurements));
+  reframe();
+}
+
+void Session::setShape(const ModelData& data) {
+  attachments_.setAnchors(data.anchors);
+  shapeExtent_ = extentIn(data, frame_);
+  sync();
+  reframe();
+}
+
+void Session::setParts(std::vector<Part> parts) {
+  parts_.clear();
+  Capabilities caps = modelCaps_;
+  expressions_ = modelExpressions_;
+  for (Part& p : parts) {
+    for (int f = 0; f < kFaceCount; f++) caps.face[f] = caps.face[f] || p.caps.face[f];
+    expressions_ |= p.expressions;
+    parts_.push_back({std::move(p), {}});
+  }
+  controller_.setCapabilities(caps);
+  recolor();
+  reframe();
+}
+
+void Session::reframe() {
+  retarget();
+  if (moved_) return;
+  extent_ = extentFrom_ = extentTo_;
+  extentT_ = kExtentEase;
+}
+
+void Session::setColors(std::vector<NamedColor> colors) {
+  colors_ = std::move(colors);
+  recolor();
+}
+
+void Session::recolor() {
+  modelColors_ = resolveColors(colors_, modelMaterials_);
+  for (WornPart& w : parts_) w.materials = resolveColors(colors_, w.part.materials);
+}
+
+Extent Session::targetExtent() const {
+  Extent e = attachments_.extent(frame_, controller_.behaviorSlots());
+  auto include = [&e](const Extent& other) {
+    e.radius = std::max(e.radius, other.radius);
+    e.top = std::max(e.top, other.top);
+  };
+  include(shapeExtent_);
+  for (const WornPart& w : parts_) include(w.part.extent);
+  return e;
 }
 
 bool Session::hasMeasurement(const std::string& name) const {
@@ -69,6 +133,8 @@ bool Session::hasMeasurement(const std::string& name) const {
 int Session::addAsset(AssetDefaults defaults, const ModelData& data, bool held) {
   return attachments_.addAsset(std::move(defaults), data.frame.lo, data.frame.hi, held, data.materials);
 }
+
+void Session::addCover(int handle, std::string place) { attachments_.addCover(handle, std::move(place)); }
 
 void Session::holdAsset(int handle, bool held) {
   attachments_.setHeld(handle, held);
@@ -156,6 +222,7 @@ void Session::setReducedMotion(bool reduced) {
 }
 
 void Session::tick(float dt) {
+  moved_ = true;
   controller_.update(dt);
   attachments_.update(dt);
   sync();
@@ -177,6 +244,16 @@ RenderSnapshot Session::snapshot() const {
   s.root = rootMatrix(pose, frame_);
   std::copy(std::begin(weights_), std::end(weights_), s.face);
   std::copy(std::begin(pose.face), std::end(pose.face), s.face);
+  float eyes = 0.0f;
+  for (int f = kFaceCount; f < kMaxExpressions; f++) {
+    if (description_.overrideBlink & expressions_ & (1u << f)) eyes += weights_[f];
+  }
+  for (int f = 0; f < 2; f++) s.face[f] *= 1.0f - std::min(eyes, 1.0f);
+  s.materials = modelColors_;
+  for (const WornPart& w : parts_) {
+    s.parts.push_back({w.part.id, w.materials,
+                       hiddenPrimitives(w.part, [this](const std::string& place) { return attachments_.covers(place); })});
+  }
   s.items = attachments_.renderItems(pose, frame_);
   s.extent = extent_;
   s.jumpHeight = controller_.config().jumpHeight;

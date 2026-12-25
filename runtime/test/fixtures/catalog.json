@@ -1,0 +1,14 @@
+{
+  "catalogVersion": 1,
+  "characters": [
+    "packages/doll/character.json"
+  ],
+  "accessories": [],
+  "parts": {
+    "hair-cap": "parts/hair-cap/part.json",
+    "hair-tall": "parts/hair-tall/part.json",
+    "eyes-round": "parts/eyes-round/part.json",
+    "eyes-flat": "parts/eyes-flat/part.json",
+    "hair-other": "parts/hair-other/part.json"
+  }
+}

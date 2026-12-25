@@ -98,6 +98,41 @@ test('every problem is reported, with errors failing the command and warnings no
     { code: 0, lines: ['warning MATERIAL_DUPLICATED model: the model has more than one material Frame'] })
 })
 
+const FIXTURES = fileURLToPath(new URL('../fixtures/', import.meta.url))
+const DOLL = `${FIXTURES}packages/doll/character.json`
+
+test('a part is checked alone and against the character that wears it', async () => {
+  for (const name of ['hair-cap', 'hair-tall', 'eyes-round', 'eyes-flat']) {
+    assert.deepEqual(await validate(`${FIXTURES}parts/${name}/part.json`, '--against', DOLL), { code: 0, lines: [] })
+  }
+  const other = await run(`${FIXTURES}parts/hair-other/part.json`, '--against', DOLL, '--format', 'json')
+  assert.equal(JSON.parse(other.stdout).kind, 'part')
+  assert.deepEqual(summary(other), [1, 'error INCOMPATIBLE_PART family'])
+  const plain = await character()
+  assert.deepEqual(summary(await run(`${FIXTURES}parts/hair-cap/part.json`, '--against', plain.file, '--format', 'json')), [1, 'error INCOMPATIBLE_PART'])
+
+  const dir = await mkdtemp(join(tmpdir(), 'ace-validate-'))
+  await writeFile(join(dir, 'model.glb'), glb(['Hair']))
+  await writeFile(join(dir, 'part.json'), JSON.stringify({ packageVersion: 1, kind: 'part', id: 'odd', family: 'doll-v1', slot: 'tail',
+    model: './model.glb', expressions: { blinkLeft: [{ node: 'Part', target: 'Blink' }] }, under: { scalp: { hide: ['Top'] } } }))
+  assert.deepEqual(summary(await run(join(dir, 'part.json'), '--against', DOLL, '--format', 'json')),
+    [1, 'warning BINDING_MISSING model', 'error INVALID_PACKAGE under.scalp', 'error INCOMPATIBLE_PART slot'])
+
+  await writeFile(join(dir, 'part.json'), JSON.stringify({ packageVersion: 1, kind: 'part', id: 'odd', family: 'doll-v1', slot: 'hair',
+    model: './model.glb', expressions: { wonder: [] } }))
+  assert.deepEqual(summary(await run(join(dir, 'part.json'), '--against', DOLL, '--format', 'json')), [0, 'warning BINDING_MISSING expressions.wonder'])
+})
+
+test('the customization of a character is checked with it', async () => {
+  assert.deepEqual(await validate(DOLL), { code: 0, lines: [] })
+  const customization = { version: 1, family: 'c-v1', slots: {}, morphs: { wide: { target: 'Wide', min: -1, max: 1, measurements: { headWidth: 1 } } },
+    materials: {} }
+  const missing = await character({ packageVersion: 2, customization })
+  assert.deepEqual(summary(await run(missing.file, '--format', 'json')), [0, 'warning MEASUREMENT_MISSING customization.morphs.wide.measurements'])
+  const bad = await character({ packageVersion: 2, customization: { ...customization, version: 2 } })
+  assert.deepEqual(summary(await run(bad.file, '--format', 'json')), [1, 'error INVALID_PACKAGE customization'])
+})
+
 test('a broken model, a bad config and a missing file are errors', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'ace-validate-'))
   await writeFile(join(dir, 'model.glb'), 'not a glb')

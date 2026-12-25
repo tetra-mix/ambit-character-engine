@@ -1,0 +1,31 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "mouth-cat",
+  "revision": 1,
+  "name": "ねこ口",
+  "family": "human-v1",
+  "slot": "mouth",
+  "model": "./model.glb",
+  "expressions": {
+    "smile": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Worry"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

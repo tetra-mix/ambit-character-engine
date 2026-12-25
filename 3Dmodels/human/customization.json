@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "family": "human-v1",
+  "slots": {
+    "hair": {
+      "name": "髪",
+      "default": "hair-short",
+      "required": false
+    },
+    "eyes": {
+      "name": "目",
+      "default": "eyes-pill",
+      "required": true
+    },
+    "brows": {
+      "name": "眉",
+      "default": null,
+      "required": false
+    },
+    "nose": {
+      "name": "鼻",
+      "default": null,
+      "required": false
+    },
+    "mouth": {
+      "name": "口",
+      "default": null,
+      "required": false
+    },
+    "cheeks": {
+      "name": "ほお",
+      "default": "cheeks-oval",
+      "required": false
+    }
+  },
+  "morphs": {
+    "faceWidth": {
+      "name": "顔の幅",
+      "target": "FaceWidth",
+      "min": -1,
+      "max": 1,
+      "measurements": {
+        "eyeDistance": 0.043,
+        "headWidth": 0.1017,
+        "faceWidth": 0.1017
+      }
+    },
+    "faceLength": {
+      "name": "顔の長さ",
+      "target": "FaceLength",
+      "min": -1,
+      "max": 1
+    },
+    "jawWidth": {
+      "name": "あごの幅",
+      "target": "JawWidth",
+      "min": -1,
+      "max": 1,
+      "measurements": {
+        "headWidth": 0.0348,
+        "headDepth": 0.004,
+        "faceWidth": 0.0348
+      }
+    },
+    "chinPoint": {
+      "name": "あごのとがり",
+      "target": "ChinPoint",
+      "min": -1,
+      "max": 1
+    },
+    "cheekFull": {
+      "name": "ほおのふくらみ",
+      "target": "CheekFull",
+      "min": -1,
+      "max": 1,
+      "measurements": {
+        "eyeDistance": 0.0094,
+        "headWidth": 0.0303,
+        "faceWidth": 0.0303
+      }
+    },
+    "crownHeight": {
+      "name": "頭の高さ",
+      "target": "CrownHeight",
+      "min": -1,
+      "max": 1
+    },
+    "earSize": {
+      "name": "耳の大きさ",
+      "target": "EarSize",
+      "min": -1,
+      "max": 1
+    },
+    "earPoint": {
+      "name": "耳のとがり",
+      "target": "EarPoint",
+      "min": -1,
+      "max": 1
+    },
+    "eyeSize": {
+      "name": "目の大きさ",
+      "slot": "eyes",
+      "target": "EyeSize",
+      "min": -1,
+      "max": 1
+    },
+    "eyeSpacing": {
+      "name": "目の間隔",
+      "slot": "eyes",
+      "target": "EyeSpacing",
+      "min": -1,
+      "max": 1,
+      "measurements": {
+        "eyeDistance": 0.0706
+      }
+    },
+    "eyeHeight": {
+      "name": "目の高さ",
+      "slot": "eyes",
+      "target": "EyeHeight",
+      "min": -1,
+      "max": 1
+    }
+  },
+  "materials": {
+    "skin": {
+      "name": "肌",
+      "material": "Skin",
+      "swatches": [
+        "#ffe8dc",
+        "#ffdecd",
+        "#f9cdb0",
+        "#f0c09c",
+        "#e0a878",
+        "#c98e60",
+        "#ad7349",
+        "#8c5a3a",
+        "#6d432c",
+        "#4f3022",
+        "#bfe3cf",
+        "#bcd9f0"
+      ]
+    },
+    "hair": {
+      "name": "髪",
+      "slot": "hair",
+      "material": "Hair",
+      "swatches": [
+        "#322d2e",
+        "#5a4238",
+        "#7d5236",
+        "#94522f",
+        "#c96a30",
+        "#e3b45c",
+        "#f0e2c4",
+        "#c5c9d1",
+        "#b23a3a",
+        "#f09db5",
+        "#8567b8",
+        "#4a78bd",
+        "#3f9c98",
+        "#6d9d57"
+      ]
+    },
+    "brow": {
+      "name": "眉",
+      "slot": "brows",
+      "material": "Brow",
+      "swatches": [
+        "#322d2e",
+        "#5a4238",
+        "#7d5236",
+        "#94522f",
+        "#c96a30",
+        "#e3b45c",
+        "#f0e2c4",
+        "#c5c9d1",
+        "#b23a3a",
+        "#f09db5",
+        "#8567b8",
+        "#4a78bd",
+        "#3f9c98",
+        "#6d9d57"
+      ]
+    },
+    "iris": {
+      "name": "瞳",
+      "slot": "eyes",
+      "material": "Iris",
+      "swatches": [
+        "#110f10",
+        "#8a5a3c",
+        "#96703a",
+        "#d18f2e",
+        "#4f9a62",
+        "#2f9a9c",
+        "#3f7fd0",
+        "#6cb8ea",
+        "#8a62c9",
+        "#e0709a",
+        "#c23c3c",
+        "#7d8794"
+      ]
+    },
+    "cheek": {
+      "name": "ほお",
+      "slot": "cheeks",
+      "material": "Cheek",
+      "swatches": [
+        "#f68b89",
+        "#ff9d97",
+        "#ffb59a",
+        "#f58aa8",
+        "#e87a7a",
+        "#c96a5c",
+        "#d9a0e0"
+      ]
+    },
+    "mouth": {
+      "name": "口の線",
+      "slot": "mouth",
+      "material": "Mouth",
+      "swatches": [
+        "#8a4038",
+        "#2a2224",
+        "#b8504a",
+        "#c65a78"
+      ]
+    }
+  },
+  "presets": {
+    "standard": {
+      "name": "ふつう",
+      "morphs": {}
+    },
+    "round": {
+      "name": "まる",
+      "morphs": {
+        "faceWidth": 0.3,
+        "faceLength": 0.2,
+        "jawWidth": 0.1,
+        "chinPoint": 0.3,
+        "cheekFull": 0.4
+      }
+    },
+    "oval": {
+      "name": "たまご",
+      "morphs": {
+        "faceWidth": -0.5,
+        "faceLength": 0.55,
+        "jawWidth": -0.1
+      }
+    },
+    "long": {
+      "name": "おもなが",
+      "morphs": {
+        "faceWidth": -0.8,
+        "faceLength": 1,
+        "crownHeight": 0.3,
+        "cheekFull": -0.3
+      }
+    },
+    "wide": {
+      "name": "ひろめ",
+      "morphs": {
+        "faceWidth": 0.9,
+        "faceLength": -0.2,
+        "crownHeight": -0.3,
+        "jawWidth": 0.3
+      }
+    },
+    "square": {
+      "name": "しかく",
+      "morphs": {
+        "jawWidth": 1,
+        "faceWidth": -0.25,
+        "faceLength": 0.35,
+        "cheekFull": -0.4
+      }
+    },
+    "heart": {
+      "name": "ハート形",
+      "morphs": {
+        "jawWidth": -0.5,
+        "chinPoint": 0.7,
+        "cheekFull": 0.4,
+        "faceWidth": 0.1
+      }
+    },
+    "sharp": {
+      "name": "シャープ",
+      "morphs": {
+        "jawWidth": -0.6,
+        "chinPoint": 0.7,
+        "cheekFull": -0.3,
+        "faceWidth": -0.45,
+        "faceLength": 0.4
+      }
+    },
+    "baby": {
+      "name": "赤ちゃん",
+      "morphs": {
+        "faceLength": -0.3,
+        "cheekFull": 0.8,
+        "jawWidth": 0.3,
+        "crownHeight": 0.5,
+        "earSize": -0.5,
+        "eyeSize": 0.3,
+        "eyeHeight": -0.4
+      }
+    },
+    "chubby": {
+      "name": "ふっくら",
+      "morphs": {
+        "cheekFull": 1,
+        "jawWidth": 0.4,
+        "faceWidth": 0.4,
+        "faceLength": 0.2
+      }
+    },
+    "tall": {
+      "name": "頭たかめ",
+      "morphs": {
+        "crownHeight": 1,
+        "faceWidth": -0.35,
+        "jawWidth": 0.2
+      }
+    },
+    "flat": {
+      "name": "ひらたい",
+      "morphs": {
+        "crownHeight": -0.8,
+        "faceLength": -0.5,
+        "faceWidth": 0.4,
+        "jawWidth": 0.6
+      }
+    },
+    "big-ears": {
+      "name": "大きな耳",
+      "morphs": {
+        "earSize": 1,
+        "faceWidth": -0.3,
+        "chinPoint": 0.3
+      }
+    },
+    "elf": {
+      "name": "エルフ",
+      "morphs": {
+        "earPoint": 1,
+        "earSize": 0.35,
+        "faceWidth": -0.45,
+        "chinPoint": 0.7,
+        "jawWidth": -0.25,
+        "faceLength": 0.2
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "mouth-tongue",
+  "revision": 1,
+  "name": "ぺろ",
+  "family": "human-v1",
+  "slot": "mouth",
+  "model": "./model.glb",
+  "expressions": {
+    "smile": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Smile"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Surprise"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "Mouth.Mouth",
+        "target": "Worry"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Worry"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

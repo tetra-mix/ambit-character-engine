@@ -1,4 +1,4 @@
-import type { AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, CharacterProfile, InteractionConfig } from '../types.js'
+import type { AccessoryAssetOptions, Activity, AppearanceStyle, AttachmentOptions, BehaviorDefinition, BehaviorPatch, CharacterProfile, InteractionConfig, PartCatalog } from '../types.js'
 import type { CharacterSource, CharacterState } from './types.js'
 
 export interface Keyed<T> {
@@ -10,11 +10,20 @@ export interface BehaviorState {
   patch?: BehaviorPatch
 }
 
+export type Source = CharacterSource & { catalog?: string | PartCatalog }
+export interface Look {
+  characterId: string
+  parts: Map<string, Keyed<string | null>>
+  style: Keyed<AppearanceStyle>
+}
+
 export interface Desired {
   key: string
   /** Covers what may need the network. Failures in it are retried when it changes. */
   workKey: string
-  source: Keyed<CharacterSource>
+  source: Keyed<Source>
+  /** Undefined when only accessories are wanted, or nothing. */
+  look: Look | undefined
   assets: Map<string, AccessoryAssetOptions | string>
   behaviors: Map<Activity, Keyed<BehaviorState>>
   accessories: Map<string, Keyed<AttachmentOptions | null>>
@@ -60,8 +69,23 @@ function sourceOf(source: CharacterSource | undefined): CharacterSource {
   return source.config === undefined ? { model: source.model } : { model: source.model, config: source.config }
 }
 
+function lookOf({ appearance }: CharacterState): Look | undefined {
+  if (appearance === undefined) return undefined
+  if (typeof appearance !== 'object' || appearance === null) throw new TypeError('appearance must be an object')
+  if (appearance.version === 1) return undefined
+  if (appearance.version !== 2) throw new TypeError('appearance.version must be 1 or 2')
+  const { characterId, parts = {}, morphs = {}, materials = {} } = appearance
+  return {
+    characterId,
+    parts: new Map(Object.entries(parts).filter(([, part]) => part !== undefined).map(([slot, part]) => [slot, keyed(part)])),
+    style: keyed({ morphs, materials }),
+  }
+}
+
 export function normalize(state: CharacterState): Desired {
-  const source = keyed(sourceOf(state.source))
+  const from = sourceOf(state.source)
+  const source = keyed<Source>(state.catalog === undefined ? from : { ...from, catalog: state.catalog })
+  const look = lookOf(state)
   const assets = new Map((state.assets ?? []).map(entry => [keyOf(entry), copy(entry)]))
 
   const definitions = state.behaviors ?? {}
@@ -74,7 +98,7 @@ export function normalize(state: CharacterState): Desired {
   }
 
   const accessories: Desired['accessories'] = new Map()
-  for (const [slot, options] of Object.entries(state.accessories ?? {})) {
+  for (const [slot, options] of Object.entries({ ...state.appearance?.accessories, ...state.accessories })) {
     if (options !== undefined) accessories.set(slot, keyed(options))
   }
 
@@ -85,7 +109,8 @@ export function normalize(state: CharacterState): Desired {
   const paused = keyed(state.paused ?? false)
 
   const keys = (map: Map<string, Keyed<unknown>>) => [...map].map(([name, { key }]) => [name, key]).sort(([a], [b]) => (a < b ? -1 : 1))
-  const workKey = keyOf([source.key, [...assets.keys()], keys(behaviors), keys(accessories)])
-  const key = keyOf([workKey, activity.key, profile.key, interactions.key, fps.key, paused.key])
-  return { key, workKey, source, assets, behaviors, accessories, activity, profile, interactions, fps, paused }
+  const partsKey = look && [look.characterId, keys(look.parts)]
+  const workKey = keyOf([source.key, partsKey, [...assets.keys()], keys(behaviors), keys(accessories)])
+  const key = keyOf([workKey, look?.style.key, activity.key, profile.key, interactions.key, fps.key, paused.key])
+  return { key, workKey, source, look, assets, behaviors, accessories, activity, profile, interactions, fps, paused }
 }

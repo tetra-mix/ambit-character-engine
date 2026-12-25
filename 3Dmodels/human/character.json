@@ -1,0 +1,102 @@
+{
+  "packageVersion": 2,
+  "kind": "character",
+  "id": "human-v1",
+  "name": "Human",
+  "model": "./model.glb",
+  "customization": "./customization.json",
+  "license": "CC0-1.0",
+  "config": {
+    "version": 5,
+    "expressions": {
+      "smile": [],
+      "surprise": [],
+      "worry": []
+    },
+    "overrideBlink": [
+      "smile",
+      "surprise",
+      "worry"
+    ],
+    "anchors": {
+      "head": {
+        "node": "Head",
+        "position": [
+          0,
+          0.39,
+          -0.02
+        ]
+      },
+      "face": {
+        "node": "Head",
+        "position": [
+          0,
+          -0.35625,
+          0.9921
+        ]
+      },
+      "ear.left": {
+        "node": "Head",
+        "position": [
+          0.97,
+          -0.456,
+          0.3
+        ]
+      },
+      "ear.right": {
+        "node": "Head",
+        "position": [
+          -0.97,
+          -0.456,
+          0.3
+        ]
+      },
+      "neck": {
+        "node": "Head",
+        "position": [
+          0,
+          -0.975,
+          0.05
+        ]
+      },
+      "front": {
+        "node": "Head",
+        "position": [
+          0.0,
+          -0.7545,
+          0.9242
+        ]
+      },
+      "back": {
+        "node": "Head",
+        "position": [
+          0,
+          0,
+          -0.6885
+        ]
+      }
+    },
+    "measurements": {
+      "eyeDistance": 0.4301,
+      "headWidth": 1.0175,
+      "headDepth": 0.9837,
+      "faceWidth": 1.0175
+    },
+    "accessoryOverrides": {
+      "hat": {
+        "scale": [
+          2.0,
+          1.2,
+          2.0
+        ]
+      },
+      "headphones": {
+        "scale": [
+          0.89,
+          1.13,
+          1.0
+        ]
+      }
+    }
+  }
+}

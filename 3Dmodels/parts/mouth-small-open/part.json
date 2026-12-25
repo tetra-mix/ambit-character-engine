@@ -1,0 +1,55 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "mouth-small-open",
+  "revision": 1,
+  "name": "あ",
+  "family": "human-v1",
+  "slot": "mouth",
+  "model": "./model.glb",
+  "expressions": {
+    "smile": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Smile"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Smile"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Surprise"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Surprise"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Worry"
+      },
+      {
+        "node": "Mouth.Tongue",
+        "target": "Worry"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Worry"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

@@ -200,3 +200,86 @@ TEST("names: the first, the last and an unknown one") {
   CHECK(motionNamed("Breathe") == Motion::Breathe && motionNamed("BusyAugerWalk") == Motion::BusyAugerWalk);
   CHECK(!activityNamed("thinking") && !motionNamed(""));
 }
+
+namespace {
+
+std::vector<uint8_t> fixture(const std::string& name) { return scenario::readFile(std::string(ACE_REPO_ROOT "/runtime/test/fixtures/") + name + "/model.glb"); }
+
+CharacterAsset doll() {
+  ModelDescription d;
+  d.anchors = {{"head", "Head", {0, 1, 0}}};
+  return {"doll", d, {}, [] { return fixture("packages/doll"); }};
+}
+PartAsset hair(const std::string& name) {
+  return {name, {{}, {{"scalp", {"Hair"}, {"HairUnderHat"}}}}, [name] { return fixture("parts/" + name); }};
+}
+SceneLook wide(float weight, const std::string& part = "hair-tall") { return {{hair(part)}, {{"FaceWidth", weight}}, {}, {}, {}}; }
+
+}
+
+TEST("scene: characters that look the same share their meshes, and other looks do not") {
+  FakeStore store;
+  Scene scene(store);
+  const SceneLook one = wide(1), half = wide(0.5f);
+  scene.load({1, 1}, doll(), &one);
+  CHECK(store.uploads == 2);
+  scene.load({2, 1}, doll(), &one);
+  CHECK(store.uploads == 2);
+  scene.dress({2, 1}, half);
+  CHECK(store.uploads == 4 && store.alive.size() == 4);
+  scene.dress({2, 1}, one);
+  CHECK(store.alive.size() == 2);
+  SceneLook red = one;
+  red.colors = {{"Hair", glm::vec3(1, 0, 0), {}}};
+  scene.dress({2, 1}, red);
+  CHECK(store.uploads == 4);
+  const std::vector<View> views = scene.views({{{1, 1}, kRect}, {{2, 1}, kRect}}, ClipDepth::ZeroToOne);
+  CHECK(views[0].opaque.size() == 2 && views[1].opaque.size() == 2);
+  scene.unload({1, 1});
+  scene.unload({2, 1});
+  CHECK(store.alive.empty());
+}
+
+TEST("scene: a look puts accessories on and takes them off, and hair makes room for a hat") {
+  FakeStore store;
+  Scene scene(store);
+  SceneLook look = wide(0);
+  scene.load({1, 1}, doll(), &look);
+  AccessoryAsset cap = hat();
+  cap.defaults.covers = {"scalp"};
+  look.accessories = {{"headwear", cap, "head", {}, FollowMode::Rigid, Transition::Instant, true, {}, {}}};
+  scene.dress({1, 1}, look);
+  CHECK(store.alive.size() == 3);
+  scene.dress({1, 1}, look);
+  CHECK(store.alive.size() == 3 && scene.remove({1, 1}, "headwear"));
+  CHECK(store.alive.size() == 2);
+  scene.dress({1, 1}, look);
+  look.accessories.clear();
+  scene.dress({1, 1}, look);
+  CHECK(store.alive.size() == 2 && !scene.remove({1, 1}, "headwear"));
+}
+
+TEST("scene: a look that fails leaves the old one as it was") {
+  FakeStore store;
+  Scene scene(store);
+  const SceneLook look = wide(1);
+  scene.load({1, 1}, doll(), &look);
+  const auto before = store.alive;
+  SceneLook other = wide(-1);
+  other.accessories = {{"headwear", hat(), "tail", {}, FollowMode::Rigid, Transition::Instant, true, {}, {}}};
+  CHECK(refused(Kind::Unsupported, [&] { scene.dress({1, 1}, other); }));
+  other.accessories[0].anchor = "head";
+  other.accessories[0].colors = {{"Feather", glm::vec3(1), {}}};
+  CHECK(refused(Kind::Invalid, [&] { scene.dress({1, 1}, other); }));
+  SceneLook broken = wide(1);
+  broken.parts.push_back({"broken", {}, [] { return std::vector<uint8_t>(20); }});
+  CHECK(refused(Kind::Invalid, [&] { scene.dress({1, 1}, broken); }));
+  CHECK(store.alive == before);
+  store.broken = true;
+  CHECK(refused(Kind::Gpu, [&] { scene.dress({1, 1}, wide(0.25f)); }));
+  CHECK(refused(Kind::Gpu, [&] { scene.load({1, 2}, boy()); }));
+  CHECK(store.alive == before && scene.views({{{1, 1}, kRect}}, ClipDepth::ZeroToOne)[0].opaque.size() == 2);
+  store.broken = false;
+  scene.load({2, 1}, boy());
+  CHECK(refused(Kind::Unsupported, [&] { scene.dress({2, 1}, look); }));
+}

@@ -2,6 +2,7 @@ import { encodeDynamics } from './dynamics.js'
 import createRuntime, { type RuntimeModule } from './runtime.mjs'
 import type { SlotSpec } from './behaviors.js'
 import type { ParsedConfig } from './config.js'
+import type { ParsedPart } from './package.js'
 import type { ResolvedProfile } from './profile.js'
 import {
   CharacterError, EXPRESSIONS, MOTIONS,
@@ -54,9 +55,18 @@ const COMPATIBILITY: CompatibilityStatus[] = ['compatible', 'requires-adjustment
 export interface Warning { code: WarningCode; message: string }
 export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
 export type AssetOutcome = { ok: true; handle: number; uploaded: boolean } | { ok: false; code: ErrorCode; message: string }
+export type PartOutcome = { ok: true; handle: number; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
+export type PartSpec = Pick<ParsedPart, 'bindings' | 'under'>
+export interface Look {
+  parts: number[]
+  shape: [string, number][]
+  /** Red, green, blue and opacity, or -1 for what stays. */
+  colors: [string, number[]][]
+  measurements: [string, number][]
+}
 export type TransformArray = number[]
 export type Inspection =
-  | { ok: true; warnings: Warning[]; materials: string[]; anchors: string[]; height: number }
+  | { ok: true; warnings: Warning[]; materials: string[]; anchors: string[]; targets: string[]; nodes: string[]; height: number }
   | { ok: false; code: ErrorCode; message: string; warnings: Warning[] }
 
 export class Runtime {
@@ -109,9 +119,13 @@ export class Runtime {
     const status = m._ace_inspect(ptr, data, bytes.byteLength)
     const warnings = this.takeWarnings()
     if (status !== 0) return { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)), warnings }
-    const materials: string[] = []
-    for (let i = 0; i < m._ace_inspected_material_count(ptr); i++) materials.push(m.UTF8ToString(m._ace_inspected_material_name(ptr, i)))
-    return { ok: true, warnings, materials, anchors: this.anchors(), height: m._ace_inspected_height(ptr) }
+    const names = (count: number, name: (i: number) => number) => Array.from({ length: count }, (_, i) => m.UTF8ToString(name(i)))
+    return {
+      ok: true, warnings, anchors: this.anchors(), height: m._ace_inspected_height(ptr),
+      materials: names(m._ace_inspected_material_count(ptr), i => m._ace_inspected_material_name(ptr, i)),
+      targets: names(m._ace_inspected_target_count(ptr), i => m._ace_inspected_target_name(ptr, i)),
+      nodes: names(m._ace_inspected_node_count(ptr), i => m._ace_inspected_node_name(ptr, i)),
+    }
   }
 
   /** Gives the number of an expression, or -1 when the model on show does not know the name. */
@@ -125,6 +139,7 @@ export class Runtime {
     for (const b of config.bindings) {
       this.withStrings([b.node, b.target], ([node, target]) => m._ace_bind(ptr, b.face, node, target))
     }
+    for (const face of config.overrideBlink) m._ace_override_blink(ptr, face)
     for (const a of config.anchors) {
       const floats = this.floats([...a.position, ...a.rotation])
       this.withStrings([a.name, a.node], ([name, node]) => m._ace_anchor(ptr, name, node, floats))
@@ -153,6 +168,7 @@ export class Runtime {
   setHalted(halted: boolean) { this.m._ace_set_halted(this.ptr, halted ? 1 : 0) }
   setReducedMotion(reduced: boolean) { this.m._ace_set_reduced_motion(this.ptr, reduced ? 1 : 0) }
   update(dt: number) { this.m._ace_update(this.ptr, dt) }
+  view(yaw: number, pitch: number, zoom: number) { this.m._ace_view(this.ptr, yaw, pitch, zoom) }
   render(width: number, height: number) { this.m._ace_render(this.ptr, width, height) }
 
   motionChannels(index: number): number { return this.m._ace_motion_channels(index) }
@@ -188,7 +204,7 @@ export class Runtime {
   }
 
   loadAsset(bytes: ArrayBuffer, key: string, anchor: string, follow: number, transform: TransformArray,
-    fit: Required<AccessoryFit> | null, held: boolean): AssetOutcome {
+    fit: Required<AccessoryFit> | null, covers: string[], held: boolean): AssetOutcome {
     const { m, ptr } = this
     const data = this.copy(bytes)
     if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the accessory' }
@@ -197,7 +213,41 @@ export class Runtime {
     const handle = this.withStrings([key, anchor, fit?.measurement ?? ''], ([k, a, f]) =>
       m._ace_asset_load(ptr, data, bytes.byteLength, k, a, follow, floats, f, held ? 1 : 0))
     if (handle < 0) return { ok: false, code: LOAD_STATUS[-handle], message: m.UTF8ToString(m._ace_message(ptr)) }
+    for (const name of covers) this.withStrings([name], ([n]) => m._ace_asset_cover(ptr, handle, n))
     return { ok: true, handle, uploaded: m._ace_asset_uploaded(ptr, handle) !== 0 }
+  }
+
+  /** Checks a part and keeps it until the next dress() that leaves it out. */
+  loadPart(bytes: ArrayBuffer, part: PartSpec): PartOutcome {
+    const { m, ptr } = this
+    m._ace_part_begin(ptr)
+    for (const b of part.bindings) this.withStrings([b.node, b.target], ([node, target]) => m._ace_part_bind(ptr, b.face, node, target))
+    for (const { place, hide, show } of part.under) {
+      for (const [list, on] of [[hide, 0], [show, 1]] as const) {
+        for (const name of list) this.withStrings([place, name], ([p, n]) => m._ace_part_cover(ptr, p, n, on))
+      }
+    }
+    const data = this.copy(bytes)
+    if (!data) return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'not enough memory for the part' }
+    const handle = m._ace_part_load(ptr, data, bytes.byteLength)
+    const warnings = this.takeWarnings()
+    if (handle < 0) return { ok: false, code: LOAD_STATUS[-handle], message: m.UTF8ToString(m._ace_message(ptr)) }
+    return { ok: true, handle, warnings }
+  }
+
+  /** Shows the look at once, or changes nothing. */
+  dress(look: Look, lost: boolean): { ok: true } | { ok: false; code: ErrorCode; message: string } {
+    const { m, ptr } = this
+    m._ace_look_begin(ptr)
+    for (const handle of look.parts) m._ace_look_part(ptr, handle)
+    for (const [target, weight] of look.shape) this.withStrings([target], ([t]) => m._ace_look_shape(ptr, t, weight))
+    for (const [material, values] of look.colors) {
+      const floats = this.floats(values)
+      this.withStrings([material], ([name]) => m._ace_look_color(ptr, name, floats))
+    }
+    for (const [name, value] of look.measurements) this.withStrings([name], ([n]) => m._ace_look_measurement(ptr, n, value))
+    const status = m._ace_look_commit(ptr, lost ? 1 : 0)
+    return status === 0 ? { ok: true } : { ok: false, code: LOAD_STATUS[status], message: m.UTF8ToString(m._ace_message(ptr)) }
   }
 
   compatibility(handle: number): { status: CompatibilityStatus; scale: number } {

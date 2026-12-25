@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-mushroom",
+    "eyes": "eyes-dot",
+    "brows": "brows-round",
+    "nose": null,
+    "mouth": "mouth-oh",
+    "cheeks": "cheeks-round"
+  },
+  "morphs": {
+    "cheekFull": 1,
+    "jawWidth": 0.4,
+    "faceWidth": 0.4,
+    "faceLength": 0.2
+  },
+  "materials": {
+    "skin": {
+      "color": "#f9cdb0"
+    },
+    "hair": {
+      "color": "#94522f"
+    },
+    "iris": {
+      "color": "#110f10"
+    },
+    "brow": {
+      "color": "#94522f"
+    }
+  },
+  "accessories": {}
+}

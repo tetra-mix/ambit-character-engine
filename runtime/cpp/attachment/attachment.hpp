@@ -29,6 +29,8 @@ struct AssetDefaults {
   FollowMode follow = FollowMode::Rigid;
   std::string key;
   std::optional<Fit> fit;
+  /** The places it covers, such as the scalp. The parts of a character say what changes there. */
+  std::vector<std::string> covers{};
 };
 
 struct CharacterFit {
@@ -74,6 +76,7 @@ class AttachmentManager {
  public:
   /** `materials` are the names of the materials. */
   int addAsset(AssetDefaults defaults, glm::vec3 lo, glm::vec3 hi, bool held, std::vector<std::string> materials = {});
+  void addCover(int asset, std::string place);
   void setHeld(int asset, bool held);
   bool alive(int asset) const;
   /** The names of the materials, or null when the asset is not alive. */
@@ -90,12 +93,15 @@ class AttachmentManager {
                     const std::optional<glm::vec3>& scale);
   bool setMaterials(int id, std::vector<MaterialOverride> materials);
   bool shown(int id) const;
+  /** True once something that covers the place has at least half its size. */
+  bool covers(const std::string& place) const;
 
   void setBehaviorAttachments(const std::vector<SlotAsset>& slots);
   std::vector<std::string> setAnchors(std::vector<Anchor> anchors);
   bool hasAnchor(const std::string& name) const { return anchor(name) != nullptr; }
   std::vector<std::string> anchorNames() const;
   void setCharacter(CharacterFit character);
+  void setMeasurements(std::vector<std::pair<std::string, float>> measurements);
   CompatibilityResult compatibility(int asset) const;
 
   void setClock(bool halted, bool reduced);

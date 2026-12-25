@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "family": "doll-v1",
+  "slots": {
+    "hair": {
+      "name": "Hair",
+      "default": "hair-cap"
+    },
+    "eyes": {
+      "default": "eyes-round",
+      "required": true
+    }
+  },
+  "morphs": {
+    "faceWidth": {
+      "target": "FaceWidth",
+      "min": -1,
+      "max": 1,
+      "measurements": {
+        "headWidth": 0.2
+      }
+    }
+  },
+  "materials": {
+    "skin": {
+      "material": "Skin",
+      "swatches": [
+        "#f2c9a1",
+        "#8d5524"
+      ]
+    },
+    "hair": {
+      "material": "Hair"
+    },
+    "iris": {
+      "material": "Iris"
+    }
+  },
+  "presets": {
+    "wide": {
+      "name": "Wide",
+      "morphs": {
+        "faceWidth": 0.8
+      }
+    }
+  }
+}

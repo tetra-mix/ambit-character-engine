@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-wolf",
+    "eyes": "eyes-sleepy",
+    "brows": null,
+    "nose": null,
+    "mouth": "mouth-pout",
+    "cheeks": "cheeks-lines"
+  },
+  "morphs": {
+    "faceWidth": -0.5,
+    "faceLength": 0.55,
+    "jawWidth": -0.1
+  },
+  "materials": {
+    "skin": {
+      "color": "#ffdecd"
+    },
+    "hair": {
+      "color": "#3f9c98"
+    },
+    "iris": {
+      "color": "#110f10"
+    },
+    "brow": {
+      "color": "#3f9c98"
+    }
+  },
+  "accessories": {}
+}

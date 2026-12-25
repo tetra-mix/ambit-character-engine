@@ -1,0 +1,16 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "family": "doll-v1",
+  "model": "./model.glb",
+  "id": "hair-cap",
+  "name": "Cap",
+  "slot": "hair",
+  "under": {
+    "scalp": {
+      "hide": [
+        "HairTop"
+      ]
+    }
+  }
+}

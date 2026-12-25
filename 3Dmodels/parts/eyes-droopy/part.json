@@ -1,0 +1,119 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "eyes-droopy",
+  "revision": 1,
+  "name": "たれ目",
+  "family": "human-v1",
+  "slot": "eyes",
+  "model": "./model.glb",
+  "expressions": {
+    "blinkLeft": [
+      {
+        "node": "Iris.L",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Blink"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Blink"
+      }
+    ],
+    "blinkRight": [
+      {
+        "node": "Iris.R",
+        "target": "Blink"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Blink"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Blink"
+      }
+    ],
+    "smile": [
+      {
+        "node": "Iris.L",
+        "target": "Smile"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Smile"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Smile"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Smile"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Smile"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "Iris.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Surprise"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Surprise"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "Iris.L",
+        "target": "Worry"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Worry"
+      },
+      {
+        "node": "EyeLine.L",
+        "target": "Worry"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Worry"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Worry"
+      },
+      {
+        "node": "EyeLine.R",
+        "target": "Worry"
+      }
+    ]
+  },
+  "license": "CC0-1.0"
+}

@@ -4,11 +4,11 @@ import type { CharacterSession, CharacterSource, CharacterState, SessionFailure,
 import type { Activity, Motion, Result, RuntimeEvent } from './types.js'
 
 const PROPERTIES = [
-  'model', 'config', 'profile', 'assets', 'behaviors', 'behaviorPatches', 'accessories', 'interactions',
+  'model', 'config', 'profile', 'assets', 'behaviors', 'behaviorPatches', 'accessories', 'interactions', 'appearance',
 ] as const
-const ATTRIBUTES = ['src', 'activity', 'paused', 'fps', 'size'] as const
+const ATTRIBUTES = ['src', 'catalog', 'activity', 'paused', 'fps', 'size'] as const
 
-type Rich = Pick<CharacterState, 'profile' | 'assets' | 'behaviors' | 'behaviorPatches' | 'accessories' | 'interactions'> & {
+type Rich = Pick<CharacterState, 'profile' | 'assets' | 'behaviors' | 'behaviorPatches' | 'accessories' | 'interactions' | 'appearance'> & {
   model?: Extract<CharacterSource, { package?: never }>['model']
   config?: Extract<CharacterSource, { package?: never }>['config']
 }
@@ -56,6 +56,8 @@ export class AmbitCharacterElement extends Base {
 
   get src(): string | null { return this.getAttribute('src') }
   set src(value: string | null | undefined) { this.#reflect('src', value) }
+  get catalog(): string | null { return this.getAttribute('catalog') }
+  set catalog(value: string | null | undefined) { this.#reflect('catalog', value) }
   get activity(): Activity { return (this.getAttribute('activity') ?? 'None') as Activity }
   set activity(value: Activity | null | undefined) { this.#reflect('activity', value) }
   get paused(): boolean { return this.hasAttribute('paused') }
@@ -127,7 +129,7 @@ export class AmbitCharacterElement extends Base {
     if (src === null && model === undefined) return undefined
     if (src !== null && (model !== undefined || config !== undefined)) throw new TypeError('src cannot be combined with model or config')
     const source: CharacterSource = src !== null ? { package: src } : { model: model!, config }
-    return { ...rest, source, activity: this.activity, paused: this.paused, fps: this.fps }
+    return { ...rest, source, catalog: this.catalog ?? undefined, activity: this.activity, paused: this.paused, fps: this.fps }
   }
 
   #sync() {

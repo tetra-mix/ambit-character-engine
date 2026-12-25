@@ -6,6 +6,10 @@ Web アプリから 3D キャラクターの動作や表情を制御する TypeS
 
 [runtime/](runtime/) に TypeScript SDK と C++ / Wasm のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（姿勢の計算と、Metal・Direct3D 11・OpenGL での描画）は [runtime/native/](runtime/native/) にあります。設計は [docs/native/Design.md](docs/native/Design.md)、ランタイム全体の土台と独自の表情は [docs/architecture/Design.md](docs/architecture/Design.md) です。
 
+## キャラクターを編集する
+
+[Ambit Creator](creator/) は、髪や目などのパーツ、色、顔の形、小物を画面で選び、組み合わせを JSON に保存するアプリです。パーツと保存データの形は [着せ替えの設計書](docs/v0.6/Appearance.md) にあります。
+
 ## 外部の AI でキャラクターを作る
 
 [generation/](generation/) に、Claude や ChatGPT などに渡すプロンプトと、受け取った GLB を検証して直す手順があります。
@@ -68,3 +72,5 @@ Behavior のカスタマイズ（状態ごとの動きの上書き）と、ア�
 ![Soft Boy の正面・斜め・右側面](3Dmodels/boy/Preview.png)
 
 [Blender ファイル](3Dmodels/boy/SoftBoy.blend) · [生成コード](3Dmodels/boy/generator/) · [アクセサリー](3Dmodels/accessories/)
+
+[human-v1](3Dmodels/human/) は、髪・目・顔の形・色を組み合わせられる人間型のモデルです。[交換パーツ](3Dmodels/parts/) は 89 種類あります。

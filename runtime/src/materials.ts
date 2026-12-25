@@ -8,8 +8,7 @@ export function parseMaterial(value: unknown, where: string, check: Check): Mate
   const o = check.record(value, where, ['color', 'opacity'])
   const out: MaterialOverride = {}
   if (o.color !== undefined) {
-    if (typeof o.color !== 'string' || !HEX.test(o.color)) check.fail(`${where}.color must be #RRGGBB or #RGB`)
-    out.color = o.color
+    out.color = parseColor(o.color, `${where}.color`, check)
   }
   if (o.opacity !== undefined) out.opacity = check.number(o.opacity, `${where}.opacity`, 0, 1)
   return out
@@ -45,10 +44,19 @@ function linear(hex: string): number[] {
   })
 }
 
+export function encodeMaterial(o: MaterialOverride): number[] {
+  return [...(o.color ? linear(o.color) : [-1, 0, 0]), o.opacity ?? -1]
+}
+
+export function parseColor(value: unknown, where: string, check: Check): string {
+  if (typeof value !== 'string' || !HEX.test(value)) check.fail(`${where} must be #RRGGBB or #RGB`)
+  return value
+}
+
 export function encodeMaterials(overrides: MaterialOverrides, names: string[], where: string): number[] {
   const out = [0]
   for (const [name, o] of Object.entries(overrides)) {
-    out.push(materialIndex(names, name, where), ...(o.color ? linear(o.color) : [-1, 0, 0]), o.opacity ?? -1)
+    out.push(materialIndex(names, name, where), ...encodeMaterial(o))
     out[0]++
   }
   return out

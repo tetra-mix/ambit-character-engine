@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "characterId": "human-v1",
+  "parts": {
+    "hair": "hair-ponytail",
+    "eyes": "eyes-droopy",
+    "brows": null,
+    "nose": null,
+    "mouth": "mouth-small-open",
+    "cheeks": "cheeks-oval"
+  },
+  "morphs": {},
+  "materials": {
+    "skin": {
+      "color": "#ad7349"
+    },
+    "hair": {
+      "color": "#5a4238"
+    },
+    "iris": {
+      "color": "#110f10"
+    },
+    "brow": {
+      "color": "#5a4238"
+    }
+  },
+  "accessories": {}
+}

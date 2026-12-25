@@ -1,7 +1,7 @@
 import type { Character } from '../character.js'
 import type {
-  AccessoryAssetOptions, Activity, AttachmentOptions, BehaviorDefinition, BehaviorPatch, CharacterProfile, Config, InteractionConfig,
-  Model, Motion, Result, RuntimeEvent,
+  AccessoryAssetOptions, Activity, AppearancePreset, AppearancePresetV2, AttachmentOptions, BehaviorDefinition, BehaviorPatch, CharacterProfile, Config, InteractionConfig,
+  Model, Motion, PartCatalog, Result, RuntimeEvent,
 } from '../types.js'
 
 export type CharacterSource =
@@ -10,6 +10,10 @@ export type CharacterSource =
 
 export interface CharacterState {
   source: CharacterSource
+  /** Where the parts of the character are. See Options.catalog. */
+  catalog?: string | PartCatalog
+  /** The whole look. A slot that is also in `accessories` is taken from there. */
+  appearance?: AppearancePreset | AppearancePresetV2
   activity?: Activity
   profile?: CharacterProfile
   assets?: readonly (AccessoryAssetOptions | string)[]
@@ -23,7 +27,7 @@ export interface CharacterState {
 
 export type SessionPhase = 'idle' | 'loading' | 'ready' | 'error' | 'disposed'
 export type SessionStep =
-  | 'source' | 'assets' | 'behaviors' | 'accessories' | 'profile' | 'interactions' | 'activity' | 'paused' | 'fps' | 'context'
+  | 'source' | 'assets' | 'appearance' | 'behaviors' | 'accessories' | 'profile' | 'interactions' | 'activity' | 'paused' | 'fps' | 'context'
 
 export interface SessionFailure {
   step: SessionStep

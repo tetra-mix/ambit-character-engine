@@ -50,6 +50,7 @@ View makeView(const PixelRect& rect, const glm::mat4& projection, const std::vec
   std::vector<Blended> blended;
   for (const DrawItem& item : items) {
     for (size_t i = 0; i < item.looks->size(); i++) {
+      if (item.hidden && (*item.hidden)[i]) continue;
       const PrimitiveLook& look = (*item.looks)[i];
       DrawCall call{item.mesh, int(i), item.matrix * look.world, effectiveColor(look, item.materials), glm::vec4(0.0f),
                     look.roughness};

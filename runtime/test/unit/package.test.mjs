@@ -7,6 +7,7 @@ const character = extra => ({ packageVersion: 1, kind: 'character', id: 'boy', m
 
 test('references resolve against the manifest and stay in its directory', () => {
   assert.deepEqual(parseCharacterManifest(character({ config: './config.json' }), manifest), {
+    id: 'boy',
     model: 'https://cdn.example.com/characters/boy/model.glb',
     config: 'https://cdn.example.com/characters/boy/config.json',
   })
@@ -27,7 +28,9 @@ const rejected = {
   'a missing model': character({ model: undefined }),
   'an unknown key': character({ scripts: [] }),
   'a wrong kind': { ...character(), kind: 'accessory' },
-  'a newer packageVersion': { ...character(), packageVersion: 2 },
+  'a newer packageVersion': { ...character(), packageVersion: 3 },
+  'a customization at packageVersion 1': character({ customization: {} }),
+  'a customization outside': { ...character({ customization: '../c.json' }), packageVersion: 2 },
   'an id with a slash': { ...character(), id: 'a/b' },
   'a config that is neither object nor path': character({ config: 3 }),
 }
@@ -65,5 +68,4 @@ test('an accessory manifest at packageVersion 2 carries its fit and dynamics', (
   assert.throws(() => parseAccessoryManifest({ packageVersion: 1, ...base, fit }, pkg), { code: 'INVALID_PACKAGE' })
   assert.throws(() => parseAccessoryManifest({ packageVersion: 1, ...base, dynamics }, pkg), { code: 'INVALID_PACKAGE' })
   assert.throws(() => parseAccessoryManifest({ packageVersion: 3, ...base }, pkg), { code: 'INVALID_PACKAGE' })
-  assert.throws(() => parseCharacterManifest(character({ packageVersion: 2 }), manifest), { code: 'INVALID_PACKAGE' })
 })

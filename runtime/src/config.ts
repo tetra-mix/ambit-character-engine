@@ -14,7 +14,9 @@ export interface ParsedConfig {
   tiltDegrees: number
   /** The names of the character's own expressions. The first one has the number after the standard ones. */
   expressions: string[]
-  bindings: { face: number; node: string; target: string }[]
+  /** The numbers of those that shape the eyes. */
+  overrideBlink: number[]
+  bindings: FaceBinding[]
   anchors: ParsedAnchor[]
   profile: CharacterProfile
   measurements: [string, number][]
@@ -29,7 +31,29 @@ const MAX_MEASUREMENTS = 32
 const MAX_OVERRIDES = 64
 const check: Check = new Check('INVALID_CONFIG')
 
-function parseBinding(value: unknown, where: string): Binding {
+export type FaceBinding = { face: number } & Binding
+
+/** `version` is that of a config. From 5 on there may be names besides the standard ones. */
+export function parseExpressions(value: unknown, where: string, version: number, check: Check): Pick<ParsedConfig, 'expressions' | 'bindings'> {
+  const own: string[] = []
+  if (version >= 5 && isRecord(value)) {
+    own.push(...Object.keys(value).filter(key => !EXPRESSIONS.includes(key as Expression)))
+    for (const name of own) check.text(name, `the expression name ${JSON.stringify(name)}`, NAME)
+    if (own.length > MAX_OWN_EXPRESSIONS) check.fail(`${where} has more than ${MAX_OWN_EXPRESSIONS} names of its own`)
+  }
+  const allowed = version >= 3 ? [...EXPRESSIONS, ...own] : EXPRESSIONS.slice(0, 2)
+  const given = check.record(value, where, allowed)
+  const bindings: FaceBinding[] = []
+  allowed.forEach((key, face) => {
+    const list = given[key]
+    if (list === undefined) return
+    if (!Array.isArray(list)) check.fail(`${where}.${key} must be an array`)
+    list.forEach((b, i) => bindings.push({ face, ...parseBinding(b, `${where}.${key}[${i}]`, check) }))
+  })
+  return { expressions: own, bindings }
+}
+
+function parseBinding(value: unknown, where: string, check: Check): Binding {
   const { node, target } = check.record(value, where, ['node', 'target'])
   if (typeof node !== 'string' || node === '') check.fail(`${where}.node must be a non-empty string`)
   if (typeof target !== 'string' || target === '') check.fail(`${where}.target must be a non-empty string`)
@@ -83,10 +107,18 @@ function parseOverrides(value: unknown): [string, number[]][] {
   })
 }
 
+function parseOverrideBlink(value: unknown, own: string[]): number[] {
+  if (!Array.isArray(value)) check.fail('config.overrideBlink must be an array')
+  return value.map((name, i) => {
+    if (!own.includes(name)) check.fail(`config.overrideBlink[${i}] must be one of the character's own names in config.expressions`)
+    return EXPRESSIONS.length + own.indexOf(name)
+  })
+}
+
 export function parseConfig(value: unknown): ParsedConfig {
   if (value === undefined) value = { version: 1 }
   const config = check.record(value, 'config',
-    ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides'])
+    ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides', 'overrideBlink'])
   if (![1, 2, 3, 4, 5].includes(config.version as number)) check.fail('config.version must be 1, 2, 3, 4 or 5')
   const version = config.version as number
   if (version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
@@ -95,23 +127,10 @@ export function parseConfig(value: unknown): ParsedConfig {
     if (version < 4 && config[key] !== undefined) check.fail(`config.${key} needs config.version 4 or later`)
   }
 
-  const own: string[] = []
-  const bindings: ParsedConfig['bindings'] = []
-  if (config.expressions !== undefined) {
-    if (version >= 5 && isRecord(config.expressions)) {
-      own.push(...Object.keys(config.expressions).filter(key => !EXPRESSIONS.includes(key as Expression)))
-      for (const name of own) check.text(name, `the expression name ${JSON.stringify(name)}`, NAME)
-      if (own.length > MAX_OWN_EXPRESSIONS) check.fail(`config.expressions has more than ${MAX_OWN_EXPRESSIONS} names of its own`)
-    }
-    const allowed = version >= 3 ? [...EXPRESSIONS, ...own] : EXPRESSIONS.slice(0, 2)
-    const expressions = check.record(config.expressions, 'config.expressions', allowed)
-    allowed.forEach((key, face) => {
-      const list = expressions[key]
-      if (list === undefined) return
-      if (!Array.isArray(list)) check.fail(`config.expressions.${key} must be an array`)
-      list.forEach((b, i) => bindings.push({ face, ...parseBinding(b, `config.expressions.${key}[${i}]`) }))
-    })
-  }
+  const { expressions, bindings } = config.expressions === undefined ? { expressions: [], bindings: [] }
+    : parseExpressions(config.expressions, 'config.expressions', version, check)
+
+  if (version < 5 && config.overrideBlink !== undefined) check.fail('config.overrideBlink needs config.version 5 or later')
 
   const motion = check.record(config.motion ?? {}, 'config.motion', Object.keys(LIMITS))
   const number = (key: keyof typeof LIMITS) => {
@@ -125,7 +144,8 @@ export function parseConfig(value: unknown): ParsedConfig {
   return {
     jumpHeight: number('jumpHeight'),
     tiltDegrees: number('tiltDegrees'),
-    expressions: own,
+    expressions,
+    overrideBlink: config.overrideBlink === undefined ? [] : parseOverrideBlink(config.overrideBlink, expressions),
     bindings,
     anchors: config.anchors === undefined ? [] : parseAnchors(config.anchors),
     profile: config.profile === undefined ? {} : parseConfigProfile(config.profile),

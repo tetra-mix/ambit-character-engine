@@ -15,6 +15,8 @@ class Controller {
   explicit Controller(uint64_t seed);
 
   void setModel(Capabilities caps, MotionConfig config);
+  /** For when a part with a face is exchanged. What is playing goes on. */
+  void setCapabilities(Capabilities caps) { caps_ = caps; }
   void setActivity(Activity activity);
   void setBehavior(Activity activity, std::optional<BehaviorDefinition> definition);
   const BehaviorDefinition& behavior(Activity activity) const;

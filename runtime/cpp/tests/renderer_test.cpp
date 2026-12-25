@@ -159,6 +159,38 @@ TEST("renderer: glasses go on, stay on the face and come off again") {
   OK(s.apply(1, ANR_REMOVE, "", "eyewear"));
 }
 
+TEST("renderer: a character is dressed from a preset, and a bad one changes nothing") {
+  Stage s(600, 300);
+  auto dress = [&](uint64_t actor, const std::string& more) {
+    const std::string preset = R"({"version": 2, "characterId": "human-v1", "accessories": {)" + more + "}";
+    return anr_dress(s.ctx, actor, 1, str(preset.c_str()));
+  };
+  OK(anr_load(s.ctx, 1, 1, str("human-v1")));
+  OK(anr_load(s.ctx, 2, 1, str("human-v1")));
+  const std::vector<anr_placement> both{at(1, 0, 0, 300), at(2, 300, 0, 300)};
+  const Picture plain = s.picture(both);
+  CHECK(plain.covered(0, 0, 300, 300) > 10000 && plain.covered(0, 0, 300, 300) == plain.covered(300, 0, 600, 300));
+  OK(dress(1, R"(}, "parts": {"hair": "hair-twin-tails"}, "materials": {"hair": {"color": "#ff0000"}}, "morphs": {"faceWidth": 1})"));
+  const Picture dressed = s.picture(both);
+  int left = 0, right = 0, red = 0;
+  for (int y = 0; y < 300; y++) {
+    for (int x = 0; x < 600; x++) {
+      (x < 300 ? left : right) += std::memcmp(plain.at(x, y), dressed.at(x, y), 4) != 0;
+      const uint8_t* p = dressed.at(x, y);
+      red += p[0] > 100 && p[1] < 30 && p[2] < 30;
+    }
+  }
+  CHECK(left > 5000 && right == 0 && red > 2000);
+  CHECK(dress(1, R"(}, "parts": {"hair": "hair-none"})") == ANR_INVALID && lastError().find("hair-none") != std::string::npos);
+  CHECK(s.picture(both) == dressed);
+  OK(dress(1, R"("headwear": {"asset": "hat"}})"));
+  CHECK(different(dressed, s.picture(both)) > 1000);
+  OK(dress(1, "}"));
+  CHECK(different(plain, s.picture(both)) == 0);
+  OK(anr_load(s.ctx, 1, 2, str("soft-boy")));
+  CHECK(dress(1, "}") == ANR_STALE && anr_dress(s.ctx, 1, 2, str("{}")) == ANR_INVALID && anr_dress(s.ctx, 2, 1, str("")) == ANR_INVALID);
+}
+
 TEST("renderer: a resize takes effect with the next frame") {
   Stage s(100, 100);
   OK(anr_load(s.ctx, 1, 1, str("test-wide")));

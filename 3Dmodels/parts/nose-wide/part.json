@@ -1,0 +1,11 @@
+{
+  "packageVersion": 1,
+  "kind": "part",
+  "id": "nose-wide",
+  "revision": 1,
+  "name": "横広",
+  "family": "human-v1",
+  "slot": "nose",
+  "model": "./model.glb",
+  "license": "CC0-1.0"
+}

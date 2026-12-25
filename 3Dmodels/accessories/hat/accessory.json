@@ -6,6 +6,7 @@
   "model": "./model.glb",
   "anchor": "head",
   "slot": "headwear",
+  "covers": ["scalp"],
   "followMode": "rigid",
   "fit": {
     "measurement": "headWidth",

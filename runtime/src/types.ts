@@ -35,6 +35,8 @@ export interface CharacterConfig {
   version: 1 | 2 | 3 | 4 | 5
   /** From version 5 on also with names of its own. An empty list declares a name that only parts are bound to. */
   expressions?: { [name in Expression]?: Binding[] } & { [name: string]: Binding[] | undefined }
+  /** The own expressions that shape the eyes. Blinking fades out as they come in. */
+  overrideBlink?: string[]
   motion?: { jumpHeight?: number; tiltDegrees?: number }
   anchors?: Record<string, AnchorDefinition>
   profile?: CharacterProfile

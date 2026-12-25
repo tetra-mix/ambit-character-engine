@@ -14,6 +14,8 @@ export interface ParsedConfig {
   tiltDegrees: number
   /** The names of the character's own expressions. The first one has the number after the standard ones. */
   expressions: string[]
+  /** The numbers of those that shape the eyes. */
+  overrideBlink: number[]
   bindings: FaceBinding[]
   anchors: ParsedAnchor[]
   profile: CharacterProfile
@@ -105,10 +107,18 @@ function parseOverrides(value: unknown): [string, number[]][] {
   })
 }
 
+function parseOverrideBlink(value: unknown, own: string[]): number[] {
+  if (!Array.isArray(value)) check.fail('config.overrideBlink must be an array')
+  return value.map((name, i) => {
+    if (!own.includes(name)) check.fail(`config.overrideBlink[${i}] must be one of the character's own names in config.expressions`)
+    return EXPRESSIONS.length + own.indexOf(name)
+  })
+}
+
 export function parseConfig(value: unknown): ParsedConfig {
   if (value === undefined) value = { version: 1 }
   const config = check.record(value, 'config',
-    ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides'])
+    ['version', 'expressions', 'motion', 'anchors', 'profile', 'measurements', 'accessoryOverrides', 'overrideBlink'])
   if (![1, 2, 3, 4, 5].includes(config.version as number)) check.fail('config.version must be 1, 2, 3, 4 or 5')
   const version = config.version as number
   if (version === 1 && config.anchors !== undefined) check.fail('config.anchors needs config.version 2 or later')
@@ -119,6 +129,8 @@ export function parseConfig(value: unknown): ParsedConfig {
 
   const { expressions, bindings } = config.expressions === undefined ? { expressions: [], bindings: [] }
     : parseExpressions(config.expressions, 'config.expressions', version, check)
+
+  if (version < 5 && config.overrideBlink !== undefined) check.fail('config.overrideBlink needs config.version 5 or later')
 
   const motion = check.record(config.motion ?? {}, 'config.motion', Object.keys(LIMITS))
   const number = (key: keyof typeof LIMITS) => {
@@ -133,6 +145,7 @@ export function parseConfig(value: unknown): ParsedConfig {
     jumpHeight: number('jumpHeight'),
     tiltDegrees: number('tiltDegrees'),
     expressions,
+    overrideBlink: config.overrideBlink === undefined ? [] : parseOverrideBlink(config.overrideBlink, expressions),
     bindings,
     anchors: config.anchors === undefined ? [] : parseAnchors(config.anchors),
     profile: config.profile === undefined ? {} : parseConfigProfile(config.profile),

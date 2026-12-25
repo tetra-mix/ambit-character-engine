@@ -244,6 +244,11 @@ RenderSnapshot Session::snapshot() const {
   s.root = rootMatrix(pose, frame_);
   std::copy(std::begin(weights_), std::end(weights_), s.face);
   std::copy(std::begin(pose.face), std::end(pose.face), s.face);
+  float eyes = 0.0f;
+  for (int f = kFaceCount; f < kMaxExpressions; f++) {
+    if (description_.overrideBlink & expressions_ & (1u << f)) eyes += weights_[f];
+  }
+  for (int f = 0; f < 2; f++) s.face[f] *= 1.0f - std::min(eyes, 1.0f);
   s.materials = modelColors_;
   for (const WornPart& w : parts_) {
     s.parts.push_back({w.part.id, w.materials,

@@ -22,6 +22,8 @@ inline constexpr size_t kMaxAssetBytes = 64u << 20;
 struct ModelDescription {
   /** The names of the expressions the character adds. The first one has the number kFaceCount. */
   std::vector<std::string> expressions;
+  /** A bit for each expression that shapes the eyes. The eyelids open as its weight goes up, since morph targets add up. */
+  uint32_t overrideBlink = 0;
   std::vector<Binding> bindings;
   std::vector<AnchorSpec> anchors;
   MotionConfig config;

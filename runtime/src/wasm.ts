@@ -139,6 +139,7 @@ export class Runtime {
     for (const b of config.bindings) {
       this.withStrings([b.node, b.target], ([node, target]) => m._ace_bind(ptr, b.face, node, target))
     }
+    for (const face of config.overrideBlink) m._ace_override_blink(ptr, face)
     for (const a of config.anchors) {
       const floats = this.floats([...a.position, ...a.rotation])
       this.withStrings([a.name, a.node], ([name, node]) => m._ace_anchor(ptr, name, node, floats))

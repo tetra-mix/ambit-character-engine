@@ -36,7 +36,7 @@ extern "C" {
 #define ANR_VERSION 1u
 #define ANR_MAX_PLACEMENTS 2u
 /* The furthest anr_face turns, in degrees. */
-#define ANR_MAX_FACING_YAW 45.0
+#define ANR_MAX_FACING_YAW 60.0
 #define ANR_MAX_FACING_PITCH 15.0
 /* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
 #define ANR_MAX_STEP_SECONDS 0.1

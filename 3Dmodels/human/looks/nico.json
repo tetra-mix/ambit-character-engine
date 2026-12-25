@@ -4,17 +4,12 @@
   "parts": {
     "hair": "hair-curly",
     "eyes": "eyes-smile",
-    "brows": "brows-soft",
+    "brows": null,
+    "nose": null,
     "mouth": "mouth-open",
-    "nose": "nose-round",
     "cheeks": "cheeks-freckles"
   },
-  "morphs": {
-    "crownHeight": -0.8,
-    "faceLength": -0.5,
-    "faceWidth": 0.4,
-    "jawWidth": 0.6
-  },
+  "morphs": {},
   "materials": {
     "skin": {
       "color": "#e0a878"
@@ -23,7 +18,7 @@
       "color": "#7d5236"
     },
     "iris": {
-      "color": "#6b4a35"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#7d5236"

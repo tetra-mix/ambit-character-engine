@@ -5,9 +5,9 @@
     "hair": "hair-buzz",
     "eyes": "eyes-tiny",
     "brows": "brows-thick",
+    "nose": null,
     "mouth": "mouth-flat",
-    "nose": "nose-round",
-    "cheeks": null
+    "cheeks": "cheeks-oval"
   },
   "morphs": {
     "jawWidth": 1,
@@ -20,13 +20,13 @@
       "color": "#c98e60"
     },
     "hair": {
-      "color": "#2b2627"
+      "color": "#322d2e"
     },
     "iris": {
-      "color": "#6b4a35"
+      "color": "#110f10"
     },
     "brow": {
-      "color": "#2b2627"
+      "color": "#322d2e"
     }
   },
   "accessories": {}

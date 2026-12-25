@@ -1,9 +1,9 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "nose-animal",
+  "id": "nose-kitten",
   "revision": 1,
-  "name": "どうぶつ",
+  "name": "こねこ",
   "family": "human-v1",
   "slot": "nose",
   "model": "./model.glb",

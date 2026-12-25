@@ -1,9 +1,9 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "nose-drop",
+  "id": "nose-bear",
   "revision": 1,
-  "name": "すっきり",
+  "name": "くま",
   "family": "human-v1",
   "slot": "nose",
   "model": "./model.glb",

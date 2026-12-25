@@ -3,11 +3,11 @@
   "characterId": "human-v1",
   "parts": {
     "hair": "hair-blunt-bob",
-    "eyes": "eyes-flat",
-    "brows": "brows-straight",
-    "mouth": "mouth-pout",
-    "nose": "nose-curve",
-    "cheeks": "cheeks-small"
+    "eyes": "eyes-ring",
+    "brows": null,
+    "nose": null,
+    "mouth": "mouth-tiny",
+    "cheeks": "cheeks-oval"
   },
   "morphs": {
     "faceWidth": -0.5,

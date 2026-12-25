@@ -116,7 +116,7 @@ class Eye:
         targets["Worry"] = down + (xy - [x, y]) * 0.85, h + 0.004 * (h > 0)
         if self.wide:
             a, b = self.wide
-            targets["Surprise"] = [-0.18 * a, 0.4 * b] + (xy - [x, y]) * 0.39 * a / size, h + 0.008 * (h > 0)
+            targets["Surprise"] = [-0.18 * a, 0.4 * b] + (xy - [x, y]) * 0.39 * a / size, h + 0.016 * (h > 0)
         if not rest:
             xy = (xy - [x, y]) * 0.1 + self.pieces[0][1][len(self.pieces[0][1]) // 2]
             h = np.minimum(h, 0.003)
@@ -259,11 +259,16 @@ def eyes():
 
 
 def brows():
-    """Each brow is a line: points and width. Local origin is 0.30 above the eye."""
+    """Each brow is a line: points and width. They rise, arch and tilt with the expressions of the eyes."""
 
     def make(points, width, **more):
-        xy, h, f = stroke(points, width, 0.008, 28, puff=0.018, **more)
-        return [("Brow", xy, h, f, None, None)]
+        bold = (lambda s: 1.4 * width(s)) if callable(width) else 1.4 * width
+        xy, h, f = stroke(points, bold, 0.008, 28, puff=0.010, **more)
+        xy = xy * 0.78
+        x = xy[:, 0] / 0.12
+        moods = {"Smile": xy + np.stack([0 * x, 0.035 + 0.02 * (1 - x**2)], 1), "Surprise": xy + np.stack([0 * x, 0.075 + 0.02 * (1 - x**2)], 1),
+                 "Worry": xy * [0.95, 1] + np.stack([0 * x, 0.02 - 0.05 * x], 1)}
+        return [("Brow", xy, h, f, None, {k: (v, h) for k, v in moods.items()})]
 
     wide = lambda size, peak=0.35, tail=0.15: lambda s: size * (0.55 + 0.45 * shape.smooth(0, peak, s)) * (tail + (1 - tail) * shape.smooth(1, peak, s))
     arc = lambda w, up, tilt=0.0, bend=0.0: [(-w, -up + tilt), (-w * 0.35, up * 0.55 + tilt * 0.35), (w * 0.35 + bend, up * 0.7 - tilt * 0.35), (w, -up - tilt)]
@@ -298,14 +303,31 @@ def clip(circle, centre, border, margin):
 
 
 def mouths():
-    """Not mirrored: x runs from the character's right (-) to the left (+)."""
+    """Not mirrored: x runs from the character's right (-) to the left (+).
 
-    def line(points, width=0.026, lift=0.008, **more):
-        return "Mouth", *stroke(points, width, lift, 36, puff=0.008, **more), None, None
+    Lines curl up in Smile, turn down in Worry and open to a small round mouth in Surprise.
+    """
+    grin_line = [(-0.13, 0.03), (-0.07, -0.016), (0, -0.032), (0.07, -0.016), (0.13, 0.03)]
+    sad_line = [(-0.085, -0.026), (-0.045, 0.008), (0, 0.018), (0.045, 0.008), (0.085, -0.026)]
+
+    def stretch(xy, h):
+        """What an open mouth does."""
+        return {"Smile": (xy * [1.15, 1.1], h), "Surprise": (xy * [0.9, 1.3], h), "Worry": (xy * [0.8, 0.62] + [0, -0.01], h)}
+
+    def line(points, width=0.028, lift=0.008, span=None, **more):
+        """span: the share of the whole mouth this line is, or None for a line that belongs to an open mouth."""
+        xy, h, f = stroke(points, width, lift, 36, puff=0.006, **more)
+        if span is None:
+            return "Mouth", xy, h, f, None, stretch(xy, h)
+        part = lambda p: shape.curve(p, 101)[np.linspace(span[0] * 100, span[1] * 100, 9).round().astype(int)]
+        t, side = np.repeat(np.linspace(0, 1, len(xy) // 7), 7), np.tile([-1, -1, -0.6, 0, 0.6, 1, 1], len(xy) // 7)
+        disc = np.stack([-0.05 * np.cos(np.pi * t), -0.012 + 0.062 * side * np.sin(np.pi * t)], 1)
+        bent = {k: stroke(part(p), width, lift, 36, puff=0.006, **more)[:2] for k, p in (("Smile", grin_line), ("Worry", sad_line))}
+        return "Mouth", xy, h, f, None, {**bent, "Surprise": (disc, h)}
 
     def fill(material, points, lift, centre=None, count=64, shade=None):
         xy, h, f = patch(points, lift, centre, 0, count)
-        return material, xy, h, f, None if shade is None else shade(xy), None
+        return material, xy, h, f, None if shade is None else shade(xy), stretch(xy, h)
 
     def bowl(w, depth, top=0.0, power=2.0):
         """An open mouth: nearly flat top, round bottom."""
@@ -334,31 +356,31 @@ def mouths():
         return parts
 
     smile = [(-0.1, 0.018), (-0.05, -0.014), (0, -0.024), (0.05, -0.014), (0.1, 0.018)]
-    big = bowl(0.15, 0.15, 0.015)
-    grin = bowl(0.17, 0.115, 0.03, 2.2)
-    small = bowl(0.085, 0.085, 0.008)
-    fang = np.array([(0.035, -0.012), (0.075, -0.004), (0.058, -0.052)])
-    return {
-        "smile": ("ほほえみ", [line(smile)]),
-        "tiny": ("ちょこん", [line([(-0.04, 0.008), (0, -0.008), (0.04, 0.008)], 0.024, taper=(0.6, 0.6))]),
-        "flat": ("まっすぐ", [line([(-0.075, 0), (0.075, 0)], 0.024, taper=(0.7, 0.7))]),
-        "cat": ("ねこ口", [line([(-0.12, 0.022), (-0.09, -0.016), (-0.05, -0.022), (-0.012, -0.004), (0, 0.022)], 0.024, taper=(0.5, 0.8)),
-                        line([(0, 0.022), (0.012, -0.004), (0.05, -0.022), (0.09, -0.016), (0.12, 0.022)], 0.024, taper=(0.8, 0.5))]),
-        "open": ("わらう", open_mouth(big, (0, -0.15, 0.085, 0.07))),
-        "grin": ("にかっ", open_mouth(grin, None, 0.055)),
-        "small-open": ("あ", open_mouth(small, (0, -0.085, 0.05, 0.036))),
-        "oh": ("お", open_mouth(ellipse(0, -0.01, 0.05, 0.062))),
-        "pout": ("への字", [line([(-0.08, -0.02), (-0.03, 0.01), (0.03, 0.01), (0.08, -0.02)])]),
-        "smirk": ("にやり", [line([(-0.085, -0.012), (-0.01, -0.018), (0.06, 0.002), (0.105, 0.038)], 0.027, taper=(0.35, 0.6))]),
-        "fang": ("やえば", [line(smile), fill("Teeth", shape.resample(fang, 40), 0.014, fang.mean(0), 40)]),
-        "tongue": ("ぺろ", [line(smile), fill("Tongue", bowl(0.04, 0.062) + [0.035, -0.022], 0.011, (0.035, -0.045))]),
-        "wavy": ("あわわ", [line([(-0.11, 0), (-0.07, 0.022), (-0.025, -0.016), (0.02, 0.02), (0.065, -0.016), (0.11, 0.008)], 0.024, taper=(0.7, 0.7))]),
-        "triangle": ("さんかく", open_mouth(shape.resample([(-0.075, -0.055), (0.075, -0.055), (0, 0.055)], 60))),
-        "lips": ("くちびる", [
-            ("Cheek", *patch(np.vstack([shape.curve([(-0.085, 0), (-0.03, 0.034), (0, 0.024), (0.03, 0.034), (0.085, 0)], 40),
-                                         shape.curve([(0.085, 0), (0.04, -0.038), (0, -0.046), (-0.04, -0.038), (-0.085, 0)], 40)[1:-1]]), 0.006, (0, -0.002), 0.022, 64), None, None),
-            line([(-0.08, 0.001), (-0.03, -0.004), (0, 0.002), (0.03, -0.004), (0.08, 0.001)], 0.01, 0.026, taper=(0.4, 0.4))]),
+    whole, left, right = (0, 1), (0, 0.5), (0.5, 1)
+    one = lambda points, width=0.028, **more: [line(points, width, span=whole, **more)]
+    omega = lambda up=0.0: [line([(-0.105, 0.014 + up), (-0.08, -0.016 + up), (-0.044, -0.022 + up), (-0.01, -0.004 + up), (0, 0.022 + up)], 0.027, span=left, taper=(0.6, 0.9)),
+                            line([(0, 0.022 + up), (0.01, -0.004 + up), (0.044, -0.022 + up), (0.08, -0.016 + up), (0.105, 0.014 + up)], 0.027, span=right, taper=(0.9, 0.6))]
+    big, grin, small = bowl(0.13, 0.13, 0.012), bowl(0.14, 0.1, 0.02, 2.4), bowl(0.075, 0.08, 0.006)
+    fang = np.array([(0.035, -0.012), (0.075, -0.004), (0.058, -0.048)])
+    still = lambda piece: (*piece[:5], {k: (v[0] * [0, 0] + [0, -0.012], np.full(len(v[1]), 0.007)) if k == "Surprise" else v for k, v in piece[5].items()})
+    mouths = {
+        "smile": ("ほほえみ", one(smile)),
+        "tiny": ("ちょこん", one([(-0.045, 0.008), (0, -0.01), (0.045, 0.008)], taper=(0.7, 0.7))),
+        "flat": ("まっすぐ", one([(-0.065, 0), (0.065, 0)], taper=(0.8, 0.8))),
+        "cat": ("ねこ口", omega()),
+        "cat-open": ("ねこ口あーん", [*open_mouth(bowl(0.042, 0.066) + [0, -0.026], (0, -0.095, 0.03, 0.028)), *(( *p[:5], stretch(p[1], p[2])) for p in omega())]),
+        "open": ("わらう", open_mouth(big, (0, -0.13, 0.078, 0.06))),
+        "grin": ("にかっ", open_mouth(grin, None, 0.046)),
+        "small-open": ("あ", open_mouth(small, (0, -0.08, 0.046, 0.034))),
+        "oh": ("お", open_mouth(ellipse(0, -0.01, 0.046, 0.056))),
+        "pout": ("への字", one([(-0.07, -0.018), (-0.03, 0.01), (0.03, 0.01), (0.07, -0.018)])),
+        "smirk": ("にやり", one([(-0.075, -0.01), (-0.01, -0.016), (0.055, 0.002), (0.095, 0.034)], 0.029, taper=(0.5, 0.7))),
+        "fang": ("やえば", [*one(smile), still(fill("Teeth", shape.resample(fang, 40), 0.014, fang.mean(0), 40))]),
+        "tongue": ("ぺろ", [*one(smile), still(fill("Tongue", bowl(0.036, 0.056) + [0.032, -0.022], 0.011, (0.032, -0.045)))]),
+        "wavy": ("あわわ", one([(-0.1, 0), (-0.062, 0.022), (-0.022, -0.016), (0.02, 0.02), (0.06, -0.016), (0.1, 0.008)], 0.027, taper=(0.8, 0.8))),
+        "triangle": ("さんかく", open_mouth(shape.resample([(-0.066, -0.05), (0.066, -0.05), (0, 0.045)], 60))),
     }
+    return mouths
 
 
 # Noses -------------------------------------------------------------------------------
@@ -386,20 +408,21 @@ def noses():
     def dots(gap, r):
         return [("Mouth", *patch(ellipse(s * gap, 0, r, r * 0.8, 24), 0.006, count=24, rings=3), None, None) for s in (-1, 1)]
 
-    drop = lambda w, up, low: np.vstack([ellipse(0, 0, w, low)[24:], ellipse(0, 0, w, up)[:24]])
+    spot = lambda points, material="Cheek", **more: [(material, *patch(points, 0.008, puff=0.012, **more), None, None)]
     return {
-        "button": ("ちょこん", [bump(ellipse(0, 0, 0.055, 0.045), 0.045, under=0.72)]),
-        "round": ("だんご", [bump(ellipse(0, 0, 0.085, 0.07), 0.075, under=0.72)]),
-        "drop": ("すっきり", [bump(drop(0.055, 0.16, 0.045), 0.065, (0, 0), 0.7)]),
-        "tall": ("高め", [bump(drop(0.062, 0.24, 0.05), 0.105, (0, 0), 0.66)]),
-        "wide": ("横広", [bump(ellipse(0, 0, 0.1, 0.05), 0.05, under=0.7)]),
-        "upturned": ("上向き", [bump(ellipse(0, 0, 0.06, 0.055), 0.07, under=0.68, tip=(0, 0.018))]),
-        "pointed": ("つん", [bump(shape.resample([(-0.055, -0.04), (0.055, -0.04), (0, 0.09)], 56), 0.085, (0, -0.012), 0.66)]),
-        "dot": ("点", [("Mouth", *patch(ellipse(0, 0, 0.017, 0.014, 24), 0.006, count=24, rings=3), None, None)]),
-        "nostrils": ("ぽちぽち", dots(0.026, 0.0105)),
-        "line": ("くの字", [mark([(0.008, 0.045), (-0.022, -0.012), (0.012, -0.018)], 0.017, taper=(0.4, 0.8))]),
-        "curve": ("ゆみ形", [mark([(-0.032, 0.008), (0, -0.012), (0.032, 0.008)], 0.018, taper=(0.5, 0.5))]),
-        "animal": ("どうぶつ", [("Mouth", *patch(shape.resample([(-0.045, 0.022), (0.045, 0.022), (0.03, -0.004), (0, -0.026), (-0.03, -0.004)], 40), 0.006, (0, 0.002), 0.022, 40), None, None)]),
+        "dot": ("点", spot(ellipse(0, 0, 0.018, 0.015, 24), "Mouth", count=24, rings=3)),
+        "button": ("ちょこん", [bump(ellipse(0, 0, 0.05, 0.042), 0.04, under=0.8)]),
+        "round": ("だんご", [bump(ellipse(0, 0, 0.075, 0.062), 0.06, under=0.8)]),
+        "wide": ("横広", [bump(ellipse(0, 0, 0.088, 0.045), 0.042, under=0.8)]),
+        "nostrils": ("ぽちぽち", dots(0.026, 0.0115)),
+        "line": ("くの字", [mark([(0.008, 0.036), (-0.02, -0.012), (0.012, -0.018)], 0.019, taper=(0.6, 0.8))]),
+        "curve": ("ゆみ形", [mark([(-0.032, 0.008), (0, -0.012), (0.032, 0.008)], 0.02, taper=(0.7, 0.7))]),
+        "blush": ("あかい鼻", spot(ellipse(0, 0, 0.05, 0.036))),
+        "heart": ("ハート", spot(heart(0, 0, 0.04), centre=(0, 0.004), count=60)),
+        "kitten": ("こねこ", spot(shape.resample([(-0.036, 0.018), (-0.03, 0.026), (0.03, 0.026), (0.036, 0.018), (0.006, -0.02), (-0.006, -0.02)], 48))),
+        "bear": ("くま", spot(ellipse(0, 0, 0.052, 0.036, power=2.4), "EyeLine") + [("Glint", *patch(ellipse(-0.012, 0.014, 0.014, 0.008, 20), 0.024, count=20, rings=2), None, None)]),
+        "plaster": ("ばんそうこう", [("Teeth", *patch(ellipse(0, 0.01, 0.09, 0.03, power=5), 0.010, puff=0.004), None, None),
+                                 ("Cheek", *patch(ellipse(0, 0.01, 0.03, 0.026, power=5), 0.016, count=32, rings=3), None, None)]),
     }
 
 
@@ -416,7 +439,7 @@ def cheeks():
     return {
         "oval": ("だえん", [fill(ellipse(0, 0, 0.1044, 0.0644))]),
         "round": ("まる", [fill(ellipse(0, 0, 0.085, 0.082))]),
-        "large": ("大きめ", [fill(ellipse(0.02, 0, 0.15, 0.1))]),
+        "large": ("大きめ", [fill(ellipse(0.045, -0.035, 0.135, 0.088))]),
         "small": ("小さめ", [fill(ellipse(0.01, 0, 0.055, 0.04))]),
         "heart": ("ハート", [fill(heart(0, 0, 0.085), centre=(0, 0.005), count=80)]),
         "star": ("ほし", [fill(star(0, 0, 0.1, 0.5), centre=(0, 0), count=80)]),

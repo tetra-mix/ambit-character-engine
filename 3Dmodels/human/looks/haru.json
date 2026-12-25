@@ -4,24 +4,24 @@
   "parts": {
     "hair": "hair-short",
     "eyes": "eyes-pill",
-    "brows": "brows-natural",
-    "mouth": "mouth-smile",
-    "nose": "nose-button",
+    "brows": null,
+    "nose": null,
+    "mouth": null,
     "cheeks": "cheeks-oval"
   },
   "morphs": {},
   "materials": {
     "skin": {
-      "color": "#fbd9c3"
+      "color": "#ffdecd"
     },
     "hair": {
-      "color": "#2b2627"
+      "color": "#322d2e"
     },
     "iris": {
-      "color": "#2f2726"
+      "color": "#110f10"
     },
     "brow": {
-      "color": "#2b2627"
+      "color": "#322d2e"
     }
   },
   "accessories": {}

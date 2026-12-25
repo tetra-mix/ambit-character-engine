@@ -19,6 +19,36 @@
         "node": "Brow.R",
         "target": "BrowUp"
       }
+    ],
+    "smile": [
+      {
+        "node": "Brow.L",
+        "target": "Smile"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Smile"
+      }
+    ],
+    "surprise": [
+      {
+        "node": "Brow.L",
+        "target": "Surprise"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Surprise"
+      }
+    ],
+    "worry": [
+      {
+        "node": "Brow.L",
+        "target": "Worry"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Worry"
+      }
     ]
   },
   "license": "CC0-1.0"

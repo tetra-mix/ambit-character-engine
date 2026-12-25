@@ -1,9 +1,9 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "nose-tall",
+  "id": "nose-plaster",
   "revision": 1,
-  "name": "高め",
+  "name": "ばんそうこう",
   "family": "human-v1",
   "slot": "nose",
   "model": "./model.glb",

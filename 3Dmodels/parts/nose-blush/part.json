@@ -1,11 +1,11 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "mouth-lips",
+  "id": "nose-blush",
   "revision": 1,
-  "name": "くちびる",
+  "name": "あかい鼻",
   "family": "human-v1",
-  "slot": "mouth",
+  "slot": "nose",
   "model": "./model.glb",
   "license": "CC0-1.0"
 }

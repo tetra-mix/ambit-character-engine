@@ -128,7 +128,7 @@
       "material": "Skin",
       "swatches": [
         "#ffe8dc",
-        "#fbd9c3",
+        "#ffdecd",
         "#f9cdb0",
         "#f0c09c",
         "#e0a878",
@@ -146,7 +146,7 @@
       "slot": "hair",
       "material": "Hair",
       "swatches": [
-        "#2b2627",
+        "#322d2e",
         "#5a4238",
         "#7d5236",
         "#94522f",
@@ -167,7 +167,7 @@
       "slot": "brows",
       "material": "Brow",
       "swatches": [
-        "#2b2627",
+        "#322d2e",
         "#5a4238",
         "#7d5236",
         "#94522f",
@@ -188,8 +188,8 @@
       "slot": "eyes",
       "material": "Iris",
       "swatches": [
-        "#6b4a35",
-        "#2f2726",
+        "#110f10",
+        "#8a5a3c",
         "#96703a",
         "#d18f2e",
         "#4f9a62",
@@ -207,6 +207,7 @@
       "slot": "cheeks",
       "material": "Cheek",
       "swatches": [
+        "#f68b89",
         "#ff9d97",
         "#ffb59a",
         "#f58aa8",
@@ -221,10 +222,9 @@
       "material": "Mouth",
       "swatches": [
         "#8a4038",
-        "#4a2f2c",
+        "#2a2224",
         "#b8504a",
-        "#c65a78",
-        "#2a2224"
+        "#c65a78"
       ]
     }
   },
@@ -236,10 +236,11 @@
     "round": {
       "name": "まる",
       "morphs": {
-        "faceWidth": 0.1,
-        "faceLength": 0.15,
-        "jawWidth": 0.75,
-        "cheekFull": 0.35
+        "faceWidth": 0.3,
+        "faceLength": 0.2,
+        "jawWidth": 0.1,
+        "chinPoint": 0.3,
+        "cheekFull": 0.4
       }
     },
     "oval": {
@@ -289,8 +290,8 @@
     "sharp": {
       "name": "シャープ",
       "morphs": {
-        "jawWidth": -0.7,
-        "chinPoint": 1,
+        "jawWidth": -0.6,
+        "chinPoint": 0.7,
         "cheekFull": -0.3,
         "faceWidth": -0.45,
         "faceLength": 0.4
@@ -299,22 +300,22 @@
     "baby": {
       "name": "赤ちゃん",
       "morphs": {
-        "faceLength": -0.8,
-        "cheekFull": 1,
-        "jawWidth": 0.4,
-        "crownHeight": 0.6,
+        "faceLength": -0.3,
+        "cheekFull": 0.8,
+        "jawWidth": 0.3,
+        "crownHeight": 0.5,
         "earSize": -0.5,
-        "eyeSize": 0.4,
-        "eyeHeight": -0.5
+        "eyeSize": 0.3,
+        "eyeHeight": -0.4
       }
     },
     "chubby": {
       "name": "ふっくら",
       "morphs": {
         "cheekFull": 1,
-        "jawWidth": 0.9,
+        "jawWidth": 0.4,
         "faceWidth": 0.4,
-        "faceLength": 0.1
+        "faceLength": 0.2
       }
     },
     "tall": {

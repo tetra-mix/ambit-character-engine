@@ -3,11 +3,11 @@
   "characterId": "human-v1",
   "parts": {
     "hair": "hair-spiky",
-    "eyes": "eyes-upturned",
-    "brows": "brows-angry",
+    "eyes": "eyes-sharp",
+    "brows": null,
+    "nose": "nose-plaster",
     "mouth": "mouth-grin",
-    "nose": "nose-pointed",
-    "cheeks": null
+    "cheeks": "cheeks-small"
   },
   "morphs": {},
   "materials": {
@@ -18,7 +18,7 @@
       "color": "#e3b45c"
     },
     "iris": {
-      "color": "#2f9a9c"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#e3b45c"

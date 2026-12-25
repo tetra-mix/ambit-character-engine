@@ -4,16 +4,16 @@
   "parts": {
     "hair": "hair-mushroom",
     "eyes": "eyes-dot",
-    "brows": "brows-worried",
+    "brows": "brows-round",
+    "nose": null,
     "mouth": "mouth-oh",
-    "nose": "nose-nostrils",
     "cheeks": "cheeks-round"
   },
   "morphs": {
     "cheekFull": 1,
-    "jawWidth": 0.9,
+    "jawWidth": 0.4,
     "faceWidth": 0.4,
-    "faceLength": 0.1
+    "faceLength": 0.2
   },
   "materials": {
     "skin": {
@@ -23,7 +23,7 @@
       "color": "#94522f"
     },
     "iris": {
-      "color": "#2f2726"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#94522f"

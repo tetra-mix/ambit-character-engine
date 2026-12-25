@@ -4,16 +4,12 @@
   "parts": {
     "hair": "hair-ponytail",
     "eyes": "eyes-droopy",
-    "brows": "brows-natural",
+    "brows": null,
+    "nose": null,
     "mouth": "mouth-small-open",
-    "nose": "nose-drop",
     "cheeks": "cheeks-oval"
   },
-  "morphs": {
-    "crownHeight": 1,
-    "faceWidth": -0.35,
-    "jawWidth": 0.2
-  },
+  "morphs": {},
   "materials": {
     "skin": {
       "color": "#ad7349"
@@ -22,7 +18,7 @@
       "color": "#5a4238"
     },
     "iris": {
-      "color": "#96703a"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#5a4238"

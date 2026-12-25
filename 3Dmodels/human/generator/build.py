@@ -79,7 +79,7 @@ def build_head():
         v = np.concatenate([rim, bowl])
         middle = EAR * [side, 1, 1]
         y = (v - middle)[:, 1] / 0.154
-        tip = np.stack([0.02 * side * shape.smooth(0.2, 1, y), 0.16 * shape.smooth(0.1, 1, y) ** 1.4, -0.05 * shape.smooth(0.2, 1, y)], 1)
+        tip = np.stack([0.09 * side * shape.smooth(0.2, 1, y), 0.27 * shape.smooth(0.2, 1, y) ** 1.6, -0.12 * shape.smooth(0.2, 1, y)], 1)
         own = {"EarSize": (v - middle) * 0.42 + [0.012 * side, 0, 0], "EarPoint": tip}
         # Ears move as a block, so that they do not shear.
         nodes.append(dict(name=name, material="Skin", position=v, faces=np.concatenate([g, h + len(rim)]), shade=shade,
@@ -210,11 +210,12 @@ def build(job):
             extra["expressions"] = bind(nodes, "Blink", "blinkLeft", "blinkRight") | bind_moods(nodes)
         elif slot == "brows":
             title, pieces = face.brows()[style]
-            nodes = place(pieces, shape.EYE + [0.0, 0.3], LR, moves=brow_moves)
-            extra["expressions"] = bind(nodes, "BrowUp", "browLeft", "browRight")
+            nodes = place(pieces, shape.EYE + [0.0, 0.26], LR, moves=brow_moves)
+            extra["expressions"] = bind(nodes, "BrowUp", "browLeft", "browRight") | bind_moods(nodes)
         elif slot == "mouth":
             title, pieces = face.mouths()[style]
             nodes = place(pieces, (0, shape.MOUTH_Y), ((1, ""),), "Mouth.")
+            extra["expressions"] = bind_moods(nodes)
         elif slot == "nose":
             title, pieces = face.noses()[style]
             nodes = place(pieces, (0, shape.NOSE_Y), ((1, ""),), "Nose.")
@@ -242,8 +243,8 @@ MORPHS = dict(FaceWidth="顔の幅", FaceLength="顔の長さ", JawWidth="あご
 MATERIALS = dict(Skin="肌", Hair="髪", Brow="眉", Iris="瞳", Cheek="ほお", Mouth="口の線")
 # The slot an editor shows a morph or a color with. The rest is about the face itself.
 HOMES = dict(EyeSize="eyes", EyeSpacing="eyes", EyeHeight="eyes", Hair="hair", Brow="brows", Iris="eyes", Cheek="cheeks", Mouth="mouth")
-CHEEK_SWATCHES = ["#ff9d97", "#ffb59a", "#f58aa8", "#e87a7a", "#c96a5c", "#d9a0e0"]
-MOUTH_SWATCHES = ["#8a4038", "#4a2f2c", "#b8504a", "#c65a78", "#2a2224"]
+CHEEK_SWATCHES = ["#f68b89", "#ff9d97", "#ffb59a", "#f58aa8", "#e87a7a", "#c96a5c", "#d9a0e0"]
+MOUTH_SWATCHES = ["#8a4038", "#2a2224", "#b8504a", "#c65a78"]
 key = lambda name: name[0].lower() + name[1:]
 
 
@@ -265,15 +266,15 @@ def build_manifests():
     neutral = sizes()
     anchors = {
         "head": [0, shape.HAT_Y - 0.03, -0.02], "face": [0, float(shape.EYE[1]), lay(0, shape.EYE[1])[2] + 0.02],
-        "ear.left": [1.09, -0.29, 0.1], "ear.right": [-1.09, -0.29, 0.1],
-        "neck": [0, round(float(p[:, 1].min()), 4), 0.05], "front": lay(0, -0.72, 0.01), "back": [0, 0, round(float(p[:, 2].min()), 4)],
+        "ear.left": [0.97, -0.456, 0.3], "ear.right": [-0.97, -0.456, 0.3],
+        "neck": [0, round(float(p[:, 1].min()), 4), 0.05], "front": lay(0, -0.75, 0.01), "back": [0, 0, round(float(p[:, 2].min()), 4)],
     }
     write_json(ROOT / "human" / "character.json", dict(
         packageVersion=2, kind="character", id="human-v1", name="Human", model="./model.glb", customization="./customization.json", license=LICENSE,
         config=dict(version=5, expressions={k: [] for k in MOODS}, anchors={k: dict(node="Head", position=v) for k, v in anchors.items()},
                     measurements={k: round(v, 4) for k, v in neutral.items()},
                     # The hat covers the skull down to the height where hair parts are cut.
-                    accessoryOverrides=dict(hat=dict(scale=[1.8, 1.25, 1.8]), headphones=dict(scale=[0.88, 1.1, 1])))))
+                    accessoryOverrides=dict(hat=dict(scale=[2.0, 1.2, 2.0]), headphones=dict(scale=[0.89, 1.13, 1.0])))))
     home = lambda name: dict(slot=HOMES[name]) if name in HOMES else {}
     morphs = {}
     for name, title in MORPHS.items():
@@ -290,7 +291,7 @@ def build_manifests():
         materials = {key(k): dict(color=looks.COLORS[k][v][1]) for k, v in colors.items()}
         materials["brow"] = materials["hair"]
         write_json(ROOT / "human" / "looks" / f"{name}.json", dict(
-            version=2, characterId="human-v1", parts={k: v and f"{k}-{v}" for k, v in parts.items()},
+            version=2, characterId="human-v1", parts={k: f"{k}-{parts[k]}" if k in parts else None for k in SLOTS},
             morphs={key(k): v for k, v in looks.FACES[shape_id][1].items()}, materials=materials, accessories={}))
 
 

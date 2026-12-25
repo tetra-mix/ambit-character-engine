@@ -3,17 +3,13 @@
   "characterId": "human-v1",
   "parts": {
     "hair": "hair-long",
-    "eyes": "eyes-sparkle",
-    "brows": "brows-thin",
+    "eyes": "eyes-oval-lash",
+    "brows": null,
+    "nose": null,
     "mouth": "mouth-tiny",
-    "nose": "nose-dot",
     "cheeks": "cheeks-oval"
   },
-  "morphs": {
-    "faceWidth": -0.5,
-    "faceLength": 0.55,
-    "jawWidth": -0.1
-  },
+  "morphs": {},
   "materials": {
     "skin": {
       "color": "#ffe8dc"
@@ -22,7 +18,7 @@
       "color": "#8567b8"
     },
     "iris": {
-      "color": "#8a62c9"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#8567b8"

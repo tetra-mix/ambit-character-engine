@@ -1,9 +1,9 @@
 {
   "packageVersion": 1,
   "kind": "part",
-  "id": "nose-upturned",
+  "id": "nose-heart",
   "revision": 1,
-  "name": "上向き",
+  "name": "ハート",
   "family": "human-v1",
   "slot": "nose",
   "model": "./model.glb",

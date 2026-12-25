@@ -4,19 +4,19 @@
   "parts": {
     "hair": "hair-twin-tails",
     "eyes": "eyes-star",
-    "brows": "brows-soft",
-    "mouth": "mouth-cat",
+    "brows": null,
     "nose": null,
+    "mouth": "mouth-cat",
     "cheeks": "cheeks-heart"
   },
   "morphs": {
-    "faceLength": -0.8,
-    "cheekFull": 1,
-    "jawWidth": 0.4,
-    "crownHeight": 0.6,
+    "faceLength": -0.3,
+    "cheekFull": 0.8,
+    "jawWidth": 0.3,
+    "crownHeight": 0.5,
     "earSize": -0.5,
-    "eyeSize": 0.4,
-    "eyeHeight": -0.5
+    "eyeSize": 0.3,
+    "eyeHeight": -0.4
   },
   "materials": {
     "skin": {
@@ -26,7 +26,7 @@
       "color": "#e3b45c"
     },
     "iris": {
-      "color": "#6cb8ea"
+      "color": "#110f10"
     },
     "brow": {
       "color": "#e3b45c"

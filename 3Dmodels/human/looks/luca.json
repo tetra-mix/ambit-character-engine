@@ -4,10 +4,10 @@
   "parts": {
     "hair": "hair-swept-back",
     "eyes": "eyes-cat",
-    "brows": "brows-long",
+    "brows": null,
+    "nose": null,
     "mouth": "mouth-fang",
-    "nose": "nose-tall",
-    "cheeks": null
+    "cheeks": "cheeks-oval"
   },
   "morphs": {
     "earPoint": 1,

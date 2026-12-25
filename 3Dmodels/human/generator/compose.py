@@ -34,8 +34,9 @@ def compose(folder, look, turn=0.0, wear=None, pose=None):
     covers = accessory.get("covers", ["scalp"] if wear == "hat" else [])
     if wear:
         (folder / wear).mkdir(exist_ok=True)
-        for file in ("accessory.json", "model.glb"):
-            (folder / wear / file).write_bytes((ROOT / "accessories" / wear / file).read_bytes())
+        (folder / wear / "model.glb").write_bytes((ROOT / "accessories" / wear / "model.glb").read_bytes())
+        # Engines without parts do not know `covers`.
+        (folder / wear / "accessory.json").write_text(json.dumps({k: v for k, v in accessory.items() if k != "covers"}))
     for part in look.get("parts", {}).values():
         if part:
             sources.append(ROOT / "parts" / part / "model.glb")

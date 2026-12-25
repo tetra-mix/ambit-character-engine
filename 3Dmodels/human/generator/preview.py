@@ -67,7 +67,7 @@ def sample(character):
 def ordered(slot):
     """Parts in the order of the generator, which goes from plain to unusual."""
     names = titles(slot)
-    return [(f"{slot}-{k}", names[f"{slot}-{k}"]) for k in {"eyes": face.eyes, "hair": lambda: hair.STYLES}[slot]()]
+    return [(f"{slot}-{k}", names[f"{slot}-{k}"]) for k in {"eyes": face.eyes, "hair": lambda: hair.STYLES, "brows": face.brows, "mouth": face.mouths, "nose": face.noses, "cheeks": face.cheeks}[slot]()]
 
 
 HAIR_BOX = (0.18, 0.38, 0.82, 0.86)
@@ -82,9 +82,11 @@ def sheets():
     yield "blink", ("まばたき（ふだん・半分・閉じる）", 4, HAIR_BOX, [(t, [(part_look("eyes", i), {}, b) for b in (0, 0.5, 1)]) for i, t in ordered("eyes")])
     moods = [({}, 0), ({}, 1), (dict(pose=dict(Smile=1)), 0), (dict(pose=dict(Surprise=1)), 0), (dict(pose=dict(Worry=1)), 0)]
     yield "moods", ("目の表情（ふだん・まばたき・にっこり・びっくり・困り顔）", 2, HAIR_BOX, [(t, [(part_look("eyes", i), o, b) for o, b in moods]) for i, t in ordered("eyes")])
-    for slot, title in (("brows", "眉"), ("mouth", "口"), ("cheeks", "ほお")):
-        yield slot, (title, 5, FACE_BOX, [(t, [(part_look(slot, i, ["hair"]), {}, 0)]) for i, t in titles(slot).items()])
-    yield "nose", ("鼻（正面・ななめ）", 4, FACE_BOX, [(t, [(part_look("nose", i, ["hair"]), o, 0) for o in ({}, turned)]) for i, t in titles("nose").items()])
+    for slot, title, style in (("brows", "眉", "center-part"), ("mouth", "口", "short")):
+        looks_of = lambda i: {**part_look(slot, i), "parts": {**BASE, "hair": f"hair-{style}", slot: i}}
+        yield slot, (f"{title}（ふだん・にっこり・びっくり・困り顔）", 3, HAIR_BOX, [(t, [(looks_of(i), o, 0) for o, b in moods if not b]) for i, t in ordered(slot)])
+    yield "cheeks", ("ほお", 4, HAIR_BOX, [(t, [(part_look("cheeks", i), {}, 0)]) for i, t in ordered("cheeks")])
+    yield "nose", ("鼻（正面・ななめ）", 4, HAIR_BOX, [(t, [(part_look("nose", i), o, 0) for o in ({}, turned)]) for i, t in ordered("nose")])
     bald = {**BASE, "hair": None}
     yield "faces", ("顔の形（髪なし・髪あり）", 4, None, [(f[0], [(face_look(k, bald), {}, 0), (face_look(k), {}, 0)]) for k, f in looks.FACES.items()])
     for key, title, slot in (("Skin", "肌の色", None), ("Hair", "髪の色", "hair-wavy"), ("Iris", "瞳の色", None)):

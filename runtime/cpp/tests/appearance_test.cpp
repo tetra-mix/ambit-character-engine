@@ -48,8 +48,7 @@ glm::vec3 anchorAt(const ModelData& m, const std::string& name) {
 
 struct Dressed {
   Session session{1};
-  Dressed() {
-    ModelDescription d;
+  explicit Dressed(ModelDescription d = {}) {
     d.anchors = kAnchors;
     d.fit.measurements = {{"headWidth", 1.0f}};
     session.setModel(doll(), d);
@@ -118,6 +117,25 @@ TEST("a part brings an expression with a name of the character, and takes it awa
   CHECK_NEAR(d.session.snapshot().face[kFaceCount + 1], 1.0, 1e-5);
   d.session.setParts({});
   CHECK(!d.session.supportsExpression(kFaceCount + 1));
+}
+
+TEST("the eyelids give way to an expression that shapes the eyes, as long as something shows it") {
+  const PartDescription smiling{{{0, "Eye.L", "Blink"}, {1, "Eye.R", "Blink"}, {kFaceCount, "Eye.L", "FaceWidth"}}, {}};
+  for (bool overrides : {true, false}) {
+    ModelDescription description;
+    if (overrides) description.overrideBlink = 1u << kFaceCount;
+    Dressed d(description);
+    d.session.setParts({d.part(1, "parts/eyes-round", smiling)});
+    d.session.setExpression(0, 0.8f);
+    d.session.setExpression(kFaceCount, 0.5f);
+    d.session.tick(0.5f);
+    CHECK_NEAR(d.session.snapshot().face[0], overrides ? 0.4 : 0.8, 1e-5);
+    CHECK_NEAR(d.session.snapshot().face[kFaceCount], 0.5, 1e-5);
+    d.session.setExpression(kFaceCount, 1.0f);
+    CHECK_NEAR(d.session.snapshot().face[0], overrides ? 0.0 : 0.8, 1e-5);
+    d.session.setParts({d.part(2, "parts/eyes-round", {kEyes, {}})});
+    CHECK_NEAR(d.session.snapshot().face[0], 0.8, 1e-5);
+  }
 }
 
 TEST("exchanging a part does not stop a motion") {

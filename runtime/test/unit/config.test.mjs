@@ -9,7 +9,7 @@ test('the boy config binds both eyes and keeps the motion values', () => {
   assert.deepEqual(parseConfig(boy), {
     jumpHeight: 0.15,
     tiltDegrees: 16,
-    expressions: [],
+    expressions: [], overrideBlink: [],
     bindings: [
       { face: 0, node: 'Eye.L', target: 'Blink' },
       { face: 0, node: 'Glint.L', target: 'Blink' },
@@ -43,7 +43,7 @@ test('the v0.2 boy config resolves seven anchors on the head', () => {
 })
 
 test('a missing config uses the defaults', () => {
-  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, expressions: [], bindings: [], anchors: [], profile: {}, measurements: [], overrides: [] })
+  assert.deepEqual(parseConfig(undefined), { jumpHeight: 0.15, tiltDegrees: 16, expressions: [], overrideBlink: [], bindings: [], anchors: [], profile: {}, measurements: [], overrides: [] })
 })
 
 test('a version 3 config adds a profile and brow bindings', () => {
@@ -114,6 +114,15 @@ for (const [name, config] of Object.entries({
     assert.throws(() => parseConfig(config), { code: 'INVALID_CONFIG' })
   })
 }
+
+test('overrideBlink names own expressions only', () => {
+  const expressions = { blinkLeft: [], pout: [], smile: [] }
+  assert.deepEqual(parseConfig({ version: 5, expressions, overrideBlink: ['smile'] }).overrideBlink, [5])
+  for (const bad of [{ version: 5, expressions, overrideBlink: ['blinkLeft'] }, { version: 5, overrideBlink: ['smile'] },
+    { version: 5, expressions, overrideBlink: 'smile' }, { version: 4, overrideBlink: [] }]) {
+    assert.throws(() => parseConfig(bad), { code: 'INVALID_CONFIG' })
+  }
+})
 
 test('a version 5 config adds expressions with names of its own', () => {
   const parsed = parseConfig({

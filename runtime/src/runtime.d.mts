@@ -12,6 +12,7 @@ export interface RuntimeModule {
   _free(pointer: number): void
   _ace_create(seed: number): number
   _ace_destroy(instance: number): void
+  _ace_override_blink(instance: number, face: number): void
   _ace_config(instance: number, jumpHeight: number, tiltDegrees: number): void
   _ace_bind(instance: number, face: number, node: number, target: number): void
   _ace_load(instance: number, bytes: number, size: number): number

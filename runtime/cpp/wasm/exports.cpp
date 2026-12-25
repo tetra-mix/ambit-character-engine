@@ -316,6 +316,8 @@ EMSCRIPTEN_KEEPALIVE void ace_bind(Instance* in, int face, const char* node, con
   in->pending.bindings.push_back({face, node, target});
 }
 
+EMSCRIPTEN_KEEPALIVE void ace_override_blink(Instance* in, int face) { in->pending.overrideBlink |= 1u << face; }
+
 EMSCRIPTEN_KEEPALIVE void ace_anchor(Instance* in, const char* name, const char* node, const float* t) {
   in->pending.anchors.push_back({name, node, {t[0], t[1], t[2]}, glm::quat(t[6], t[3], t[4], t[5])});
 }

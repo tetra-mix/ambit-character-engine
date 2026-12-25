@@ -95,6 +95,9 @@ TEST("package: what the config and the manifest may hold") {
   CHECK(has(why(character(R"(, "config": {"version": 6})")), "config.version"));
   CHECK(why(character(R"(, "config": {"version": 5, "expressions": {"smile": [], "blinkLeft": []}})")) == "");
   CHECK(has(why(character(R"(, "config": {"version": 4, "expressions": {"smile": []}})")), "unknown key"));
+  CHECK(why(character(R"(, "config": {"version": 5, "expressions": {"smile": []}, "overrideBlink": ["smile"]})")) == "");
+  CHECK(has(why(character(R"(, "config": {"version": 5, "expressions": {"smile": []}, "overrideBlink": ["blinkLeft"]})")), "own names"));
+  CHECK(has(why(character(R"(, "config": {"version": 4, "overrideBlink": []})")), "version 5"));
   CHECK(has(why(character(R"(, "config": {"version": 5, "expressions": {"big smile": []}})")), "expression name"));
   CHECK(has(why(character(R"(, "config": {"version": 1, "anchors": {}})")), "version 2 or later"));
   CHECK(has(why(character(R"(, "config": {"version": 3, "measurements": {}})")), "version 4"));

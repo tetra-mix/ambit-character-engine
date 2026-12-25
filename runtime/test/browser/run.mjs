@@ -1229,6 +1229,20 @@ test('appearance: a part draws an expression with a name of the character', asyn
   assert.ok(wonder.changedLeft === 0 && wonder.changedRight > 100)
 })
 
+test('config 5: overrideBlink keeps the eyelids open during an expression', async page => {
+  const expressions = { blinkLeft: [{ node: 'Eye.L', target: 'Blink' }], wonder: [{ node: 'Eye.R', target: 'Blink' }] }
+  await page.evaluate((model, config) => make('a', { model, config, autoPlay: false }), BOY, { version: 5, expressions, overrideBlink: ['wonder'] })
+  await page.evaluate(() => a.setExpression('wonder', 1))
+  await sleep(100)
+  const wonder = await shot(page)
+  await page.evaluate(() => a.setExpression('blinkLeft', 1))
+  await sleep(100)
+  assert.ok(await shot(page) === wonder, 'the blink does not show')
+  await page.evaluate(() => a.setExpression('wonder', null))
+  await sleep(100)
+  assert.ok(await shot(page) !== wonder, 'the blink is back')
+})
+
 test('a view turns and enlarges the character, and the default view is the picture from before', async page => {
   await page.evaluate((pkg, catalog) => make('a', { package: pkg, catalog }), DOLL, CATALOG)
   await still(page)

@@ -239,7 +239,7 @@ std::vector<AnchorSpec> parseAnchors(const Json& v) {
 }
 
 void parseConfig(const Json& c, CharacterPackage& out) {
-  record(c, "config", {"version", "expressions", "motion", "anchors", "profile", "measurements", "accessoryOverrides"});
+  record(c, "config", {"version", "expressions", "motion", "anchors", "profile", "measurements", "accessoryOverrides", "overrideBlink"});
   const Json* v = get(c, "version");
   if (!v || !v->is_number_integer() || *v < 1 || *v > 5) fail("config.version must be 1, 2, 3, 4 or 5");
   const int version = v->get<int>();
@@ -255,6 +255,17 @@ void parseConfig(const Json& c, CharacterPackage& out) {
     Expressions parsed = parseExpressions(*e, version, "config.expressions");
     d.expressions = std::move(parsed.names);
     d.bindings = std::move(parsed.bindings);
+  }
+  if (const Json* list = get(c, "overrideBlink")) {
+    if (version < 5) fail("config.overrideBlink needs config.version 5 or later");
+    if (!list->is_array()) fail("config.overrideBlink must be an array");
+    for (size_t i = 0; i < list->size(); i++) {
+      auto it = std::find_if(d.expressions.begin(), d.expressions.end(), [&](const std::string& own) { return (*list)[i] == own; });
+      if (it == d.expressions.end()) {
+        fail("config.overrideBlink[" + std::to_string(i) + "] must be one of the character's own names in config.expressions");
+      }
+      d.overrideBlink |= 1u << (kFaceCount + int(it - d.expressions.begin()));
+    }
   }
   if (const Json* m = get(c, "motion")) {
     record(*m, "config.motion", {"jumpHeight", "tiltDegrees"});

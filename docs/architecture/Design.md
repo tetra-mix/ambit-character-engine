@@ -1,21 +1,38 @@
 # ランタイムの土台の設計
 
-外見の編集とネイティブ描画を載せるための、C++ の土台の整理。もとの提案は RFC「Ambit Architecture Refactoring」の Phase 0〜3。コードと突き合わせて、提案どおりにした点と変えた点を残す。
+Rust で書き、wgpu で描く。版 0.5 までの C++（WebGL2・sokol_gfx）は、同じ動きをすることを確かめてから消した（§5）。§2 と §3 の決定は、C++ のころの RFC「Ambit Architecture Refactoring」の Phase 0〜3 から引き継いでいる。
 
 ## 1. 形
 
 ```
-ModelAsset   解析済みの GLB。変わらない。コピーは中身を共有する
-   │ bindModel(表情の結びつけ, 接続点, 形の重み)
-ModelData    1 体ぶんのメッシュ、接続点、大きさ
-   │ upload                     │ setModel
-Renderer / MeshStore         Session ── snapshot ── RenderSnapshot ── draw_list ── 描画
+crates/ambit-core     キャラクターの状態を決める。GPU にも OS にも依存しない
+   │ CharacterState
+crates/ambit-render   wgpu で描く。WebGPU・WebGL2・Metal・Direct3D 12・Vulkan・OpenGL で同じシェーダー
+   ├ crates/ambit-web      Wasm。TypeScript（src/）から使う
+   └ crates/ambit-native   C の関数。デスクトップアプリから使う
 ```
 
-- 形を変えるときは、同じ `ModelAsset` から `bindModel` をやり直す。いつも元の頂点から計算するので、誤差がたまらない。
-- WebGL のコンテキストを失ったときも、同じ `ModelAsset` から戻す。
-- `RenderSnapshot` は中身を自分で持つ。取り出した後に Session が進んでも壊れない。
-- 装備の台帳は `AttachmentManager` の 1 つだけ。GPU のデータは描画する側が番号で持つ。
+1 体の中は、次の順に決まる。
+
+```
+Behavior（活動状態ごとの自動の仕草） ─ 切れる
+   ↓ 動きの命令              ↑ play で直接命令できる
+Motion → Expression → Appearance → CharacterState
+```
+
+- 「どう動くか」は Ambit、「なぜ、いつ動くか」は使う側の仕事。使う側が自分で決めるときは `setGestures(false)`（C では `ANR_GESTURES`）で Behavior の仕草だけを切る。呼吸・まばたき・姿勢は残る。性格は Ambit に入れない。
+- モデルは GLB のまま。形を変えるときは、同じ `ModelAsset` から `bind` をやり直す。いつも元の頂点から計算するので、誤差がたまらない。
+- GPU を失ったときも、同じ `ModelAsset` から戻す。
+- 装備の台帳は `Attachments` の 1 つだけ。GPU のデータは描画する側が番号で持つ。
+
+### Web で 2 つの Wasm を作る理由
+
+ブラウザに WebGPU があれば、wgpu はそれを呼ぶだけで済む。WebGL2 には、シェーダーの変換と資源の管理を Wasm に入れて運ぶ必要がある。gzip での大きさは、WebGPU 版が約 0.17 MB、WebGL2 版が約 0.8 MB（C++ 版は約 0.1 MB）。1 つにまとめると全員が大きい方を読むので、分けて片方だけを読む。
+
+### 採用しなかったもの
+
+- **Bevy:** 最小の表示でも Wasm が gzip で 4 MB を超える。Ambit が要るのはそのうちの描画だけで、それは wgpu にある。
+- **ESP32 などの小さな機器の描画:** まだ作っていない。`ambit-core` の状態を別の描画に渡す形で足せる。
 
 ## 2. 表情
 
@@ -53,10 +70,10 @@ character.setExpression('smile', null) // 0 に戻る
 
 | RFC の案 | こうした | 理由 |
 |---|---|---|
-| 所有型の `FrameSnapshot` と二重バッファ | 既存の `RenderSnapshot` が中身を持つ | 描画は同期で、1 フレームの中で使い切る |
+| 所有型の `FrameSnapshot` と二重バッファ | 1 フレームの間だけ借りる `CharacterState` | 描画は同期で、1 フレームの中で使い切る。借りている間に進めることは、Rust がコンパイル時に断る |
 | 世代つきの `AssetHandle` | 増えるだけの整数のまま | 番号を使い回さないので、古い番号はもう拒否される |
-| `AssetRegistry` と 4 つの状態、`cpp/asset/` | 二重だった台帳を 1 つにするだけ | 読み込み中と失敗は TypeScript 側にあり、C++ には準備のできた物しか来ない。使う側も 1 つしかない |
-| GPU の完了を待ってから解放 | そのまま解放 | 描画中のデータの寿命は、WebGL2 と sokol_gfx の下の API が守る |
+| `AssetRegistry` と 4 つの状態 | 二重だった台帳を 1 つにするだけ | 読み込み中と失敗は TypeScript 側にあり、Rust には準備のできた物しか来ない。使う側も 1 つしかない |
+| GPU の完了を待ってから解放 | そのまま解放 | 描画中のデータの寿命は、wgpu が守る |
 | 公開する `NodeId` と `MorphId` | 名前で指定し、読み込み時に解決 | 番号を覚える利用者がいない |
 | 接続点の補正を作者が書く | 近くの頂点の動きに合わせる | 変形 × 接続点の数だけ手で書くのは現実的でない |
 | `accessories` と `appearance.accessories` の同時指定はエラー | 明示した `accessories` を優先 | 外見編集の RFC に合わせた。後から厳しくできる |
@@ -64,9 +81,14 @@ character.setExpression('smile', null) // 0 に戻る
 
 ## 4. 変更が見た目を変えないことの確かめ方
 
-`runtime/test/browser/pixels.mjs` は、種と時計を固定した 13 場面を 2 つの版で描き、画素を比べる。
+`runtime/test/browser/pixels.mjs` は、種と時計を固定した 13 場面を 2 つの版で描き、画素を比べる。輪郭の画素は、隣の画素を混ぜた値の範囲なら同じとみなす。`GPU=webgpu` を付けると、手元の版を WebGPU で描く。
 
 ```sh
 git worktree add ../base main && (cd ../base/runtime && npm ci && npm run build)
 cd runtime && npm run build && node test/browser/pixels.mjs ../../base
 ```
+
+## 5. C++ から移したときに確かめたこと
+
+- 同じ入力の 1 分間を種を 3 つ変えて動かし、姿勢・行列の差は最大 2×10⁻⁷、出来事と Asset の解放の順番はすべて同じ。そのうち 1 本の記録を `crates/ambit-core/tests/golden/` に残し、`cargo test` で毎回比べる（差は 10⁻⁴ まで）。
+- 画は、デスクトップの 16 枚（Vulkan と OpenGL）と Web の 13 枚（WebGPU と WebGL2）を C++ 版と比べた。違うのは輪郭の画素と、1 画素より細い線の数画素だけ。解像度を上げると縮むので、原因はアンチエイリアスの標本の位置の違い。どちらもソフトウェア描画で比べた。

@@ -1,26 +1,26 @@
 # Ambit Character Engine の C ライブラリ
 
-ブラウザ以外のアプリから使うライブラリは 2 つあります。
+ブラウザ以外のアプリから使うライブラリです。ライブラリは 1 つで、ヘッダーは 2 つあります。
 
-| ライブラリ | ヘッダー | すること |
-|---|---|---|
-| `ambit` | [ambit.h](../cpp/api/ambit.h) | 姿勢を計算する。描くのはホスト |
-| `ambit_renderer` | [ambit_renderer.h](../cpp/api/ambit_renderer.h) | パッケージを読み込み、複数のキャラクターを動かして描く。[下の節](#描画ライブラリambit_renderer) |
+| ヘッダー | すること |
+|---|---|
+| [ambit.h](../crates/ambit-native/include/ambit.h) | 姿勢を計算する。描くのはホスト |
+| [ambit_renderer.h](../crates/ambit-native/include/ambit_renderer.h) | パッケージを読み込み、複数のキャラクターを動かして描く。[下の節](#描画ambit_rendererh) |
 
-`ambit` は、同じ GLB と活動状態でキャラクターを動かすための C の関数です。Web 版と同じ C++ の `Session`（`../cpp/session`）を使うので、同じ seed と同じ入力なら同じ動きになります。
-
-**描画はしません。** ホストが毎フレーム「今の姿勢」を受け取って、自分のレンダラーで描きます。npm パッケージには含まれず、ビルド済みのライブラリの配布もまだありません。
+Web 版と同じ `ambit-core` を使うので、同じ seed と同じ入力なら同じ動きになります。npm パッケージには含まれず、ビルド済みのライブラリの配布もまだありません。
 
 ## ビルド
 
-CMake 3.24 以上と、C++20 と C11 のコンパイラが必要です。glm と cgltf は CMake がコミットを固定して取得します。
+Rust（[rustup](https://rustup.rs/)）と CMake 3.24 以上、C コンパイラが必要です。
 
-    cmake -S runtime/cpp -B build -DCMAKE_BUILD_TYPE=Release
+    cmake -S runtime/native -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
     ctest --test-dir build -C Release
     cmake --install build --config Release --prefix <入れる場所>
 
-既定は共有ライブラリです。静的ライブラリにするときは `-DAMBIT_SHARED=OFF` を付けます。静的ライブラリを C のプロジェクトから使うときは、C++ の標準ライブラリもリンクするために `project(… C CXX)` とします。
+既定は共有ライブラリです。`-DAMBIT_SHARED=OFF` で静的ライブラリに、`-DAMBIT_RENDERER=OFF` で `ambit.h` だけになります。
+
+Rust のアプリから静的にリンクするときは、環境変数 `CARGO_PROFILE_RELEASE_LTO=off` を付けて `crates/ambit-native` をビルドしてください。付けないと Rust の標準ライブラリが埋め込まれ、アプリ側のものと名前がぶつかります。
 
 ```cmake
 find_package(ambit REQUIRED)
@@ -31,7 +31,7 @@ target_link_libraries(app PRIVATE ambit::ambit)
 
 ## 約束
 
-関数ごとの説明は [ambit.h](../cpp/api/ambit.h) にあります。
+関数ごとの説明は [ambit.h](../crates/ambit-native/include/ambit.h) にあります。
 
 - **スレッド:** 1 つのインスタンスを同時に使えるのは 1 つのスレッドだけです。ロックもコールバックもありません。別のインスタンスとは何も共有しません。
 - **メモリ:** 渡したポインタは、関数が戻るまでだけ使います。返る値はすべて呼ぶ側のバッファに写します。
@@ -42,14 +42,14 @@ target_link_libraries(app PRIVATE ambit::ambit)
 
 ## ABI の版
 
-`ambit_abi_version()` が返す ABI の版（今は 1）は、ライブラリの版（今は 0.2.0）とは別です。
+`ambit_abi_version()` が返す ABI の版（今は 1）は、ライブラリの版（今は 0.6.0）とは別です。
 
 - 版 1 の間、`ambit_str`・`ambit_binding`・`ambit_anchor`・`ambit_event` の並びと大きさは変えません。項目が要るときは、新しい型と新しい関数を足します。
 - `ambit_options`・`ambit_model_desc`・`ambit_snapshot` は末尾にだけ項目を足します。ホストは `struct_size` に自分の `sizeof` を入れます。
 
 ## 描画に使う値
 
-`ambit_get_snapshot` が返す `root_column_major` は、GLB のシーン全体に掛ける行列です。`face` は、`ambit_binding` で結んだモーフの重みです。`extent_radius`・`extent_top`・`jump_height` は、画面に収める範囲を決めるための値です。Web 版の決め方は [`framing`](../cpp/core/frame.cpp) にあります。
+`ambit_get_snapshot` が返す `root_column_major` は、GLB のシーン全体に掛ける行列です。`face` は、`ambit_binding` で結んだモーフの重みです。`extent_radius`・`extent_top`・`jump_height` は、画面に収める範囲を決めるための値です。Web 版の決め方は [`frame.rs`](../crates/ambit-core/src/frame.rs) にあります。
 
 `frame_no` は `ambit_tick` の回数、`model_generation` はモデルの交換の回数です。別のスレッドで描くときは、`model_generation` が古い画を捨ててください。
 
@@ -60,11 +60,11 @@ target_link_libraries(app PRIVATE ambit::ambit)
 - 見つからなかったノードやアンカーの警告の受け取り（その項目を除いて読み込みます）
 - Android・iOS・Unity などのアダプター
 
-この節は `ambit` の話です。動作を確かめた環境は、GitHub Actions の Linux（x86-64）・macOS（ARM64）・Windows（x86-64）です。実機のスマートフォンでは確かめていません。
+この節は `ambit.h` の話です。動作を確かめた環境は、GitHub Actions の Linux（x86-64）・macOS（ARM64）・Windows（x86-64）です。実機のスマートフォンでは確かめていません。
 
-## 描画ライブラリ（ambit_renderer）
+## 描画（ambit_renderer.h）
 
-macOS は Metal、Windows は Direct3D 11、Linux は OpenGL 4.1 で描きます。設計は [docs/native/Design.md](../../docs/native/Design.md) にあります。
+macOS は Metal、Windows は Direct3D 12、Linux は Vulkan か OpenGL で描きます。設計は [docs/native/Design.md](../../docs/native/Design.md) にあります。
 
 ```c
 anr_surface* surface;
@@ -85,16 +85,17 @@ anr_surface_destroy(&surface);
 
 - **外見:** `customization` を持つキャラクターは既定の見た目で出ます。`anr_dress(ctx, 1, 1, preset)` に [外見プリセット](../../docs/v0.6/Appearance.md) の JSON（64 KiB まで）を渡すと着替えます。失敗したら前の見た目のままです。ファイルと GPU の処理をその場で行うので、毎フレーム呼ばないでください。
 - **スレッド:** すべて 1 つのスレッドから呼びます。macOS ではメインスレッドです。
-- **数:** `anr_ctx` は同時に 1 つだけです。個体はいくつでも読み込めますが、1 回に描けるのは 2 体までです。
+- **数:** `anr_ctx` は `anr_surface` 1 つにつき 1 つです。個体はいくつでも読み込めますが、1 回に描けるのは 2 体までです。
 - **向き:** `anr_face(ctx, 1, 1, 32, 0)` で、個体を右へ 32 度向けます。動きの最中も、`ANR_REDUCED_MOTION` の間も向いたままです。2 体を向き合わせるには、左の個体に正、右の個体に負の角度を渡します。
+- **仕草:** `anr_apply(ctx, 1, 1, ANR_GESTURES, STR("off"), STR(""))` で、待っている間の自動の仕草を止めます。呼吸とまばたきは続きます。
 - **座標:** 描画先の左上を原点とする物理ピクセルです。
 - **時間:** 配置した個体だけが、最大 0.1 秒ずつ進みます。
 - **失敗:** 状態コードを返し、理由を `anr_get_error` で読めます。`ANR_NO_TARGET` は次のフレームでやり直してください。`ANR_GPU_ERROR` は、Windows でドライバーが入れ替わったときなどに起きます。`anr_ctx` と `anr_surface` を作り直してください。
 - **カタログ:** [3Dmodels/catalog.json](../../3Dmodels/catalog.json) のように、使うパッケージを並べます。ファイルはそのディレクトリの中に置きます。
 
-CMake からは `find_package(ambit_renderer REQUIRED)` と `ambit::ambit_renderer` で使います。Linux でのビルドには OpenGL と EGL のヘッダー（Ubuntu では `libgl-dev` と `libegl-dev`）が要り、無ければこのライブラリだけを飛ばします。
+CMake からは `ambit.h` と同じ `ambit::ambit` で使います。Linux のビルドに OpenGL や Vulkan のヘッダーは要りません。
 
-シェーダーを変えたら `tools/build_shaders.sh` を実行し、`cpp/render/renderer.cpp` の GLSL も同じように変えてください。
+シェーダーは `crates/ambit-render/src/character.wgsl` の 1 つだけです。
 
 ### 透過窓の見本
 
@@ -106,18 +107,11 @@ CMake からは `find_package(ambit_renderer REQUIRED)` と `ambit::ambit_render
 
 ### 確かめたこと
 
-- Linux の OpenGL（Mesa のソフトウェア描画）、GitHub Actions の macOS の Metal と Windows の Direct3D 11 で、オフスクリーンの描画の画素を検査しています。
-- 同じ時刻と乱数で描いた Web 版（WebGL2）とネイティブ（OpenGL）の画を比べると、違いは輪郭のアンチエイリアスがほとんどです（メガネをかけた 1 体、400×400）。
-- 透過窓の見本を Apple M3・macOS 27.0 で動かしました。2 体、各 20 秒を 1 回ずつ測った目安です。見本のプロセスだけの値で、CPU は 1 コアを 100% とします。GPU と画面の合成は含みません。スリープからの復帰とドラッグは、自動では検査していません。
-
-  | 待機のフレーム数 | CPU | メモリ | フレーム間隔 p95 |
-  |---|---|---|---|
-  | 5 fps | 1.0% | 85 MiB | 200 ms |
-  | 15 fps | 3.0% | 84 MiB | 69 ms |
-  | 30 fps | 5.6% | 84 MiB | 35 ms |
-- Windows の見本は、GitHub Actions の Windows Server 2025 の画面で検査しています。透過、個体の横と上へのクリックの行き先、ドラッグ、スリープの通知での停止と復帰、描画先の作り直しです。この環境には GPU が無いので、実機での CPU とメモリは測れていません。画面の拡大率の変更と、本当のスリープも確かめていません。
-- Linux の窓はありません。
+- Linux の Vulkan（Mesa のソフトウェア描画）、GitHub Actions の macOS の Metal と Windows の Direct3D 12 で、オフスクリーンの描画の画素を検査しています。
+- Windows の見本は、GitHub Actions の Windows Server 2025 の画面で検査しています。透過、個体の横と上へのクリックの行き先、ドラッグ、スリープの通知での停止と復帰、描画先の作り直しです。macOS の見本は、数秒描いて、クリックの行き先を OS に尋ねるところまでです。
+- 実機の GPU では、まだ動かしていません。CPU とメモリも測り直していません（C++ と sokol_gfx のころは、Apple M3 で 2 体、待機 15 fps のとき CPU 3.0%・84 MiB でした）。画面の拡大率の変更と、本当のスリープも確かめていません。
+- Linux の窓は、このライブラリからは開けません。
 
 ## ライセンス
 
-配布物に組み込むときは、[依存ライセンス](../THIRD_PARTY_LICENSES.md)の表示が必要です。`ambit` には glm と cgltf、`ambit_renderer` にはさらに sokol と JSON for Modern C++ が入ります。
+配布物に組み込むときは、[依存ライセンス](../THIRD_PARTY_LICENSES.md)の表示が必要です。一覧に、どの OS で入るかも書いてあります。

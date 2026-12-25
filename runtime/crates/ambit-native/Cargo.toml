@@ -1,0 +1,37 @@
+[package]
+name = "ambit-native"
+description = "Ambit for desktop apps: the C interfaces ambit.h and ambit_renderer.h, and what they are made of."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+default = ["renderer"]
+# ambit_renderer.h. Without it only ambit.h is left, which needs no GPU.
+renderer = ["dep:ambit-render", "dep:bytemuck", "dep:pollster", "dep:serde_json", "dep:wgpu"]
+
+[dependencies]
+ambit-core.workspace = true
+ambit-render = { workspace = true, optional = true }
+bytemuck = { workspace = true, optional = true }
+pollster = { version = "0.4", optional = true }
+serde_json = { workspace = true, optional = true }
+wgpu = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, optional = true, features = ["metal"] }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+wgpu = { workspace = true, optional = true, features = ["dx12"] }
+
+[target.'cfg(not(any(target_os = "macos", windows)))'.dependencies]
+wgpu = { workspace = true, optional = true, features = ["vulkan", "gles"] }
+
+[dev-dependencies]
+ambit-core.workspace = true

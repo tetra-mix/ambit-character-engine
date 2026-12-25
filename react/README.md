@@ -29,7 +29,7 @@ import { AmbitCharacter } from "ambit-character-react"
 
 ## 公開
 
-2 つのパッケージは npm に公開します。runtime を先に出します。`prepublishOnly` がビルドを走らせるので、runtime 側は emsdk が入った環境で実行します。
+2 つのパッケージは npm に公開します。runtime を先に出します。`prepublishOnly` がビルドを走らせるので、runtime 側は Rust が入った環境で実行します。
 
     npm login
     (cd runtime && npm publish)
@@ -39,4 +39,4 @@ import { AmbitCharacter } from "ambit-character-react"
 
     npm install ambit-character ambit-character-react
 
-`runtime.wasm` は `dist/` に入っていて、`import.meta.url` からの相対 URL で読み込まれます。配信サーバーは `.wasm` を `application/wasm` で返す必要があります。
+`webgpu_bg.wasm` と `webgl_bg.wasm` は `dist/` に入っていて、使う方だけが `import.meta.url` からの相対 URL で読み込まれます。配信サーバーは `.wasm` を `application/wasm` で返す必要があります。

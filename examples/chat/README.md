@@ -1,6 +1,6 @@
 # Ambit Chat
 
-[assistant-ui](https://github.com/assistant-ui/assistant-ui) の React 用チャット UI に、Ambit Character Engine の 3D キャラクターを組み込むサンプルです。ブラウザは WebGL2 対応のものを使ってください。
+[assistant-ui](https://github.com/assistant-ui/assistant-ui) の React 用チャット UI に、Ambit Character Engine の 3D キャラクターを組み込むサンプルです。ブラウザは WebGPU か WebGL2 に対応したものを使ってください。
 
 ## 試し方
 
@@ -67,7 +67,7 @@ AMBIT_BASE_URL=http://127.0.0.1:11434/v1 AMBIT_MODEL=your-model node server.mjs
 | --- | --- |
 | `src/Chat.tsx` | assistant-ui のスレッド、入力、Markdown 表示。応答待ちで Thinking、回答中に Working、待機時に None を Ambit に設定 |
 | `src/replies.ts` | デモ応答とストリーミングを切り替える ChatModelAdapter |
-| `src/Haru.tsx` | 男の子のモデルと表情設定の読み込み、活動状態に応じた動作、WebGL2 が使えない場合の静止画表示 |
+| `src/Haru.tsx` | 男の子のモデルと表情設定の読み込み、活動状態に応じた動作、WebGPU も WebGL2 も使えない場合の静止画表示 |
 | `src/Accessories.tsx` | 選択、色の変更、3D プレビューと保存 |
 | `src/outfit.ts` | 保存データの検証、装着位置と色の設定、Ambit の AppearancePreset への変換 |
 | `src/main.tsx` | 会話の切り替え、検索、ローカル保存 |

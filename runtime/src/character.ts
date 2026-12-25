@@ -13,7 +13,7 @@ import {
   type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type CharacterView, type Config, type Customization, type Expression,
   type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
 } from './types.js'
-import { Runtime, type Warning } from './wasm.js'
+import { Runtime, graphicsFor, type Warning } from './wasm.js'
 
 const RESULTS: Result[] = ['started', 'unsupported', 'blocked']
 const MAX_PIXEL_RATIO = 2
@@ -150,7 +150,6 @@ export class Character {
       alive,
       changed,
       destroyed: () => this.#destroying,
-      lost: () => this.#stopped.has('lost'),
       warn: (code, message) => {
         this.#queue.push({ type: 'warning', code, message })
         this.#flush()
@@ -171,7 +170,6 @@ export class Character {
     this.#appearance = new Appearance(runtime, this.#accessories, library, {
       alive,
       changed,
-      lost: () => this.#stopped.has('lost'),
       warn: (code, message) => {
         this.#queue.push({ type: 'warning', code, message })
         this.#flush()
@@ -209,15 +207,14 @@ export class Character {
     for (const activity of Object.keys(behaviors)) activityIndex(activity)
     signal?.throwIfAborted()
 
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true })
-    if (!gl) throw new CharacterError('WEBGL_UNAVAILABLE', 'WebGL2 is not available')
+    const kind = await graphicsFor(canvas)
+    signal?.throwIfAborted()
 
     const library = new PartLibrary(catalog)
     const source = pkg === undefined ? await fetchSource(model!, config, signal) : await fetchPackage(pkg, signal)
     const outfit = await library.prepare(source.customization, appearance, signal)
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    const runtime = await Runtime.create(gl, seed)
-    if (!runtime) throw new CharacterError('WEBGL_UNAVAILABLE', 'The WebGL2 shaders could not be compiled')
+    const runtime = await Runtime.create(kind, canvas, seed)
     if (signal?.aborted) {
       runtime.destroy()
       throw signal.reason
@@ -364,6 +361,16 @@ export class Character {
     return ok
   }
 
+  /**
+   * With false the character makes no gestures of its own, like looking around while it waits. It still breathes, blinks and
+   * poses for its activity. For an app that decides by itself when the character moves.
+   */
+  setGestures(on: boolean): void {
+    this.#alive()
+    if (typeof on !== 'boolean') throw new TypeError('on must be a boolean')
+    this.#runtime.setGestures(on)
+  }
+
   getAnimations(): Motion[] {
     this.#alive()
     return MOTIONS.filter((_, i) => this.#runtime.supports(i))
@@ -478,17 +485,36 @@ export class Character {
 
     listen(canvas, 'webglcontextlost', e => {
       e.preventDefault()
-      this.#setStop('lost', true)
+      this.#lose()
     })
-    listen(canvas, 'webglcontextrestored', () => {
-      if (this.#runtime.restore()) {
-        this.#setStop('lost', false)
-        this.#requestDraw()
-        return
-      }
-      this.#queue.push({ type: 'error', code: 'CONTEXT_LOST', message: 'The WebGL context could not be restored' })
-      this.#flush()
-    })
+    listen(canvas, 'webglcontextrestored', () => this.#restore())
+    this.#runtime.onLost = () => {
+      this.#lose()
+      this.#restore()
+    }
+  }
+
+  #lose() {
+    this.#runtime.loseGpu()
+    this.#setStop('lost', true)
+  }
+
+  async #restore() {
+    try {
+      await this.#runtime.useGpu()
+    } catch {
+      if (!this.#destroyed) this.#failToDraw('The GPU could not be used again after it was lost')
+      return
+    }
+    // It can be lost again, or the character destroyed, while this waits.
+    if (this.#destroyed || !this.#runtime.hasGpu) return
+    this.#setStop('lost', false)
+    this.#requestDraw()
+  }
+
+  #failToDraw(message: string) {
+    this.#queue.push({ type: 'error', code: 'CONTEXT_LOST', message })
+    this.#flush()
   }
 
   #resize(width: number, height: number, ratio: number) {
@@ -555,7 +581,14 @@ export class Character {
 
   #render() {
     this.#dirty = false
-    this.#runtime.render(this.#canvas.width, this.#canvas.height)
+    const { width, height } = this.#canvas
+    try {
+      // The browser can have nothing to draw to for a moment.
+      if (!this.#runtime.render(width, height) && width > 0 && height > 0) this.#requestDraw()
+    } catch (error) {
+      this.#lose()
+      this.#failToDraw(`The GPU refused to draw: ${(error as Error).message}`)
+    }
   }
 
   #flush() {

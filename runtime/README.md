@@ -20,6 +20,10 @@ await boy.loadPackage("/3Dmodels/test/round/character.json")
 
 `Character.create`・`loadModel`・`loadPackage` は `signal`（`AbortSignal`）で取り消せます。描画の上限は `boy.setFps(30)` で後から変えられます。
 
+`boy.setGestures(false)` は、待っている間に見回すような自動の仕草を止めます。呼吸・まばたき・活動状態の姿勢と、`play` した動きは続きます。いつ動くかをアプリが決めるときに使います。
+
+WebGPU が使えるブラウザでは WebGPU で、使えなければ WebGL2 で描きます。読み込むのはどちらか片方の Wasm だけです（gzip で WebGPU 版は約 0.17 MB、WebGL2 版は約 0.8 MB）。どちらも使えなければ `WEBGL_UNAVAILABLE` で失敗します。
+
 ## 外見を変える
 
 `customization.json` を持つキャラクターは、パーツ・色・顔の形を変えられます。形式は [外見の編集の設計](../docs/v0.6/Appearance.md)、編集画面は [Creator](../creator/) にあります。
@@ -73,16 +77,11 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 
 | 場所 | 中身 |
 |---|---|
-| `cpp/core` | 活動状態・チャンネル・割り込み・55 動作の曲線・Pose の合成（v0.1 §2、v0.3 §4〜§6）、Behavior の定義と実行（v0.2 §5〜§8）、Profile と Interaction の反応・追従（v0.3 §7・§8）。WebGL に依存しない |
-| `cpp/appearance` | パーツ・色・顔の形。変形の頂点への焼き込みと、小物に覆われたときに隠すノード。WebGL に依存しない |
-| `cpp/attachment` | Asset の寿命、Base と Behavior の 2 層、Rigid・Deform の変換、出現の演出（v0.2 §12〜§16）。WebGL に依存しない |
-| `cpp/model` | cgltf による GLB の検査と解析、モーフの割り当て、Anchor の解決、境界箱 |
-| `cpp/render` | `draw_list` が、何をどの順に描くかを決める（GPU に依存しない）。`renderer` は WebGL2、`sokol_renderer` は Metal・Direct3D 11・OpenGL への転送と描画 |
-| `cpp/session` | 上の 3 つをまとめた 1 体分の状態。更新の順序、Asset の台帳、画面に収める範囲、描画に渡す値。WebGL に依存しない |
-| `cpp/wasm` | TypeScript から呼ぶ C 関数。`Session` に WebGL2 の資源を足したもの |
-| `cpp/scene` | 複数の個体と、その間で共有するメッシュ。GPU の API に依存しない。今はネイティブだけが使う |
-| `cpp/package`・`cpp/surface` | ネイティブ用。パッケージとカタログの読み込み、描画先（[設計](../docs/native/Design.md)） |
-| `cpp/api` | ブラウザ以外から使う C の関数（[C ライブラリ](native/README.md)） |
+| `crates/ambit-core` | 1 体が「いまどうあるか」を決める。活動状態と Behavior、55 動作の曲線と Pose の合成、表情、Profile と Interaction の反応、GLB の解析、パーツ・色・顔の形、小物の装着と揺れ。GPU にも OS にも依存しない |
+| `crates/ambit-render` | その状態を wgpu で描く。シェーダーは `character.wgsl` の 1 つだけで、Web とデスクトップで同じものを使う |
+| `crates/ambit-web` | 上の 2 つを TypeScript から呼ぶ Wasm。WebGPU 版と WebGL2 版の 2 つを作る |
+| `crates/ambit-native` | ブラウザ以外のアプリから呼ぶ C の関数。パッケージの読み込みと複数の個体を含む（[C ライブラリ](native/README.md)） |
+| `crates/build-web` | `npm run build:wasm` の中身 |
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
 | `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |
 | `src/web-component.ts` | `<ambit-character>` 要素。Session の薄い包み |
@@ -94,20 +93,21 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 
 ## ビルドとテスト
 
-Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コンパイラ、Node.js 22、Chrome が必要です。glm と cgltf は CMake がコミットを固定して取得します。
+Rust（[rustup](https://rustup.rs/)）、Node.js 22、Chrome が必要です。Wasm 用のターゲットを 1 度だけ足します。
+
+    rustup target add wasm32-unknown-unknown
 
     npm install
     npm run build          # dist/ に ESM・型定義・Wasm を出力
-    npm test               # ネイティブ → 設定の単体 → ブラウザの順に実行
+    npm test               # Rust → 設定の単体 → ブラウザの順に実行
 
 `npm run example` でローカルサーバーを起動し、表示された URL を開くとサンプルが動きます。
 
 | テスト | 対象 |
 |---|---|
-| `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従、Session、C ライブラリの引数・イベント・ABI |
-| `npm run test:parity` | 同じ 1 分間の入力で、ネイティブと Wasm の姿勢・行列・イベント・Asset の解放が一致すること（`npm run test:native` の後に実行） |
+| `npm run test:native` | v0.1 §6 の段階 2・3（動作の極値と終了、状態の切り替え、割り込み、通知の順序、GLB の読み込み）、v0.2 の Behavior の実行、Anchor、装着の層・変換・演出・Asset の寿命、v0.3 の 55 動作の終了と枠、眉、Profile、Interaction の合成と追従、Session、C ライブラリの引数・イベント。C++ で書いていた版の 1 分間の記録と、姿勢・行列・イベントが一致すること。描画のテストは、GPU が無ければソフトウェア描画（Linux では Mesa の lavapipe か llvmpipe）を使う |
 | `npm run test:unit` | 設定ファイル・Behavior 定義・パッケージの URL 規則・Material と Dynamics の値の検査、検証コマンド、Session の反映の順序・競合・失敗・破棄 |
-| `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ、v0.4 の Fitting・Patch・Material・Dynamics・プリセット・画面外での停止・`validateAsset`。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.4` のように名前で絞れる |
+| `npm run test:browser` | v0.1 の段階 1・4・5、v0.2 の装着・着せ替え・モデル交換・コンテキスト復旧、v0.3 のポインター入力・Profile・カタログ・パッケージ、v0.4 の Fitting・Patch・Material・Dynamics・プリセット・画面外での停止・`validateAsset`。ヘッドレス Chrome で画素とイベントを検査し、スクリーンショットを `test/browser/output/` に保存。`ONLY=v0.4` のように名前で絞れる。既定は WebGL2 で、`GPU=webgpu` を付けると WebGPU で描く。`SHARD=1/2` は半分だけを実行する |
 
 モデルの表示とまばたきのテストには Soft Boy（49,032 三角形）を使います。1 回の更新で進む時間は最大 0.1 秒なので、時間を測るテストは球体を使います。
 
@@ -129,9 +129,11 @@ Emscripten（`emcc` が PATH にあること）、CMake 3.24 以上、C++20 コ�
 
 終了コードは、エラーがなければ 0（警告だけでも 0）、エラーがあれば 1、使い方の誤りや検証できなかったときは 2 です。0.4.0 では、検証できなかったときも 1 でした。
 
-esbuild でバンドルする場合は、`dist/runtime.wasm` をバンドルの隣に置いてください（Vite などは自動で含めます）。
+esbuild でバンドルする場合は、`dist/webgpu_bg.wasm` と `dist/webgl_bg.wasm` をバンドルの隣に置いてください（Vite などは自動で含めます）。
 
 `tools/make_sphere.py` は `test/fixtures/sphere.glb` を（`--faces` で目と眉のモーフ付きの `face-sphere.glb` を）、`tools/make_accessories.py ../3Dmodels/accessories` は [アクセサリー](../3Dmodels/accessories/) の GLB を、`tools/make_test_characters.py ../3Dmodels/test` は [テスト用キャラクター](../3Dmodels/test/) を作り直します。
+
+依存するクレートを変えたら、`node tools/licenses.mjs` でライセンスの一覧を作り直してください。
 
 ## 依存ライセンス
 

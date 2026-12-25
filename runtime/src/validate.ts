@@ -11,7 +11,7 @@ import {
   CharacterError,
   type Customization, type ErrorCode, type ValidationIssue, type ValidationKind, type ValidationOptions, type ValidationReport, type WarningCode,
 } from './types.js'
-import { Runtime, type Inspection } from './wasm.js'
+import { inspector, type Inspection, type Inspector } from './wasm.js'
 
 const MAX_JSON_BYTES = 1024 * 1024
 const MAX_ASSET_BYTES = 64 * 1024 * 1024
@@ -99,14 +99,14 @@ function kindOf(value: unknown): ValidationKind {
   return isRecord(value) && 'model' in value ? 'accessory' : 'config'
 }
 
-function inspect(runtime: Runtime, bytes: ArrayBuffer, config: ParsedConfig, issues: Issues): Inspection {
+function inspect(runtime: Inspector, bytes: ArrayBuffer, config: ParsedConfig, issues: Issues): Inspection {
   const result = runtime.inspect(bytes, config)
   for (const w of result.warnings) issues.warning(w.code, w.message, 'model')
   if (!result.ok) issues.error(result.code, result.message, 'model')
   return result
 }
 
-async function check(source: unknown, runtime: Runtime, issues: Issues): Promise<Checked> {
+async function check(source: unknown, runtime: Inspector, issues: Issues): Promise<Checked> {
   let url: string | undefined
   let value = source
   if (typeof source === 'string') {
@@ -219,20 +219,16 @@ function belongs({ part, inspection }: Checked, { config, customization }: Check
 }
 
 export async function validateAsset(source: string | object, options: ValidationOptions = {}): Promise<ValidationReport> {
-  const runtime = await Runtime.inspector()
-  try {
-    const issues = new Issues('')
-    const checked = await check(source, runtime, issues)
-    if (options.against !== undefined) {
-      if (checked.kind !== 'accessory' && checked.kind !== 'part') throw new TypeError('against is only for an accessory or a part')
-      const target = new Issues('against')
-      const character = await check(options.against, runtime, target)
-      issues.list.push(...target.list)
-      if (checked.kind === 'part') belongs(checked, character, issues)
-      else compatibility(checked, character, issues)
-    }
-    return { kind: checked.kind, issues: issues.list }
-  } finally {
-    runtime.destroy()
+  const runtime = await inspector()
+  const issues = new Issues('')
+  const checked = await check(source, runtime, issues)
+  if (options.against !== undefined) {
+    if (checked.kind !== 'accessory' && checked.kind !== 'part') throw new TypeError('against is only for an accessory or a part')
+    const target = new Issues('against')
+    const character = await check(options.against, runtime, target)
+    issues.list.push(...target.list)
+    if (checked.kind === 'part') belongs(checked, character, issues)
+    else compatibility(checked, character, issues)
   }
+  return { kind: checked.kind, issues: issues.list }
 }

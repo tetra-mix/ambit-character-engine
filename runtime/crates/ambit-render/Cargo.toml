@@ -1,0 +1,14 @@
+[package]
+name = "ambit-render"
+description = "Draws Ambit characters with wgpu, for the browser and the desktop."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+# The backends are chosen by the crates that make the device.
+[dependencies]
+ambit-core.workspace = true
+bytemuck.workspace = true
+wgpu.workspace = true

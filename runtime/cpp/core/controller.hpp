@@ -26,6 +26,12 @@ class Controller {
   PlayResult play(Motion motion, float speed, float intensity);
   bool interact(const std::optional<Group>& group);
   void setPointer(float yaw, float pitch);
+  /**
+   * Where the character stands turned to, in degrees. Unlike the pointer it stays during every motion, under reduced motion and
+   * after stop(), and motions play relative to it. A change eases in, or takes effect at once before the first update and
+   * under reduced motion.
+   */
+  void setFacing(float yaw, float pitch);
   bool setExpression(int face, std::optional<float> weight);
   void setProfile(const Profile& profile);
   void stop();
@@ -143,6 +149,12 @@ class Controller {
   float pointerTarget_[2] = {0.0f, 0.0f};
   float pointer_[2] = {0.0f, 0.0f};
   float pointerWeight_ = 1.0f;
+
+  struct Turn {
+    float target = 0.0f, angle = 0.0f, speed = 0.0f;
+  };
+  Turn facing_[2];
+  bool updated_ = false;
 
   std::vector<Event> events_;
 };

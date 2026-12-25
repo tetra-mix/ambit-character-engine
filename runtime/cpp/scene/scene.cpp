@@ -171,6 +171,8 @@ PlayResult Scene::play(ActorRef ref, Motion motion) { return current(ref).sessio
 
 void Scene::setReducedMotion(ActorRef ref, bool reduced) { current(ref).session.setReducedMotion(reduced); }
 
+void Scene::setFacing(ActorRef ref, float yaw, float pitch) { current(ref).session.setFacing(yaw, pitch); }
+
 void Scene::equip(ActorRef ref, const std::string& slot, const AccessoryAsset& asset) {
   Actor& actor = current(ref);
   if (asset.defaults.anchor.empty()) throw SceneError(Kind::Invalid, asset.key + " names no anchor");

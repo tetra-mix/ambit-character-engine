@@ -226,6 +226,49 @@ TEST("following the pointer eases in, yields to play and stops under reduced mot
   CHECK(std::fabs(yaw(c.pose().rotate)) < 1e-4f);
 }
 
+TEST("facing eases in without a jump, and stays during motions, under reduced motion and after a stop") {
+  Controller c = withFaces(true, false, false);
+  run(c, 0.1f);
+  c.setFacing(32, 0);
+  float last = yaw(c.pose().rotate), largest = 0;
+  for (float t = 0; t < 1.5f; t += kDt) {
+    c.update(kDt);
+    const float now = yaw(c.pose().rotate);
+    CHECK(now >= last - 1e-3f && now < 32.01f);
+    largest = std::max(largest, now - last);
+    last = now;
+  }
+  CHECK_NEAR(last, 32, 0.2);
+  CHECK(largest < 3);
+  for (Motion motion : {Motion::ChinDip, Motion::LittleHop}) {
+    c.play(motion, 1, 1);
+    for (int i = 0; i < 60; i++) {
+      c.update(kDt);
+      CHECK_NEAR(yaw(c.pose().rotate), 32, 1);
+    }
+  }
+  c.stop();
+  CHECK_NEAR(yaw(c.pose().rotate), 32, 0.2);
+  c.setReducedMotion(true);
+  run(c, 0.5f);
+  CHECK_NEAR(yaw(c.pose().rotate), 32, 1e-3);
+  c.setFacing(-20, 0);
+  CHECK_NEAR(yaw(c.pose().rotate), -20, 1e-3);
+}
+
+TEST("facing adds to a turn of the body, and is there at once before the first update") {
+  Controller c = withFaces(true, false, false), front = withFaces(true, false, false);
+  c.setFacing(-30, 0);
+  CHECK_NEAR(yaw(c.pose().rotate), -30, 1e-3);
+  c.play(Motion::LookAround, 1, 1);
+  front.play(Motion::LookAround, 1, 1);
+  for (int i = 0; i < 100; i++) {
+    c.update(kDt);
+    front.update(kDt);
+    CHECK_NEAR(yaw(c.pose().rotate), yaw(front.pose().rotate) - 30, 0.05);
+  }
+}
+
 TEST("interrupting twice keeps the pose continuous") {
   Controller c = withFaces(true, false, false);
   c.play(Motion::LookAround, 1, 1);

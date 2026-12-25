@@ -316,8 +316,9 @@ test('without gestures the character only moves when it is told to', async page 
   const moved = async () => {
     const start = await shot(page)
     let most = 0
-    for (let i = 0; i < 6; i++) {
-      await sleep(250)
+    // Uneven, or a slow machine could take every picture at the same moment of the hop.
+    for (const wait of [250, 480, 120, 370, 600, 200]) {
+      await sleep(wait)
       most = Math.max(most, (await analyze(page, start, await shot(page))).silhouetteDiff)
     }
     return most

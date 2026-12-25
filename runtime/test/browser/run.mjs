@@ -604,6 +604,83 @@ test('v0.3: clicks, double clicks, long presses and drags are told apart', async
   assert.equal(await page.$eval('#a', el => el.style.touchAction), '')
 })
 
+test('a canvas that changes out of view while the character is paused is drawn when it comes back', async page => {
+  await page.evaluate(m => make('a', { model: m[0], config: m[1] }), [BOY, BOY_CONFIG])
+  await page.evaluate(async () => {
+    const canvas = document.getElementById('a')
+    const wait = ms => new Promise(done => setTimeout(done, ms))
+    a.pause()
+    await wait(100)
+    canvas.style.transform = 'translateY(4000px)'
+    await wait(200)
+    canvas.style.width = canvas.style.height = '300px'
+    await wait(200)
+    canvas.style.width = canvas.style.height = ''
+    await wait(200)
+    canvas.style.transform = ''
+    await wait(300)
+  })
+  assert.equal((await analyze(page, await shot(page))).center, 255)
+})
+
+test('nothing moves or is drawn before create has finished', async page => {
+  const frames = await page.evaluate(async (pkg, catalog, hat) => {
+    const { fetch, requestAnimationFrame } = window
+    let frames = 0
+    window.requestAnimationFrame = f => { frames++; return requestAnimationFrame(f) }
+    let early
+    window.fetch = async (url, options) => {
+      if (String(url).includes('accessories')) {
+        await new Promise(done => setTimeout(done, 300))
+        early = frames
+      }
+      return fetch(url, options)
+    }
+    await make('a', { package: pkg, catalog, autoPlay: false, assets: [hat] })
+    return early
+  }, DOLL, CATALOG, `${ACC}hat/accessory.json`)
+  assert.equal(frames, 0)
+})
+
+test('without the file for WebGPU the character is drawn with WebGL2', async page => {
+  await page.evaluate(m => {
+    const { fetch } = window
+    window.fetch = (url, options) => String(url).includes('webgpu_bg') ? Promise.reject(new TypeError('blocked')) : fetch(url, options)
+    return make('a', { model: m[0], config: m[1] })
+  }, [BOY, BOY_CONFIG])
+  await sleep(200)
+  assert.equal((await analyze(page, await shot(page))).center, 255)
+})
+
+test('when no Wasm can be loaded the error says why', async page => {
+  const error = await page.evaluate(m => {
+    const { fetch } = window
+    window.fetch = (url, options) => String(url).includes('_bg.wasm') ? Promise.reject(new TypeError('blocked')) : fetch(url, options)
+    return make('a', { model: m }).then(() => null, e => [e.code, e.message])
+  }, SPHERE)
+  assert.equal(error[0], 'FETCH_FAILED')
+  assert.match(error[1], /could not be loaded: .*blocked/)
+})
+
+test('v0.3: a second press that is no click leaves the first click a click, and a slow one is still a double click', async page => {
+  await page.evaluate(m => make('a', { model: m }), SPHERE)
+  await page.evaluate(() => a.interactions.configure({ enabled: true, drag: true }))
+  const { x, y } = await center(page)
+  await page.mouse.move(x, y)
+  const second = async work => {
+    await page.mouse.click(x, y)
+    await sleep(150)
+    await page.mouse.down()
+    await work()
+    await page.mouse.up()
+    await sleep(400)
+    return page.evaluate(() => events.a.splice(0).filter(e => e.type === 'interaction' && !e.interaction.startsWith('pointer')).map(e => e.interaction))
+  }
+  assert.deepEqual(await second(() => sleep(250)), ['doubleClick'])
+  assert.deepEqual(await second(() => sleep(700)), ['click', 'longPress'])
+  assert.deepEqual(await second(() => page.mouse.move(x + 60, y, { steps: 4 })), ['click', 'dragStart', 'dragEnd'])
+})
+
 test('v0.3: without a double-click reaction a click is immediate; pause, cancel and destroy leave nothing behind', async page => {
   await page.evaluate(m => make('a', { model: m }), SPHERE)
   await page.evaluate(() => a.interactions.configure({ enabled: true, actions: { doubleClick: null } }))
@@ -1270,6 +1347,21 @@ test('appearance: parts, colors and a shape change the picture, and blinking sti
   const blink = await change('doll-blink', () => a.setExpression('blinkLeft', 1))
   assert.equal(blink.changedLeft, 0)
   assert.ok(blink.changedRight > 100)
+})
+
+test('appearance: models that fail to load do not use up the room for parts', async page => {
+  await page.evaluate((pkg, catalog) => make('a', { package: pkg, catalog }), DOLL, CATALOG)
+  const result = await page.evaluate(async pkg => {
+    const { fetch } = window
+    window.fetch = async (url, options) => String(url).endsWith('doll/model.glb') ? new Response(new Uint8Array(64)) : fetch(url, options)
+    const codes = new Set()
+    for (let i = 0; i < 40; i++) await a.loadPackage(pkg).catch(e => codes.add(e.code))
+    window.fetch = fetch
+    await a.loadPackage(pkg)
+    await a.appearance.setPart('hair', 'hair-tall')
+    return [[...codes], a.appearance.export({ version: 2 }).parts.hair]
+  }, DOLL)
+  assert.deepEqual(result, [['INVALID_MODEL'], 'hair-tall@3'])
 })
 
 test('appearance: a part draws an expression with a name of the character', async page => {

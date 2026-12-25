@@ -1,6 +1,6 @@
 [package]
 name = "ambit-web"
-description = "What src/wasm.ts calls. It is built once for WebGPU and once for WebGL2, see tools/build-web.mjs."
+description = "What src/wasm.ts calls. It is built once for WebGPU and once for WebGL2, see crates/build-web."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -392,17 +392,20 @@ impl Character {
         if let Some(file) = &self.file {
             self.mesh = self.upload(&file.bind(&d.bindings, &d.anchors, shape, &mut Vec::new())?)?;
         }
+        // Taken out while they change, and put back also when one of them fails.
         let mut assets = std::mem::take(&mut self.assets);
-        for asset in assets.values_mut() {
-            asset.mesh = self.upload(&asset.file.bind(&[], &[], &Vec::new(), &mut Vec::new())?)?;
-        }
-        self.assets = assets;
         let mut parts = std::mem::take(&mut self.parts);
-        for p in parts.values_mut().filter(|p| p.part.is_some()) {
-            p.mesh = self.upload(&p.file.bind(&p.description.bindings, &[], &self.look.shape, &mut Vec::new())?)?;
-        }
-        self.parts = parts;
-        Ok(())
+        let result = (|| {
+            for asset in assets.values_mut() {
+                asset.mesh = self.upload(&asset.file.bind(&[], &[], &Vec::new(), &mut Vec::new())?)?;
+            }
+            for p in parts.values_mut().filter(|p| p.part.is_some()) {
+                p.mesh = self.upload(&p.file.bind(&p.description.bindings, &[], &self.look.shape, &mut Vec::new())?)?;
+            }
+            Ok(())
+        })();
+        (self.assets, self.parts) = (assets, parts);
+        result
     }
 }
 
@@ -476,6 +479,11 @@ impl Character {
         let mut warnings = Vec::new();
         let result = self.try_load_part(bytes, parse(spec), &mut warnings);
         answer(result, &warnings)
+    }
+
+    /** Lets go of the parts that were loaded for a look that was never shown. */
+    pub fn drop_parts(&mut self) {
+        self.parts.retain(|handle, _| self.look.parts.contains(handle));
     }
 
     /** Shows the look at once, or changes nothing. */

@@ -25,7 +25,7 @@ export interface ParsedConfig {
 
 const LIMITS = { jumpHeight: [0, 0.3, 0.15], tiltDegrees: [0, 30, 16] } as const
 const MAX_ANCHORS = 32
-/** As kMaxExpressions in model.hpp, less the standard ones. */
+/** As MAX_EXPRESSIONS in crates/ambit-core/src/model.rs, less the standard ones. */
 const MAX_OWN_EXPRESSIONS = 32 - EXPRESSIONS.length
 const MAX_MEASUREMENTS = 32
 const MAX_OVERRIDES = 64

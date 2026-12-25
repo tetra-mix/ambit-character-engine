@@ -58,7 +58,8 @@ catalog.json ──── part.json            パーツの一覧と、それぞ
   "slot": "hair",
   "model": "./model.glb",
   "expressions": {},
-  "under": { "scalp": { "hide": ["HairTop"] } }
+  "under": { "scalp": { "hide": ["HairTop"], "show": ["HairTucked"] } },
+  "raise": { "top": 0.242 }
 }
 ```
 
@@ -71,6 +72,10 @@ catalog.json ──── part.json            パーツの一覧と、それぞ
 小物は `accessory.json`（`packageVersion` 2）の `covers` で、覆う場所を言う。帽子は `["scalp"]`。パーツは `under` で、その場所が覆われたときに隠すノード（`hide`）と、代わりに出すノード（`show`）を言う。
 
 `show` のノードは、普段は隠れている。ヘッドホンは帽子と同じスロットに入るが、`covers` がないので髪は変わらない。
+
+### 髪の上に載る小物
+
+王冠やリボンは、髪の高さに合わせて載る。キャラクターは接続点 `top` を髪のない頭に置き、髪のパーツは `raise` で、その点をどれだけ上げるかを言う（モデルの単位）。髪を外せば頭の上に下り、アフロなら上がる。名前はどの接続点でもよく、16 個まで。
 
 ## 4. 外見プリセット（version 2）
 

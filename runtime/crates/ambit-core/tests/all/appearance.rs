@@ -40,7 +40,7 @@ fn dressed(override_blink: u32) -> Session {
 }
 fn part(s: &Session, id: i32, name: &str, bindings: Vec<Binding>, under: Vec<Cover>) -> Part {
     let (data, _) = bind(fixture(&format!("parts/{name}/model.glb")), &bindings, &[], &[]);
-    Part::new(id, &data, &PartDescription { bindings, under }, s.frame())
+    Part::new(id, &data, &PartDescription { bindings, under, ..Default::default() }, s.frame())
 }
 fn put_on(s: &mut Session, id: i32, name: &str, bindings: Vec<Binding>) {
     let p = part(s, id, name, bindings, Vec::new());
@@ -205,6 +205,23 @@ fn hair_changes_under_a_hat_also_when_a_behavior_puts_the_hat_on() {
     s.set_activity(Activity::Working);
     s.tick(0.1);
     assert_eq!(hidden(&s), covered);
+}
+
+#[test]
+fn a_part_raises_what_lies_on_it() {
+    let mut s = dressed(0);
+    let asset = s.add_asset(AssetDefaults { anchor: "head".into(), ..AssetDefaults::default() }, &ball(), true).unwrap();
+    s.attach(1, AttachSpec { asset, anchor: "head".into(), ..AttachSpec::default() }).unwrap();
+    let height = |s: &Session| at(&s.state().items[0].matrix).y;
+    let bare = height(&s);
+    let hair = Part { raise: vec![("head".into(), 0.3)], ..part(&s, 1, "hair-tall", Vec::new(), Vec::new()) };
+    s.set_parts(vec![hair]);
+    let raised = height(&s);
+    near!(raised - bare, 0.3 / s.frame().height, 1e-5);
+    s.set_shape(&doll(&[("FaceWidth", 1.0)]));
+    near!(height(&s), raised, 0.02);
+    s.set_parts(Vec::new());
+    near!(height(&s), bare, 0.02);
 }
 
 #[test]

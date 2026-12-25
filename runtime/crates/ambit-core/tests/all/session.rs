@@ -36,6 +36,16 @@ fn wear(asset: i32, anchor: &str, slot: &str) -> AttachSpec {
 }
 
 #[test]
+fn the_outline_of_a_ball_reaches_as_far_as_the_ball_and_not_to_the_corners_of_its_box() {
+    let data = load_accessory(fixture("sphere.glb")).unwrap().1;
+    let (middle, radius) = (data.frame.center, data.frame.radius);
+    let points = ambit_core::attachment::outline(&data);
+    let far = |f: fn(f32, f32) -> f32, from: f32| points.iter().map(|p| p.distance(middle)).fold(from, f);
+    near!(far(f32::max, 0.0), radius, 0.02 * radius);
+    near!(far(f32::min, f32::MAX), radius, 0.05 * radius);
+}
+
+#[test]
 fn every_activity_and_every_motion_runs_on_both_models() {
     // The boy has no brows.
     for (mut s, brows) in [(boy(), false), (ball(ball_description()), true)] {

@@ -21,12 +21,18 @@ mod scenario;
 mod session;
 
 use ambit_core::controller::Controller;
-use ambit_core::glam::{Mat4, Quat, Vec3};
+use ambit_core::glam::{BVec3, Mat4, Quat, Vec3};
 use ambit_core::model::{AnchorSpec, Binding, ModelAsset, ModelData, Shape, Warning};
 use ambit_core::motion::MotionConfig;
 use ambit_core::player::Capabilities;
 
 const STEP: f32 = 1.0 / 120.0;
+
+/** The outline of a box. */
+fn corners(lo: Vec3, hi: Vec3) -> Vec<Vec3> {
+    let pick = |c: usize| Vec3::select(BVec3::new(c & 1 != 0, c & 2 != 0, c & 4 != 0), hi, lo);
+    (0..8).map(pick).collect()
+}
 
 /** Eyes, left brow, right brow. */
 fn controller(caps: [bool; 3]) -> Controller {

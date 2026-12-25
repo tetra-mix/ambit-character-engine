@@ -134,7 +134,7 @@ export class Appearance implements AppearanceController {
       }
       const { part, bytes, wanted } = loaded
       const { bindings, unknown } = renumber(part, expressions)
-      const out = this.runtime.loadPart(bytes, { bindings, under: part.under })
+      const out = this.runtime.loadPart(bytes, { bindings, under: part.under, raise: part.raise })
       if (!out.ok) throw new CharacterError(out.code, `the part ${part.id}: ${out.message}`)
       warnings.push(...out.warnings)
       for (const name of unknown) {

@@ -1,3 +1,4 @@
+use super::corners;
 use ambit_core::appearance::{FollowMode, Placement, Transition};
 use ambit_core::attachment::{AssetDefaults, AttachError, AttachSpec, Attachments, MAX_ASSETS, attachment_matrix};
 use ambit_core::behavior::SlotAsset;
@@ -27,7 +28,7 @@ fn on(anchor: &str) -> AssetDefaults {
     AssetDefaults { anchor: anchor.into(), ..AssetDefaults::default() }
 }
 fn add(m: &mut Attachments, anchor: &str, held: bool) -> i32 {
-    m.add_asset(on(anchor), (Vec3::splat(-0.1), Vec3::splat(0.1)), held, Vec::new()).unwrap()
+    m.add_asset(on(anchor), corners(Vec3::splat(-0.1), Vec3::splat(0.1)), held, Vec::new()).unwrap()
 }
 fn spec(asset: i32, slot: &str, anchor: &str) -> AttachSpec {
     AttachSpec { asset, slot: slot.into(), anchor: anchor.into(), ..AttachSpec::default() }
@@ -199,13 +200,13 @@ fn attachments_and_assets_have_limits() {
     for _ in 1..MAX_ASSETS {
         add(&mut m, "face", true);
     }
-    assert_eq!(m.add_asset(on("face"), (Vec3::ZERO, Vec3::ZERO), true, Vec::new()), None);
+    assert_eq!(m.add_asset(on("face"), corners(Vec3::ZERO, Vec3::ZERO), true, Vec::new()), None);
 }
 
 #[test]
 fn the_extent_grows_to_hold_a_hat_also_one_of_a_behavior() {
     let mut m = attachments();
-    let bounds = (Vec3::new(-0.2, 0.0, -0.2), Vec3::new(0.2, 0.4, 0.2));
+    let bounds = corners(Vec3::new(-0.2, 0.0, -0.2), Vec3::new(0.2, 0.4, 0.2));
     let hat = m.add_asset(on("head"), bounds, true, Vec::new()).unwrap();
     near!(m.extent(&FRAME, none()).top, 0.5, 1e-6);
     near!(m.extent(&FRAME, [slot("headwear", hat)].iter()).top, 0.9, 1e-5);

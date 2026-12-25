@@ -7,7 +7,7 @@ use glam::{BVec3, Mat3, Mat4, Quat, Vec3};
 use crate::appearance::{FollowMode, MaterialOverride, Placement, Transition};
 use crate::behavior::SlotAsset;
 use crate::frame::{Extent, Frame, character_extent, root_matrix};
-use crate::model::Anchor;
+use crate::model::{Anchor, ModelData};
 use crate::motion::{Pose, smoothstep};
 
 pub const MAX_ASSETS: usize = 32;
@@ -144,12 +144,12 @@ const SCALE_DURATION: f32 = 0.25;
 const LEAVE_DURATION: f32 = 0.2;
 const DYNAMICS_STEP: f32 = 1.0 / 240.0;
 const DYNAMICS_RESET: f32 = 0.25;
+const OUTLINE_DIRECTIONS: usize = 128;
 
 struct Asset {
     handle: i32,
     defaults: AssetDefaults,
-    lo: Vec3,
-    hi: Vec3,
+    outline: Vec<Vec3>,
     held: bool,
     materials: Vec<String>,
 }
@@ -250,6 +250,39 @@ fn mask(axes: BVec3, v: Vec3) -> Vec3 {
     Vec3::select(axes, v, Vec3::ZERO)
 }
 
+/**
+ * The points of a model that lie farthest out, which is all that its size depends on. The corners of its box would lie far
+ * outside of anything round, and a character would look small under a hat.
+ */
+pub fn outline(data: &ModelData) -> Vec<Vec3> {
+    let mut far = [(f32::MIN, Vec3::ZERO); OUTLINE_DIRECTIONS];
+    let directions: [Vec3; OUTLINE_DIRECTIONS] = std::array::from_fn(|i| {
+        // Spread evenly over a sphere.
+        let y = 1.0 - (2 * i + 1) as f32 / OUTLINE_DIRECTIONS as f32;
+        let (sin, cos) = (i as f32 * 2.399_963).sin_cos();
+        let r = (1.0 - y * y).sqrt();
+        Vec3::new(r * cos, y, r * sin)
+    });
+    for p in &data.primitives {
+        for v in &p.position {
+            let v = p.world.transform_point3(*v);
+            for (d, best) in directions.iter().zip(&mut far) {
+                let reach = v.dot(*d);
+                if reach > best.0 {
+                    *best = (reach, v);
+                }
+            }
+        }
+    }
+    let mut points: Vec<Vec3> = Vec::new();
+    for (reach, v) in far {
+        if reach > f32::MIN && !points.contains(&v) {
+            points.push(v);
+        }
+    }
+    points
+}
+
 pub fn attachment_matrix(pose: &Pose, frame: &Frame, anchor: &Mat4, local: &Mat4, follow: FollowMode) -> Mat4 {
     let root = root_matrix(pose, frame);
     if follow == FollowMode::Deform {
@@ -322,19 +355,13 @@ pub struct Attachments {
 }
 
 impl Attachments {
-    /** `materials` are the names of the materials. None when `MAX_ASSETS` are alive. */
-    pub fn add_asset(
-        &mut self,
-        defaults: AssetDefaults,
-        (lo, hi): (Vec3, Vec3),
-        held: bool,
-        materials: Vec<String>,
-    ) -> Option<i32> {
+    /** `outline` is what `outline` gives for the model, and `materials` are the names of its materials. None when `MAX_ASSETS` are alive. */
+    pub fn add_asset(&mut self, defaults: AssetDefaults, outline: Vec<Vec3>, held: bool, materials: Vec<String>) -> Option<i32> {
         if self.assets.len() >= MAX_ASSETS {
             return None;
         }
         self.last_handle += 1;
-        self.assets.push(Asset { handle: self.last_handle, defaults, lo, hi, held, materials });
+        self.assets.push(Asset { handle: self.last_handle, defaults, outline, held, materials });
         Some(self.last_handle)
     }
 
@@ -676,9 +703,8 @@ impl Attachments {
             let sway = dynamics.map_or(0.0, |d| d.max_offset);
             let local = self.local_matrix(asset, anchor, transform);
             let m = attachment_matrix(&rest, frame, anchor, &local, FollowMode::Deform);
-            for c in 0..8 {
-                let corner = Vec3::select(BVec3::new(c & 1 != 0, c & 2 != 0, c & 4 != 0), asset.hi, asset.lo);
-                let p = m.transform_point3(corner);
+            for &p in &asset.outline {
+                let p = m.transform_point3(p);
                 e.include(Extent { radius: p.length() + sway, top: p.y + sway });
             }
         };

@@ -496,7 +496,7 @@ impl AccessoryPackage {
 impl PartPackage {
     pub fn read(path: &Path) -> Result<Self> {
         let value = read_json(path)?;
-        let m = Manifest::read(&value, path, "part", 1, &["revision", "family", "slot", "expressions", "under"])?;
+        let m = Manifest::read(&value, path, "part", 1, &["revision", "family", "slot", "expressions", "under", "raise"])?;
         let f = &m.fields;
         let revision = or(f, "revision", 1.0, |f| f.number(1.0..=999999.0))?;
         if revision.fract() != 0.0 {
@@ -509,12 +509,16 @@ impl PartPackage {
             let nodes = |key| or(&o, key, Vec::new(), |f| f.list(64, "names")?.iter().map(|n| n.text()).collect());
             under.push(Cover { place, hide: nodes("hide")?, show: nodes("show")? });
         }
+        let mut raise = Vec::new();
+        for (anchor, field) in or(f, "raise", Vec::new(), |f| f.named(16))? {
+            raise.push((anchor, field.number(-1e6..=1e6)?));
+        }
         Ok(Self {
             revision: revision as u32,
             family: f.need("family").name()?,
             slot: f.need("slot").name()?,
             expressions,
-            description: PartDescription { bindings, under },
+            description: PartDescription { bindings, under, raise },
             id: m.id,
             model: m.model,
         })
@@ -528,7 +532,7 @@ impl PartPackage {
         };
         let bindings =
             self.description.bindings.iter().filter_map(|b| Some(Binding { face: number(b.face)?, ..b.clone() })).collect();
-        PartDescription { bindings, under: self.description.under.clone() }
+        PartDescription { bindings, ..self.description.clone() }
     }
 }
 

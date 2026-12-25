@@ -281,10 +281,9 @@ fn two_characters_turn_towards_each_other_and_back_to_the_front() {
 }
 
 #[test]
-fn a_bend_and_an_expression_stay_until_the_host_lets_go() {
+fn a_bend_stays_until_the_host_lets_go() {
     let s = Stage::new(200, 200);
     ok(s.load(1, 1, "human-v1"));
-    ok(s.apply(1, GESTURES, "off", ""));
     let picture = || s.picture(&[at(1, 0, 0, 200)], 0.0);
     let plain = picture();
     ok(s.bend(1, 20.0, 1.0));
@@ -297,17 +296,26 @@ fn a_bend_and_an_expression_stay_until_the_host_lets_go() {
     assert!(top(&picture()) > top(&plain) + 10);
     ok(s.bend(1, 0.0, 1.0));
     assert_eq!(plain.different(&picture()), 0);
-    // It neither breathes nor floats then, but the lids still open little by little.
-    ok(s.apply(1, REDUCED_MOTION, "on", ""));
-    let plain = picture();
+}
+
+#[test]
+fn an_expression_stays_until_the_host_lets_go() {
+    // The same time passes for both, so that they breathe alike.
+    let (s, other) = (Stage::new(200, 200), Stage::new(200, 200));
+    for stage in [&s, &other] {
+        ok(stage.load(1, 1, "human-v1"));
+        ok(stage.apply(1, REDUCED_MOTION, "on", ""));
+    }
+    let different = |dt| s.picture(&[at(1, 0, 0, 200)], dt).different(&other.picture(&[at(1, 0, 0, 200)], dt));
     for name in ["worry", "surprise", "eyelids"] {
         ok(s.express(1, name, 1.0));
-        assert!(plain.different(&picture()) > 20, "{name}");
+        assert!(different(0.1) > 20 && different(0.1) > 20, "{name}");
         ok(s.express(1, name, -1.0));
-        for _ in 0..5 {
-            ok(s.frame(&[at(1, 0, 0, 200)], 0.1));
+        // The lids open little by little.
+        for _ in 0..4 {
+            different(0.1);
         }
-        assert_eq!(plain.different(&picture()), 0, "{name}");
+        assert_eq!(different(0.1), 0, "{name}");
     }
 }
 

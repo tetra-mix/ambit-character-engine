@@ -7,6 +7,7 @@ use ambit_core::glam::{Mat4, Vec3};
 use ambit_core::motion::{Activity, Motion, MotionConfig, Pose};
 use ambit_core::player::Event::{Cancelled, Finished, Start};
 use ambit_core::player::{Bend, PlayResult, Profile};
+use ambit_core::reaction::Reaction;
 
 use super::{STEP, controller, eyed, pitch, roll, run, yaw};
 
@@ -282,6 +283,50 @@ fn reduced_motion_keeps_what_the_host_plays_but_drops_the_hop_and_the_float() {
     c.play(Motion::LittleHop, 1.0, 1.0);
     run(&mut c, 0.45);
     assert!(c.pose().body.translate.y > 0.12);
+}
+
+#[test]
+fn a_reaction_picks_a_motion_that_suits_the_feeling() {
+    use Reaction::{Ask, Dislike, Enjoy, Notice, Relax, Wonder};
+    for strength in [0.0, 0.59, 0.6, 1.0] {
+        let joy = if strength < 0.6 { Motion::EyeSmile } else { Motion::PerkLittleHop };
+        for (reaction, motion, reduced) in [
+            (Enjoy, joy, Some(Motion::EyeSmile)),
+            (Notice, Motion::DoubleBlink, Some(Motion::DoubleBlink)),
+            (Dislike, Motion::LittleShiver, None),
+            (Ask, Motion::PerkLittleHop, Some(Motion::EyeSmile)),
+            (Wonder, Motion::CuriousTilt, None),
+            (Relax, Motion::SquishAndStretch, None),
+        ] {
+            let shown = |reduced| {
+                let mut c = eyed();
+                c.set_reduced_motion(reduced);
+                assert_eq!(c.react(reaction, strength), PlayResult::Started);
+                c.player().playing().map(|(_, motion, _)| motion).next()
+            };
+            assert_eq!((shown(false), shown(true)), (Some(motion), reduced), "{reaction:?} {strength}");
+        }
+    }
+}
+
+#[test]
+fn a_reaction_cuts_off_what_plays_and_leaves_the_activity() {
+    let mut c = eyed();
+    c.set_gestures(false);
+    c.set_activity(Activity::Thinking);
+    c.play(Motion::SlowNod, 1.0, 1.0);
+    run(&mut c, 0.2);
+    assert_eq!(c.react(Reaction::Dislike, 1.0), PlayResult::Started);
+    let events = c.take_events();
+    assert_eq!(events, [Start(Motion::SlowNod), Cancelled(Motion::SlowNod), Start(Motion::LittleShiver)]);
+    assert_eq!(c.behavior().activity(), Activity::Thinking);
+    c.set_halted(true);
+    assert_eq!(c.react(Reaction::Enjoy, 1.0), PlayResult::Blocked);
+    c.set_halted(false);
+    c.set_expression(0, Some(1.0));
+    assert_eq!(c.react(Reaction::Notice, 1.0), PlayResult::Blocked);
+    // Nothing that looks like joy, or like something else, in its place.
+    assert_eq!(controller([false; 3]).react(Reaction::Notice, 1.0), PlayResult::Unsupported);
 }
 
 #[test]

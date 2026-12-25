@@ -102,6 +102,9 @@ impl Stage {
     fn express(&self, actor: u64, key: &str, weight: f64) -> i32 {
         unsafe { anr_express(self.ctx, actor, 1, str(key), weight) }
     }
+    fn react(&self, actor: u64, reaction: u32, strength: f64) -> i32 {
+        unsafe { anr_react(self.ctx, actor, 1, reaction, strength) }
+    }
     fn frame(&self, placements: &[AnrPlacement], dt: f64) -> i32 {
         unsafe { anr_frame(self.ctx, placements.as_ptr(), placements.len(), dt) }
     }
@@ -320,6 +323,25 @@ fn an_expression_stays_until_the_host_lets_go() {
 }
 
 #[test]
+fn a_reaction_looks_like_the_motion_it_picks() {
+    let shown = |ask: &dyn Fn(&Stage) -> i32| {
+        let s = Stage::new(200, 200);
+        ok(s.load(1, 1, "human-v1"));
+        s.picture(&[at(1, 0, 0, 200)], 0.0);
+        ok(ask(&s));
+        s.picture(&[at(1, 0, 0, 200)], 0.1);
+        s.picture(&[at(1, 0, 0, 200)], 0.1)
+    };
+    let nothing = shown(&|_| 0);
+    let motions = ["EyeSmile", "DoubleBlink", "LittleShiver", "PerkLittleHop", "CuriousTilt", "SquishAndStretch"];
+    for (reaction, motion) in (1..).zip(motions) {
+        let reacts = shown(&|s| s.react(1, reaction, 0.5));
+        assert_eq!(reacts.different(&shown(&|s| s.apply(1, PLAY, motion, ""))), 0, "{motion}");
+        assert!(reacts.different(&nothing) > 0, "{motion}");
+    }
+}
+
+#[test]
 fn a_resize_takes_effect_with_the_next_frame() {
     let mut s = Stage::new(100, 100);
     ok(s.load(1, 1, "test-wide"));
@@ -366,6 +388,9 @@ fn every_refusal_has_its_status_and_a_reason() {
     assert_eq!((s.bend(2, 0.0, 1.0), s.express(2, "eyelids", 0.0)), (STALE, STALE));
     assert_eq!((s.express(1, "eyelids", 1.5), s.express(1, "eyelids", f64::NAN)), (INVALID, INVALID));
     assert_eq!((s.express(1, "eyelids", 0.5), s.express(1, "worry", 0.5)), (UNSUPPORTED, UNSUPPORTED));
+    assert_eq!((s.react(1, 0, 1.0), s.react(1, 7, 1.0), s.react(2, 1, 1.0)), (INVALID, INVALID, STALE));
+    assert_eq!((s.react(1, 1, -0.1), s.react(1, 1, 1.1), s.react(1, 1, f64::NAN)), (INVALID, INVALID, INVALID));
+    assert_eq!(s.react(1, 2, 1.0), UNSUPPORTED);
 
     let one = at(1, 0, 0, 64);
     assert_eq!((s.frame(&[one; 3], 0.0), s.frame(&[one; 2], 0.0)), (INVALID, INVALID));

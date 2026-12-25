@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use ambit_core::motion::{Activity, Motion};
 use ambit_core::player::Bend;
+use ambit_core::reaction::Reaction;
 use ambit_core::view::PixelRect;
 
 use crate::error::{Error, Result};
@@ -30,6 +31,10 @@ const EQUIP: u32 = 3;
 const REMOVE: u32 = 4;
 const REDUCED_MOTION: u32 = 5;
 const GESTURES: u32 = 6;
+
+/** Their numbers in the header begin with 1. */
+const REACTIONS: [Reaction; 6] =
+    [Reaction::Enjoy, Reaction::Notice, Reaction::Dislike, Reaction::Ask, Reaction::Wonder, Reaction::Relax];
 
 const MAX_PLACEMENTS: usize = 2;
 const MAX_FACING_YAW: f64 = 45.0;
@@ -328,6 +333,18 @@ pub unsafe extern "C" fn anr_apply(ctx: *mut AnrCtx, actor: u64, generation: u64
             GESTURES => ctx.scene.set_gestures(a, switch()?),
             _ => Err(Error::invalid("unknown kind")),
         }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn anr_react(ctx: *mut AnrCtx, actor: u64, generation: u64, reaction: u32, strength: f64) -> i32 {
+    guard(|| {
+        // SAFETY: as the header asks.
+        let ctx = unsafe { borrow(ctx, "ctx") }?;
+        let known = (reaction as usize).checked_sub(1).and_then(|i| REACTIONS.get(i));
+        let reaction = *known.ok_or_else(|| Error::invalid("unknown reaction"))?;
+        require((0.0..=1.0).contains(&strength), "the strength is out of range")?;
+        ctx.scene.react(ActorRef { actor, generation }, reaction, strength as f32)
     })
 }
 

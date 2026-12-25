@@ -4,7 +4,11 @@
     "boy/character.json",
     "human/character.json",
     "test/round/character.json",
-    "test/wide/character.json"
+    "test/wide/character.json",
+    "props/ball/character.json",
+    "props/book/character.json",
+    "props/laptop/character.json",
+    "props/magnifier/character.json"
   ],
   "accessories": [
     "accessories/glasses/accessory.json",

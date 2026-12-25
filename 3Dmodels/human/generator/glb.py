@@ -26,12 +26,13 @@ def normals(p, f):
     return np.where(size > 1e-12, n / np.maximum(size, 1e-12), [0.0, 0.0, 1.0])
 
 
-def write(path, nodes, colors=None):
+def write(path, nodes, colors=None, alpha=None):
     """nodes: dicts with name, material, position, faces, and optional normal, shade, targets.
 
-    colors replaces some of the default COLORS for this file.
+    colors replaces some of the default COLORS for this file. alpha names the materials that one can see through, and how opaque
+    they are.
     """
-    palette = {**COLORS, **(colors or {})}
+    palette, alpha = {**COLORS, **(colors or {})}, alpha or {}
     blob, views, accessors, meshes, out, materials = b"", [], [], [], [], []
 
     def add(data, kind, component, target):
@@ -73,8 +74,8 @@ def write(path, nodes, colors=None):
         asset=dict(version="2.0", generator="ambit human-v1"), scene=0, scenes=[dict(nodes=list(range(len(out))))],
         nodes=out, meshes=meshes, buffers=[dict(byteLength=len(blob))], bufferViews=views, accessors=accessors,
         materials=[dict(name=m, doubleSided=True, pbrMetallicRoughness=dict(
-            baseColorFactor=[*linear(palette[m]).round(5).tolist(), 1.0], metallicFactor=0.0,
-            roughnessFactor=0.55 if m == "Hair" else 0.8)) for m in materials],
+            baseColorFactor=[*linear(palette[m]).round(5).tolist(), alpha.get(m, 1.0)], metallicFactor=0.0,
+            roughnessFactor=0.55 if m == "Hair" else 0.8), **(dict(alphaMode="BLEND") if m in alpha else {})) for m in materials],
     )
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)

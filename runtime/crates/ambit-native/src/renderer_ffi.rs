@@ -36,7 +36,7 @@ const GESTURES: u32 = 6;
 const REACTIONS: [Reaction; 6] =
     [Reaction::Enjoy, Reaction::Notice, Reaction::Dislike, Reaction::Ask, Reaction::Wonder, Reaction::Relax];
 
-const MAX_PLACEMENTS: usize = 2;
+const MAX_PLACEMENTS: usize = 8;
 const MAX_FACING_YAW: f64 = 45.0;
 const MAX_FACING_PITCH: f64 = 15.0;
 const MAX_BEND_ROLL: f64 = 45.0;
@@ -389,7 +389,7 @@ pub unsafe extern "C" fn anr_frame(ctx: *mut AnrCtx, placements: *const AnrPlace
         // SAFETY: as the header asks.
         let ctx = unsafe { borrow(ctx, "ctx") }?;
         require(!placements.is_null() || count == 0, "placements is NULL")?;
-        require(count <= MAX_PLACEMENTS, "there are more than 2 placements")?;
+        require(count <= MAX_PLACEMENTS, "there are more than 8 placements")?;
         require(dt.is_finite() && dt >= 0.0, "dt must be finite and not negative")?;
         // SAFETY: the header asks for `count` placements.
         let list = if count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(placements, count) } };

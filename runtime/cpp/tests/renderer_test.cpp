@@ -191,6 +191,35 @@ TEST("renderer: a character is dressed from a preset, and a bad one changes noth
   CHECK(dress(1, "}") == ANR_STALE && anr_dress(s.ctx, 1, 2, str("{}")) == ANR_INVALID && anr_dress(s.ctx, 2, 1, str("")) == ANR_INVALID);
 }
 
+TEST("renderer: two characters turn towards each other and back to the front") {
+  Stage s(400, 200);
+  OK(anr_load(s.ctx, 1, 1, str("soft-boy")));
+  OK(anr_load(s.ctx, 2, 1, str("soft-boy")));
+  OK(s.apply(1, ANR_REDUCED_MOTION, "on"));
+  OK(s.apply(2, ANR_REDUCED_MOTION, "on"));
+  const std::vector<anr_placement> both{at(1, 0, 0, 200), at(2, 200, 0, 200)};
+  const Picture front = s.picture(both);
+  OK(anr_face(s.ctx, 1, 1, 32, 0));
+  OK(anr_face(s.ctx, 2, 1, -32, 0));
+  const Picture turned = s.picture(both);
+  // The skin moves to the side they turn to, and the hair at the back of the head comes out on the other.
+  auto face = [](const Picture& p, int x0) {
+    double sum = 0, n = 0;
+    for (int y = 0; y < 200; y++) {
+      for (int x = x0; x < x0 + 200; x++) {
+        const uint8_t* c = p.at(x, y);
+        if (c[3] == 255 && c[0] > 180) sum += x - x0, n++;
+      }
+    }
+    return n > 0 ? sum / n : 0;
+  };
+  CHECK(face(turned, 0) > face(front, 0) + 5);
+  CHECK(face(turned, 200) > 0 && face(turned, 200) < face(front, 200) - 5);
+  OK(anr_face(s.ctx, 1, 1, 0, 0));
+  OK(anr_face(s.ctx, 2, 1, 0, 0));
+  CHECK(different(front, s.picture(both)) == 0);
+}
+
 TEST("renderer: a resize takes effect with the next frame") {
   Stage s(100, 100);
   OK(anr_load(s.ctx, 1, 1, str("test-wide")));
@@ -218,6 +247,8 @@ TEST("renderer: every refusal has its status and a reason") {
   CHECK(s.apply(1, ANR_PLAY, "Dance") == ANR_INVALID && s.apply(1, 9, "") == ANR_INVALID);
   CHECK(s.apply(1, ANR_ACTIVITY, "Bored") == ANR_INVALID && s.apply(1, ANR_REDUCED_MOTION, "yes") == ANR_INVALID);
   CHECK(s.apply(1, ANR_EQUIP, "cape") == ANR_INVALID && s.apply(1, ANR_EQUIP, "hat", "a b") == ANR_INVALID);
+  CHECK(anr_face(s.ctx, 1, 1, 46, 0) == ANR_INVALID && anr_face(s.ctx, 1, 1, 0, -16) == ANR_INVALID);
+  CHECK(anr_face(s.ctx, 1, 1, std::numeric_limits<double>::quiet_NaN(), 0) == ANR_INVALID && anr_face(s.ctx, 1, 2, 0, 0) == ANR_STALE);
   // The test characters have no eyes that close.
   CHECK(s.apply(1, ANR_PLAY, "Wink") == ANR_UNSUPPORTED);
 

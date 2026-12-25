@@ -26,6 +26,7 @@ surface   描画先。画面またはオフスクリーン（新規）───�
 - `scene` は GPU を `MeshStore`（転送と解放）としてだけ知る。WebGL2 と sokol_gfx のどちらの上にも置ける。
 - 色の上書き、半透明の並べ替え、モーフの重み、個体の前後は `draw_list` が決める。WebGL2 とネイティブで同じ結果になる。
 - 陰影の計算だけは、WebGL2 の GLSL と `shaders/character.glsl` の 2 か所にある。変えるときは両方を変える。
+- 立ち位置の向き（`Controller::setFacing`）は、姿勢の合成の一番外側に掛ける。入力を追う視線（`setPointer`）は動きの間に薄れるが、向きは残る。Wasm にはまだ出していない。
 - 姿勢だけを返す `ambit.h`（ABI 版 1）は変えない。描画は別のライブラリ `ambit_renderer` で、GPU の無いホストに依存を増やさない。
 
 ## 3. 複数体の描き方

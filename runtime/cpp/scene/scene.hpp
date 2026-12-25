@@ -105,6 +105,8 @@ class Scene {
   void setActivity(ActorRef ref, Activity activity);
   PlayResult play(ActorRef ref, Motion motion);
   void setReducedMotion(ActorRef ref, bool reduced);
+  /** In degrees. See Controller::setFacing. */
+  void setFacing(ActorRef ref, float yaw, float pitch);
   /** Replaces what is in the slot. */
   void equip(ActorRef ref, const std::string& slot, const AccessoryAsset& asset);
   /** False when the slot is empty. */

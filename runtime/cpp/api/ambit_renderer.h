@@ -35,6 +35,9 @@ extern "C" {
 
 #define ANR_VERSION 1u
 #define ANR_MAX_PLACEMENTS 2u
+/* The furthest anr_face turns, in degrees. */
+#define ANR_MAX_FACING_YAW 45.0
+#define ANR_MAX_FACING_PITCH 15.0
 /* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
 #define ANR_MAX_STEP_SECONDS 0.1
 
@@ -120,6 +123,15 @@ ANR_API int32_t anr_load(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_
 ANR_API int32_t anr_dress(anr_ctx* ctx, uint64_t actor, uint64_t generation, anr_str preset);
 
 ANR_API int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t kind, anr_str key, anr_str slot);
+
+/*
+ * Turns an actor, such as towards another one. In degrees, seen from the front: a positive `yaw` is to the right of the
+ * picture, a positive `pitch` is down. 0, 0 is the front. The actor turns there within a second and stays so, also
+ * during motions, which play relative to it. Before its first step, and with ANR_REDUCED_MOTION on, it is there at once.
+ * A new generation faces the front again. Angles past the limits above are ANR_INVALID. The motion TurnToProfile, which turns
+ * by 90 degrees by itself, shows the back of the head when it is added to a yaw to the right.
+ */
+ANR_API int32_t anr_face(anr_ctx* ctx, uint64_t actor, uint64_t generation, double yaw, double pitch);
 
 /*
  * Moves the placed actors on by `dt` seconds and draws them, the last one in front. The others stand still. With no

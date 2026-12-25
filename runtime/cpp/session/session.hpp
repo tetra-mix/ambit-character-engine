@@ -114,6 +114,7 @@ class Session {
   void setProfile(const Profile& profile) { controller_.setProfile(profile); }
   bool interact(const std::optional<Group>& group) { return controller_.interact(group); }
   void setPointer(float yaw, float pitch) { controller_.setPointer(yaw, pitch); }
+  void setFacing(float yaw, float pitch) { controller_.setFacing(yaw, pitch); }
   void stop();
   void setHalted(bool halted);
   void setReducedMotion(bool reduced);

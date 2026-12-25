@@ -298,6 +298,16 @@ int32_t anr_apply(anr_ctx* ctx, uint64_t actor, uint64_t generation, uint32_t ki
   });
 }
 
+int32_t anr_face(anr_ctx* ctx, uint64_t actor, uint64_t generation, double yaw, double pitch) {
+  return guard([&] {
+    require(ctx != nullptr, "ctx is NULL");
+    // Written so that a NaN fails too.
+    require(std::abs(yaw) <= ANR_MAX_FACING_YAW && std::abs(pitch) <= ANR_MAX_FACING_PITCH, "the angles are out of range");
+    ctx->scene.setFacing({actor, generation}, float(yaw), float(pitch));
+    return ANR_OK;
+  });
+}
+
 int32_t anr_frame(anr_ctx* ctx, const anr_placement* placements, size_t count, double dt) {
   if (!ctx) return guard([]() -> int32_t { fail(ANR_INVALID, "ctx is NULL"); });
   return guardOn(ctx->surface, [&]() -> int32_t {

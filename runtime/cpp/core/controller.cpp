@@ -13,6 +13,7 @@ constexpr float kFaceBlend = 0.04f;
 constexpr float kAmplitudeRamp = 0.5f;
 constexpr float kMoodRate = 6.0f;
 constexpr float kPointerSmoothing = 0.10f;
+constexpr float kFacingRate = 8.0f;  // After 0.6 seconds, 95% of a turn is done.
 
 float blendDuration(int channel) { return channel == Body ? kBodyBlend : kFaceBlend; }
 
@@ -278,6 +279,14 @@ void Controller::setPointer(float yaw, float pitch) {
   pointerTarget_[1] = pitch;
 }
 
+void Controller::setFacing(float yaw, float pitch) {
+  facing_[0].target = yaw;
+  facing_[1].target = pitch;
+  if (!updated_ || reduced_) {
+    for (Turn& f : facing_) f = {f.target, f.target, 0.0f};
+  }
+}
+
 bool Controller::tryStart(Motion motion, bool autoBlink, Source source, float speed, float intensity, bool mirror,
                           uint32_t run) {
   if (!autoBlink && !supports(motion)) return false;
@@ -388,6 +397,7 @@ void Controller::setHalted(bool halted) { halted_ = halted; }
 void Controller::setReducedMotion(bool reduced) {
   reduced_ = reduced;
   if (reduced) {
+    for (Turn& f : facing_) f = {f.target, f.target, 0.0f};
     cancelWhere([](const Track& t) {
       return (t.source == Source::Activity || t.source == Source::Interaction) && (t.channels & bit(Body)) != 0;
     });
@@ -403,6 +413,7 @@ bool Controller::bodyClaimed() const {
 
 void Controller::update(float dt) {
   if (!clockRuns() || dt <= 0.0f) return;
+  updated_ = true;
 
   const PostureValues mood = postureValues(behavior(activity_).posture);
   float follow = std::min(1.0f, dt * kMoodRate);
@@ -420,6 +431,14 @@ void Controller::update(float dt) {
   float a = 1.0f - std::exp(-dt / kPointerSmoothing);
   for (int i = 0; i < 2; i++) pointer_[i] += ((reduced_ ? 0.0f : pointerTarget_[i]) - pointer_[i]) * a;
   pointerWeight_ = std::clamp(pointerWeight_ + (bodyClaimed() ? -dt : dt) / kBodyBlend, 0.0f, 1.0f);
+
+  // A critically damped spring, solved exactly, so that the length of the steps does not matter.
+  const float decay = std::exp(-kFacingRate * dt);
+  for (Turn& f : facing_) {
+    const float away = f.angle - f.target, pull = f.speed + kFacingRate * away;
+    f.angle = f.target + (away + pull * dt) * decay;
+    f.speed = (f.speed - kFacingRate * pull * dt) * decay;
+  }
 
   for (float& r : blend_.remaining) r = std::max(0.0f, r - dt);
 
@@ -484,11 +503,14 @@ Pose Controller::pose() const {
   const float tau = glm::two_pi<float>();
   float breathe = 1.0f + kBreatheStretch * amplitude_[0] * (1.0f - std::cos(tau * breathePhase_)) * 0.5f;
   float lift = kFloatHeight * amplitude_[1] * std::sin(tau * floatPhase_);
-  glm::quat look = glm::angleAxis(glm::radians(pointer_[0] * pointerWeight_), glm::vec3(0, 1, 0)) *
-                   glm::angleAxis(glm::radians(pointer_[1] * pointerWeight_), glm::vec3(1, 0, 0));
+  auto turned = [](float yaw, float pitch) {
+    return glm::angleAxis(glm::radians(yaw), glm::vec3(0, 1, 0)) * glm::angleAxis(glm::radians(pitch), glm::vec3(1, 0, 0));
+  };
+  const glm::quat facing = turned(facing_[0].angle, facing_[1].angle);
+  const glm::quat look = turned(pointer_[0] * pointerWeight_, pointer_[1] * pointerWeight_);
   Pose p;
   p.translate = s.body.translate + glm::vec3(0, lift, 0);
-  p.rotate = look * s.body.rotate * glm::angleAxis(glm::radians(mood_.pitch), glm::vec3(1, 0, 0));
+  p.rotate = facing * look * s.body.rotate * glm::angleAxis(glm::radians(mood_.pitch), glm::vec3(1, 0, 0));
   p.scaleY = s.body.scaleY * breathe * mood_.sink;
   p.grow = s.body.grow;
   for (int f = 0; f < kFaceCount; f++) {

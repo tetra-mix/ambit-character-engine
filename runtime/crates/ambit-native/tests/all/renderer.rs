@@ -332,6 +332,24 @@ fn a_bend_stays_until_the_host_lets_go() {
 }
 
 #[test]
+fn the_flattest_and_the_tallest_are_not_cut_off() {
+    let s = Stage::new(300, 300);
+    ok(s.load(1, 1, "human-v1"));
+    for hair in ["short", "afro", "twin-tails", "long"] {
+        let parts =
+            format!(r#"{{"version": 2, "characterId": "human-v1", "accessories": {{}}, "parts": {{"hair": "hair-{hair}"}}}}"#);
+        ok(s.dress(1, 1, &parts));
+        for stretch in [0.5, 1.3] {
+            ok(s.bend(1, 0.0, stretch));
+            let picture = s.picture(&[at(1, 50, 50, 200)], 0.0);
+            // They may reach over their placement, but end before the part that is drawn does.
+            let edge = (0..300).flat_map(|i| [(i, 0), (i, 299), (0, i), (299, i)]);
+            assert_eq!(edge.filter(|&(x, y)| picture.at(x, y)[3] > 0).count(), 0, "{hair} {stretch}");
+        }
+    }
+}
+
+#[test]
 fn an_expression_stays_until_the_host_lets_go() {
     // The same time passes for both, so that they breathe alike.
     let (s, other) = (Stage::new(200, 200), Stage::new(200, 200));
@@ -340,7 +358,8 @@ fn an_expression_stays_until_the_host_lets_go() {
         ok(stage.apply(1, REDUCED_MOTION, "on", ""));
     }
     let different = |dt| s.picture(&[at(1, 0, 0, 200)], dt).different(&other.picture(&[at(1, 0, 0, 200)], dt));
-    for name in ["worry", "surprise", "eyelids"] {
+    let own = "smile surprise worry sparkle proud scared sly drowsy pout flat teary yawn blush munch";
+    for name in own.split(' ').chain(["eyelids"]) {
         ok(s.express(1, name, 1.0));
         assert!(different(0.1) > 20 && different(0.1) > 20, "{name}");
         ok(s.express(1, name, -1.0));
@@ -414,7 +433,7 @@ fn every_refusal_has_its_status_and_a_reason() {
     ok(s.apply(1, GESTURES, "off", ""));
     assert_eq!((s.face(1, 46.0, 0.0), s.face(1, 0.0, -16.0), s.face(1, f64::NAN, 0.0)), (INVALID, INVALID, INVALID));
     assert_eq!(s.face(2, 0.0, 0.0), STALE);
-    assert_eq!((s.bend(1, 46.0, 1.0), s.bend(1, 0.0, 0.5), s.bend(1, f64::NAN, 1.0)), (INVALID, INVALID, INVALID));
+    assert_eq!((s.bend(1, 46.0, 1.0), s.bend(1, 0.0, 0.4), s.bend(1, f64::NAN, 1.0)), (INVALID, INVALID, INVALID));
     assert_eq!((s.bend(2, 0.0, 1.0), s.express(2, "eyelids", 0.0)), (STALE, STALE));
     assert_eq!((s.express(1, "eyelids", 1.5), s.express(1, "eyelids", f64::NAN)), (INVALID, INVALID));
     assert_eq!((s.express(1, "eyelids", 0.5), s.express(1, "worry", 0.5)), (UNSUPPORTED, UNSUPPORTED));

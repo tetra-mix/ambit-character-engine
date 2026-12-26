@@ -17,7 +17,7 @@ pub struct PrimitiveLook {
     pub blend: bool,
     pub material: Option<usize>,
     /** The expression that drives each morph target. */
-    pub morph_face: [Option<usize>; MAX_MORPHS],
+    pub morph_face: Vec<usize>,
 }
 
 impl From<&Primitive> for PrimitiveLook {
@@ -28,7 +28,7 @@ impl From<&Primitive> for PrimitiveLook {
             roughness: p.roughness,
             blend: p.blend,
             material: p.material,
-            morph_face: std::array::from_fn(|m| p.morphs.get(m).map(|m| m.face)),
+            morph_face: p.morphs.iter().map(|m| m.face).collect(),
         }
     }
 }
@@ -53,6 +53,8 @@ pub struct DrawCall<M> {
     pub primitive: usize,
     pub matrix: Mat4,
     pub base: Vec4,
+    /** The morph targets of the primitive that count in this picture. */
+    pub morphs: [usize; MAX_MORPHS],
     pub weights: [f32; MAX_MORPHS],
     pub roughness: f32,
 }
@@ -73,6 +75,19 @@ pub struct View<M> {
     pub opaque: Vec<DrawCall<M>>,
     /** Drawn after `opaque`, in this order, without writing depth. */
     pub blended: Vec<DrawCall<M>>,
+}
+
+/**
+ * The morph targets with the most weight, in their order. A picture takes `MAX_MORPHS` of them, and faces rarely mix more: a
+ * character may have as many expressions as it likes. Each number below that of the targets is there once.
+ */
+fn heaviest(weights: impl Iterator<Item = f32>) -> ([usize; MAX_MORPHS], [f32; MAX_MORPHS]) {
+    let mut all: Vec<_> = weights.enumerate().collect();
+    all.sort_by(|(_, a), (_, b)| b.abs().total_cmp(&a.abs()));
+    all.truncate(MAX_MORPHS);
+    all.sort_by_key(|(m, _)| *m);
+    let at = |i: usize| all.get(i).copied().unwrap_or_default();
+    (std::array::from_fn(|i| at(i).0), std::array::from_fn(|i| at(i).1))
 }
 
 fn effective_color(look: &PrimitiveLook, materials: &[MaterialOverride]) -> Vec4 {
@@ -106,13 +121,14 @@ impl<M: MeshRef> View<M> {
                 if item.hidden.get(primitive) == Some(&true) {
                     continue;
                 }
-                let weight = |face: Option<usize>| item.face.zip(face).map_or(0.0, |(weights, f)| weights[f]);
+                let (morphs, weights) = heaviest(look.morph_face.iter().map(|&f| item.face.map_or(0.0, |weights| weights[f])));
                 let call = DrawCall {
                     mesh: item.mesh,
                     primitive,
                     matrix: item.matrix * look.world,
                     base: effective_color(look, item.materials),
-                    weights: look.morph_face.map(weight),
+                    morphs,
+                    weights,
                     roughness: look.roughness,
                 };
                 if look.blend || call.base.w < 1.0 {
@@ -139,6 +155,17 @@ impl Default for Camera {
     fn default() -> Self {
         Self { orbit: Mat4::IDENTITY, zoom: 1.0 }
     }
+}
+
+/** How far a body can stretch and stay in its part of the picture with all that it may wear. */
+const FITS: f32 = 1.22;
+
+/** The same picture with more around it, for one that is stretched so much that it does not fit any more. */
+fn reaching_over(rect: PixelRect, o: &Ortho) -> (PixelRect, Ortho) {
+    let (x, y) = (rect.w / 4, rect.h / 4);
+    let (dx, dy) = ((o.right - o.left) * x as f32 / rect.w as f32, (o.top - o.bottom) * y as f32 / rect.h as f32);
+    let rect = PixelRect { x: rect.x - x, y: rect.y - y, w: rect.w + 2 * x, h: rect.h + 2 * y };
+    (rect, Ortho { left: o.left - dx, right: o.right + dx, bottom: o.bottom - dy, top: o.top + dy, ..*o })
 }
 
 /**
@@ -170,5 +197,6 @@ pub fn character_view<M: MeshRef>(
     for edge in [&mut o.left, &mut o.right, &mut o.bottom, &mut o.top] {
         *edge /= camera.zoom;
     }
+    let (rect, o) = if state.stretched > FITS { reaching_over(rect, &o) } else { (rect, o) };
     View::new(rect, view_projection(&o, index, count), &items)
 }

@@ -81,6 +81,168 @@
         "node": "Glint.R",
         "target": "Worry"
       }
+    ],
+    "sparkle": [
+      {
+        "node": "Iris.L",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Sparkle"
+      }
+    ],
+    "proud": [
+      {
+        "node": "Iris.L",
+        "target": "Proud"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Proud"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Proud"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Proud"
+      }
+    ],
+    "scared": [
+      {
+        "node": "Iris.L",
+        "target": "Scared"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Scared"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Scared"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Scared"
+      }
+    ],
+    "sly": [
+      {
+        "node": "Iris.L",
+        "target": "Sly"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Sly"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Sly"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Sly"
+      }
+    ],
+    "drowsy": [
+      {
+        "node": "Iris.L",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Drowsy"
+      }
+    ],
+    "pout": [
+      {
+        "node": "Iris.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Pout"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Pout"
+      }
+    ],
+    "flat": [
+      {
+        "node": "Iris.L",
+        "target": "Flat"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Flat"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Flat"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Flat"
+      }
+    ],
+    "teary": [
+      {
+        "node": "Iris.L",
+        "target": "Teary"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Teary"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Teary"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Teary"
+      }
+    ],
+    "yawn": [
+      {
+        "node": "Iris.L",
+        "target": "Yawn"
+      },
+      {
+        "node": "Glint.L",
+        "target": "Yawn"
+      },
+      {
+        "node": "Iris.R",
+        "target": "Yawn"
+      },
+      {
+        "node": "Glint.R",
+        "target": "Yawn"
+      }
     ]
   },
   "license": "CC0-1.0"

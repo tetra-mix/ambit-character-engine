@@ -7,5 +7,43 @@
   "family": "human-v1",
   "slot": "cheeks",
   "model": "./model.glb",
+  "expressions": {
+    "pout": [
+      {
+        "node": "Cheek.Cheek.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Cheek.Teeth.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Cheek.Cheek.R",
+        "target": "Pout"
+      },
+      {
+        "node": "Cheek.Teeth.R",
+        "target": "Pout"
+      }
+    ],
+    "munch": [
+      {
+        "node": "Cheek.Cheek.L",
+        "target": "Munch"
+      },
+      {
+        "node": "Cheek.Teeth.L",
+        "target": "Munch"
+      },
+      {
+        "node": "Cheek.Cheek.R",
+        "target": "Munch"
+      },
+      {
+        "node": "Cheek.Teeth.R",
+        "target": "Munch"
+      }
+    ]
+  },
   "license": "CC0-1.0"
 }

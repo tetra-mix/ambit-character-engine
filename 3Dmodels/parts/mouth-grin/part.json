@@ -49,6 +49,146 @@
         "node": "Mouth.Mouth",
         "target": "Worry"
       }
+    ],
+    "sparkle": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Sparkle"
+      }
+    ],
+    "proud": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Proud"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Proud"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Proud"
+      }
+    ],
+    "scared": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Scared"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Scared"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Scared"
+      }
+    ],
+    "sly": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Sly"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Sly"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Sly"
+      }
+    ],
+    "drowsy": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Drowsy"
+      }
+    ],
+    "pout": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Pout"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Pout"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Pout"
+      }
+    ],
+    "flat": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Flat"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Flat"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Flat"
+      }
+    ],
+    "teary": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Teary"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Teary"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Teary"
+      }
+    ],
+    "yawn": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Yawn"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Yawn"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Yawn"
+      }
+    ],
+    "munch": [
+      {
+        "node": "Mouth.MouthInner",
+        "target": "Munch"
+      },
+      {
+        "node": "Mouth.Teeth",
+        "target": "Munch"
+      },
+      {
+        "node": "Mouth.Mouth",
+        "target": "Munch"
+      }
     ]
   },
   "license": "CC0-1.0"

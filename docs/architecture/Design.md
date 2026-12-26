@@ -41,6 +41,7 @@ Motion → Expression → Appearance → CharacterState
 - 標準の 4 つは、これまでどおり Core が動かす。独自の表情は Session が重みを持ち、モーションは動かさない。
 - 名前は Config の version 5 で宣言する。番号への変換は読み込み時の 1 回だけで、毎フレーム文字列を探さない。
 - 素体に対象が無く、パーツにだけある表情は、空の配列で宣言する。
+- 1 つのプリミティブは、いくつの表情に結び付いてもよい。1 枚の絵で混ぜるのは、重みの大きい 4 つまで（`view.rs` の `heaviest`）。頂点バッファの差し込み口が 4 つで済み、シェーダーは表情の数を知らない。
 
 ```json
 { "version": 5, "expressions": { "smile": [{ "node": "Head", "target": "Smile" }], "pout": [] } }

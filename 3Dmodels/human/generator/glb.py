@@ -8,7 +8,7 @@ import numpy as np
 COLORS = {  # sRGB defaults. Appearance data replaces them by material name.
     "Skin": "#ffdecd", "Hair": "#322d2e", "Brow": "#322d2e", "Iris": "#110f10",
     "EyeWhite": "#ffffff", "EyeLine": "#110f10", "Glint": "#ffffff", "Mouth": "#8a4038",
-    "MouthInner": "#8f3436", "Tongue": "#f08c8c", "Teeth": "#ffffff", "Cheek": "#f68b89",
+    "MouthInner": "#8f3436", "Tongue": "#f08c8c", "Teeth": "#ffffff", "Cheek": "#f68b89", "Tear": "#8fcdf2",
 }
 
 
@@ -34,9 +34,13 @@ def write(path, nodes, colors=None, alpha=None):
     """
     palette, alpha = {**COLORS, **(colors or {})}, alpha or {}
     blob, views, accessors, meshes, out, materials = b"", [], [], [], [], []
+    known = {}
 
     def add(data, kind, component, target):
         nonlocal blob
+        key = kind, component, target, data.tobytes()
+        if key in known:  # many expressions put a mouth away in the same way
+            return known[key]
         a = dict(bufferView=len(views), componentType=component, count=len(data) if kind != "SCALAR" else data.size, type=kind)
         if component == 5121:
             a["normalized"] = True
@@ -46,7 +50,8 @@ def write(path, nodes, colors=None, alpha=None):
         views.append(dict(buffer=0, byteOffset=len(blob), byteLength=len(raw), target=target))
         blob += raw + b"\0" * (-len(raw) % 4)
         accessors.append(a)
-        return len(accessors) - 1
+        known[key] = len(accessors) - 1
+        return known[key]
 
     for node in nodes:
         p, f = np.asarray(node["position"], "<f4"), np.asarray(node["faces"])

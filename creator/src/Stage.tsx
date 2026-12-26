@@ -17,7 +17,10 @@ const MOTIONS: [Motion, string][] = [
 ]
 
 /** The names of the expressions that characters often add. Another one is shown as it is written. */
-const EXPRESSIONS: Record<string, string> = { smile: '笑顔', surprise: 'おどろき', worry: '困り顔' }
+const EXPRESSIONS: Record<string, string> = {
+  smile: '笑顔', surprise: 'おどろき', worry: '困り顔', sparkle: 'わくわく', proud: '得意げ', scared: 'びくびく', sly: 'いたずら顔',
+  drowsy: '眠そう', pout: 'むすっと', flat: 'ジト目', teary: '涙目', yawn: 'あくび', blush: 'まっか', munch: 'もぐもぐ',
+}
 const EASE_MS = 160
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))

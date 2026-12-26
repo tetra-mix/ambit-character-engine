@@ -49,6 +49,96 @@
         "node": "Brow.R",
         "target": "Worry"
       }
+    ],
+    "sparkle": [
+      {
+        "node": "Brow.L",
+        "target": "Sparkle"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Sparkle"
+      }
+    ],
+    "proud": [
+      {
+        "node": "Brow.L",
+        "target": "Proud"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Proud"
+      }
+    ],
+    "scared": [
+      {
+        "node": "Brow.L",
+        "target": "Scared"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Scared"
+      }
+    ],
+    "sly": [
+      {
+        "node": "Brow.L",
+        "target": "Sly"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Sly"
+      }
+    ],
+    "drowsy": [
+      {
+        "node": "Brow.L",
+        "target": "Drowsy"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Drowsy"
+      }
+    ],
+    "pout": [
+      {
+        "node": "Brow.L",
+        "target": "Pout"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Pout"
+      }
+    ],
+    "flat": [
+      {
+        "node": "Brow.L",
+        "target": "Flat"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Flat"
+      }
+    ],
+    "teary": [
+      {
+        "node": "Brow.L",
+        "target": "Teary"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Teary"
+      }
+    ],
+    "yawn": [
+      {
+        "node": "Brow.L",
+        "target": "Yawn"
+      },
+      {
+        "node": "Brow.R",
+        "target": "Yawn"
+      }
     ]
   },
   "license": "CC0-1.0"

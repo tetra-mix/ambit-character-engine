@@ -194,7 +194,10 @@ fn an_expression_of_the_characters_own_stands_next_to_the_standard_ones() {
     let looks: Vec<PrimitiveLook> = data.primitives.iter().map(PrimitiveLook::from).collect();
     let rect = PixelRect { x: 0, y: 0, w: 10, h: 10 };
     let view = character_view(&state, rect, (0, 1), &Camera::default(), Looks(&looks), |_| None, |_| None);
-    assert_eq!(view.opaque[0].weights, looks[0].morph_face.map(|f| f.map_or(0.0, |f| state.face[f])));
+    let call = &view.opaque[0];
+    for (&morph, weight) in call.morphs.iter().zip(call.weights).take(looks[0].morph_face.len()) {
+        assert_eq!(weight, state.face[looks[0].morph_face[morph]]);
+    }
 
     assert!(s.set_expression(FACE_COUNT, None));
     assert_eq!(s.state().face[FACE_COUNT], 0.0);

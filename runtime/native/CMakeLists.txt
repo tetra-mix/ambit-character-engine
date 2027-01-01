@@ -86,11 +86,11 @@ if(AMBIT_RENDERER)
   add_c_test(ambit_renderer)
   # These need a session with a screen.
   if(APPLE)
-    add_subdirectory(examples/overlay-macos)
+    add_subdirectory(../../examples/native/overlay-macos overlay-macos)
     # Draws for a few seconds and asks the system where clicks would land.
     add_test(NAME overlay COMMAND overlay --measure 3)
   elseif(WIN32)
-    add_subdirectory(examples/overlay-windows)
+    add_subdirectory(../../examples/native/overlay-windows overlay-windows)
     set_target_properties(overlay PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     # Which puts the DLL into the same directory.
     add_dependencies(overlay ambit_renderer)

@@ -30,7 +30,7 @@ npm run example
 
 表示された URL をブラウザで開くと、すべての動作と状態を試せます。
 
-見た目を編集する画面は [Ambit Creator](creator/)、チャットに組み込んだ例は [Ambit Chat](examples/chat/) にあります。
+見た目を編集する画面は [Ambit Creator](creator/)、チャットに組み込んだ例は [Ambit Chat](examples/chat/) にあります。デスクトップの例も含めた一覧は [examples/](examples/) にあります。
 
 ## アプリに組み込む
 
@@ -62,7 +62,7 @@ npm にある `ambit-character` 0.4.0 は古い版で、ここに書いた機能
 | [runtime/native/](runtime/native/) | デスクトップアプリなどから使う C ライブラリ |
 | [react/](react/) | React のコンポーネント |
 | [creator/](creator/) | 見た目を編集する画面 |
-| [examples/chat/](examples/chat/) | チャットアプリの例 |
+| [examples/](examples/) | 動かして見る例。ブラウザ、チャットアプリ、デスクトップ |
 | [3Dmodels/](3Dmodels/) | キャラクター、パーツ、小物 |
 | [generation/](generation/) | 自分のキャラクターを、外部の AI を使って作る手順 |
 | [docs/](docs/) | 設計資料 |

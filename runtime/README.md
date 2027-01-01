@@ -85,10 +85,6 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | `src` | TypeScript SDK。引数と設定の検証、Canvas・可視性・reduced motion の監視、フレームループ、イベント配信、Pointer Events の判定、パッケージの検査 |
 | `src/session` | あるべき状態と実際の状態の差分の反映。UI の種類によらない |
 | `src/web-component.ts` | `<ambit-character>` 要素。Session の薄い包み |
-| `examples/basic` | 全動作・全状態・表情を試せるページ |
-| `examples/accessories` | 帽子・メガネ・ヘッドホンの着せ替えと、Activity 連動の一時装着 |
-| `examples/behavior-customization` | 状態ごとの定義を JSON で編集して上書きするページ |
-| `examples/interactions` | Interaction・Profile・55 動作を試せるページ |
 | `test` | ネイティブ・単体・ブラウザのテスト、球体とアクセサリーの GLB、テスト用のパッケージ |
 
 ## ビルドとテスト
@@ -101,7 +97,7 @@ Rust（[rustup](https://rustup.rs/)）、Node.js 22、Chrome が必要です。W
     npm run build          # dist/ に ESM・型定義・Wasm を出力
     npm test               # Rust → 設定の単体 → ブラウザの順に実行
 
-`npm run example` でローカルサーバーを起動し、表示された URL を開くとサンプルが動きます。
+`npm run example` でローカルサーバーを起動し、表示された URL を開くと、[ブラウザの例](../examples/README.md)が動きます。
 
 | テスト | 対象 |
 |---|---|

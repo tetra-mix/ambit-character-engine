@@ -156,10 +156,13 @@ jobs:
       - name: Tests in Rust
         run: cargo test --locked --package ambit-core --package ambit-render --package ambit-native
       - name: Build the C library
+        id: library
+        if: '!cancelled()'
         run: |
           cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
           cmake --build build/native --config Release
       - name: Tests in C
+        if: "!cancelled() && steps.library.outcome == 'success'"
         run: ctest --test-dir build/native -C Release --output-on-failure
       - name: Keep what the screen showed
         if: "!cancelled() && runner.os == 'Windows'"
@@ -180,7 +183,7 @@ jobs:
           cmake --build build/static --config Release
           cmake --install build/static --config Release --prefix "$RUNNER_TEMP/static"
           for kind in shared static; do
-            cmake -S native/examples/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=Release
+            cmake -S ../examples/native/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/headless-$kind" --config Release
             exe=$(find "build/headless-$kind" -name 'headless' -type f -o -name 'headless.exe' | head -1)
             PATH="$RUNNER_TEMP/$kind/bin:$PATH" "$exe" ../3Dmodels/boy/model.glb | tee "$RUNNER_TEMP/$kind.txt"

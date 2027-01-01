@@ -4,7 +4,7 @@ description = "Builds ambit-web into dist/, for npm run build:wasm."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license-file.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

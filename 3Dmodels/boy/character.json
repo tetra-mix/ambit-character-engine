@@ -4,6 +4,7 @@
   "id": "soft-boy",
   "name": "Soft Boy",
   "model": "./model.glb",
+  "license": "MIT",
   "config": {
     "version": 4,
     "expressions": {

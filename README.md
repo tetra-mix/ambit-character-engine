@@ -1,76 +1,74 @@
 # Ambit Character Engine
 
-Web アプリから 3D キャラクターの動作や表情を制御する TypeScript ライブラリです。Rust / WebAssembly と WebGPU（使えないブラウザでは WebGL2）を使い、アプリの活動状態に合わせてキャラクターが自律的に振る舞います。
+アプリの中に、生きているように動く 3D キャラクターを置くためのエンジンです。
 
-## 実装
+アプリが「考え中」と伝えると、キャラクターは首を傾け、間を置いて周りを見回します。終わったと伝えれば、正面に戻って軽く跳ねます。まばたきや呼吸、仕草の順番は Ambit が決めるので、アプリが動きを 1 つずつ指示する必要はありません。
 
-[runtime/](runtime/) に TypeScript SDK と Rust のランタイムがあります。ビルドとテストの方法は [runtime/README.md](runtime/README.md) を参照してください。React 用のコンポーネントは [react/](react/) にあります。ブラウザ以外のアプリから使う C ライブラリ（姿勢の計算と、Metal・Direct3D 12・Vulkan などでの描画）は [runtime/native/](runtime/native/) にあります。設計は [docs/native/Design.md](docs/native/Design.md)、ランタイム全体の土台と独自の表情は [docs/architecture/Design.md](docs/architecture/Design.md) です。
+*Ambit is a 3D character engine for apps. Tell it what your app is doing, and the character acts it out. Rust + wgpu, for the web (WebGPU / WebGL2) and native apps (C API). The documentation is in Japanese.*
 
-## キャラクターを編集する
+![髪、目、顔の形、色を組み合わせた 16 人のキャラクター](3Dmodels/human/Preview.png)
 
-[Ambit Creator](creator/) は、髪や目などのパーツ、色、顔の形、小物を画面で選び、組み合わせを JSON に保存するアプリです。パーツと保存データの形は [着せ替えの設計書](docs/v0.6/Appearance.md) にあります。
+## できること
 
-## 外部の AI でキャラクターを作る
+- **状態を渡すだけで動く。** 考え中、検索中、作業中などの状態に合わせて、55 種類の動作から選んで動きます。
+- **見た目を組み合わせられる。** 102 個のパーツ、色、顔の形、帽子やメガネなどの小物を選び、JSON に保存できます。
+- **触ると反応する。** クリックやホバーに反応し、ポインターを目で追います。
+- **Web でもデスクトップでも使える。** ブラウザでは WebGPU で、使えなければ WebGL2 で描きます。デスクトップアプリからは C ライブラリで、透過した窓にも描けます。
 
-[generation/](generation/) に、Claude や ChatGPT などに渡すプロンプトと、受け取った GLB を検証して直す手順があります。
+## 試す
 
-## チャットのサンプル
+Node.js 22 と Rust（[rustup](https://rustup.rs/)）が必要です。
 
-[Ambit Chat](examples/chat/) は assistant-ui と Ambit を組み合わせた React アプリです。男の子のモデル Soft Boy が、応答待ちや回答中に動きます。顔を押すとメガネや小物を試着して保存できます。API キーなしで動くデモと、OpenAI 互換 API に接続するモードがあります。
+```sh
+git clone https://github.com/tetra-mix/ambit-character-engine.git
+cd ambit-character-engine/runtime
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run build
+npm run example
+```
 
-## v0.5 設計資料
+表示された URL をブラウザで開くと、すべての動作と状態を試せます。
 
-あるべき状態を渡すだけで差分が反映される Session と、その上の React コンポーネント・Web Component を追加する版です。
+見た目を編集する画面は [Ambit Creator](creator/)、チャットに組み込んだ例は [Ambit Chat](examples/chat/) にあります。
 
-- [設計書](docs/v0.5/Design.md)
-- [TypeScript 公開 API](docs/v0.5/index.d.ts)
+## アプリに組み込む
 
-## v0.4 設計資料
+```ts
+import { Character } from "ambit-character"
 
-アクセサリーをキャラクター間で共有できるようにし（寸法に合わせた大きさ、キャラクターごとの補正）、色の変更、揺れ、Behavior の部分変更、装備の保存と復元、検証を追加する版です。
+const boy = await Character.create({ canvas, package: "/3Dmodels/boy/character.json" })
+boy.setActivity("Thinking")
+boy.play("Wink")
+```
 
-- [設計書](docs/v0.4/Design.md)
-- [セルフレビューの指摘と反映箇所](docs/v0.4/Review.md)
-- [TypeScript 公開 API](docs/v0.4/index.d.ts)
-- [計測結果](docs/v0.4/Bench.md)
-- [オフライン閲覧用 HTML](docs/v0.4/Design.html)
+React では、コンポーネントを置くだけです。
 
-## v0.3 設計資料
+```tsx
+import { AmbitCharacter } from "ambit-character-react"
 
-動作を 55 種類に増やし、キャラクターの個性（Profile）、クリックやホバーへの反応（Interaction）、配布形式（Asset Package）、React コンポーネントを追加した版です。
+<AmbitCharacter package="/3Dmodels/boy/character.json" activity="Thinking" size={200} />
+```
 
-- [設計書](docs/v0.3/Design.md)
-- [セルフレビューの指摘と反映箇所](docs/v0.3/Review.md)
-- [TypeScript 公開 API](docs/v0.3/index.d.ts)
-- [オフライン閲覧用 HTML](docs/v0.3/Design.html)
+`character.json` と `model.glb` は、アプリの公開フォルダに同じ並びで置いてください。
 
-## v0.2 設計資料
+npm にある `ambit-character` 0.4.0 は古い版で、ここに書いた機能の一部がなく、MIT ライセンスでもありません。新しい版を出すまでは、上の手順でビルドしたフォルダを `npm install <このリポジトリ>/runtime` で入れてください。
 
-Behavior のカスタマイズ（状態ごとの動きの上書き）と、アクセサリーの装着（Anchor・Slot・着せ替え）を追加した版です。
+## 中を見る
 
-- [設計書](docs/v0.2/Design.md)
-- [セルフレビューの指摘と反映箇所](docs/v0.2/Review.md)
-- [TypeScript 公開 API](docs/v0.2/index.d.ts)
-- [Soft Boy の Anchor 設定例](docs/v0.2/boy.json)
-- [オフライン閲覧用 HTML](docs/v0.2/Design.html)
+| 場所 | 中身 |
+|---|---|
+| [runtime/](runtime/) | エンジン本体（Rust）と TypeScript の SDK。使い方、ビルド、テスト |
+| [runtime/native/](runtime/native/) | デスクトップアプリなどから使う C ライブラリ |
+| [react/](react/) | React のコンポーネント |
+| [creator/](creator/) | 見た目を編集する画面 |
+| [examples/chat/](examples/chat/) | チャットアプリの例 |
+| [3Dmodels/](3Dmodels/) | キャラクター、パーツ、小物 |
+| [generation/](generation/) | 自分のキャラクターを、外部の AI を使って作る手順 |
+| [docs/](docs/) | 設計資料 |
 
-## v0.1 設計資料
+まだ 1.0 の前で、API は変わることがあります。動作は、ヘッドレスの Chrome と、Linux・macOS・Windows の自動テストで確かめています。ほかのブラウザでは確かめていません。
 
-- [設計書](docs/v0.1/Design.md)
-- [セルフレビューの指摘と反映箇所](docs/v0.1/Review.md)
-- [TypeScript 公開 API](docs/v0.1/index.d.ts)
-- [Soft Boy の表情設定例](docs/v0.1/boy.json)
-- [全 55 動作・11 活動状態の対応計画](docs/v0.1/coverage.csv)
-- [オフライン閲覧用 HTML](docs/v0.1/Design.html)（ダウンロードしてブラウザで開けます）
+## ライセンス
 
-パッケージ名と API は仮称です。
-
-## 3D モデル
-
-[Soft Boy](3Dmodels/boy/) は黒髪の男の子のアバターです。ランタイムの全サンプルで使用しています。[キャラクター設定](3Dmodels/boy/character.json) と [GLB](3Dmodels/boy/model.glb) を同じディレクトリに置いて読み込めます。
-
-![Soft Boy の正面・斜め・右側面](3Dmodels/boy/Preview.png)
-
-[Blender ファイル](3Dmodels/boy/SoftBoy.blend) · [生成コード](3Dmodels/boy/generator/) · [アクセサリー](3Dmodels/accessories/)
-
-[human-v1](3Dmodels/human/) は、髪・目・顔の形・色を組み合わせられる人間型のモデルです。[交換パーツ](3Dmodels/parts/) は 89 種類あります。
+[MIT](LICENSE) です。3D モデルには CC0-1.0 のものもあります（[一覧](3Dmodels/README.md)）。依存ライブラリの表記は [THIRD_PARTY_LICENSES.md](runtime/THIRD_PARTY_LICENSES.md) にあります。

@@ -2,7 +2,7 @@
   "name": "ambit-character",
   "version": "0.5.0",
   "description": "Drive a 3D character's motions and expressions from a web app's activity state.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
@@ -43,5 +43,5 @@
     "puppeteer-core": "^24.0.0",
     "typescript": "^7.1.2"
   },
-  "author": "Ryouma Yoshitaka"
+  "author": "tetra-mix"
 }

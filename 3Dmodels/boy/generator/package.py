@@ -182,6 +182,7 @@ package = dict(
     id="soft-boy",
     name="Soft Boy",
     model="./model.glb",
+    license="MIT",
     config=cfg,
 )
 (folder / "character.json").write_text(json.dumps(package, indent=2) + "\n")

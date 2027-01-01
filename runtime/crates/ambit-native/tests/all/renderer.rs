@@ -491,6 +491,8 @@ fn every_refusal_has_its_status_and_a_reason() {
     let mut other = null_mut();
     assert_eq!(unsafe { anr_surface_offscreen(0, 8, &mut other) }, INVALID);
     assert!(other.is_null());
+    assert_eq!(unsafe { anr_surface_wayland(null_mut(), null_mut(), 8, 8, &mut other) }, INVALID);
+    assert!(other.is_null());
     let mut surface = s.surface;
     assert_eq!(unsafe { anr_surface_destroy(&mut surface) }, INVALID);
     assert!(!surface.is_null());

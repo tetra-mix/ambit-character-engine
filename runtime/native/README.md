@@ -69,7 +69,7 @@ macOS は Metal、Windows は Direct3D 12、Linux は Vulkan か OpenGL で描�
 ```c
 anr_surface* surface;
 anr_ctx* ctx;
-anr_surface_metal(layer, width, height, &surface);           // CAMetalLayer。Windows は anr_surface_window に HWND
+anr_surface_metal(layer, width, height, &surface);           // CAMetalLayer。Windows は anr_surface_window に HWND、Wayland は anr_surface_wayland に wl_surface
 anr_create(surface, STR("3Dmodels/catalog.json"), &ctx);
 anr_load(ctx, 1, 1, STR("soft-boy"));                        // 個体 1、世代 1
 anr_load(ctx, 2, 1, STR("test-round"));
@@ -92,6 +92,7 @@ anr_surface_destroy(&surface);
 - **続く表情:** `anr_express(ctx, 1, 1, STR("worry"), 0.8)` で、キャラクターが名前を付けた表情を保ちます。`eyelids` は両目のまぶたです。負の重みを渡すと、やめます。目の形を変える表情の間は、まばたきをしません。
 - **反応:** `anr_react(ctx, 1, 1, ANR_ENJOY, 0.8)` で、気持ちを一度だけ見せます。どの動きにするかは Ambit が選びます。強さは 0〜1 で、毎回渡します。`ANR_REDUCED_MOTION` の間は、体だけで見せる反応は何も動かずに成功を返します。
 - **仕草:** `anr_apply(ctx, 1, 1, ANR_GESTURES, STR("off"), STR(""))` で、待っている間の自動の仕草を止めます。呼吸とまばたきは続きます。
+- **Linux の窓:** `anr_surface_wayland(display, surface, width, height, &out)` で、Wayland の `wl_surface` に直接描きます。透過には Vulkan が要ります。使えないときは `ANR_GPU_ERROR` を返すので、`anr_surface_offscreen` に描いて `anr_surface_read` で読んでください。X11 の窓には、いつもこの読む方法を使います。
 - **座標:** 描画先の左上を原点とする物理ピクセルです。
 - **時間:** 配置した個体だけが、最大 0.1 秒ずつ進みます。
 - **失敗:** 状態コードを返し、理由を `anr_get_error` で読めます。`ANR_NO_TARGET` は次のフレームでやり直してください。`ANR_GPU_ERROR` は、Windows でドライバーが入れ替わったときなどに起きます。`anr_ctx` と `anr_surface` を作り直してください。
@@ -114,7 +115,7 @@ CMake からは `ambit.h` と同じ `ambit::ambit` で使います。Linux の�
 - Linux の Vulkan（Mesa のソフトウェア描画）、GitHub Actions の macOS の Metal と Windows の Direct3D 12 で、オフスクリーンの描画の画素を検査しています。
 - Windows の見本は、GitHub Actions の Windows Server 2025 の画面で検査しています。透過、個体の横と上へのクリックの行き先、ドラッグ、スリープの通知での停止と復帰、描画先の作り直しです。macOS の見本は、数秒描いて、クリックの行き先を OS に尋ねるところまでです。
 - 実機の GPU では、まだ動かしていません。CPU とメモリも測り直していません（C++ と sokol_gfx のころは、Apple M3 で 2 体、待機 15 fps のとき CPU 3.0%・84 MiB でした）。画面の拡大率の変更と、本当のスリープも確かめていません。
-- Linux の窓は、このライブラリからは開けません。
+- Linux の Wayland の窓は、仮の画面（Sway、KWin、GNOME）の上の anone で、Mesa のソフトウェア描画を使って、透過と大きさの変更を見ました。自動の検査はありません。
 
 ## ライセンス
 

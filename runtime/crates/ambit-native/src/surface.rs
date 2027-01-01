@@ -16,7 +16,7 @@ enum Target {
     /** Without a window. The size is that of the texture, which is made with the first picture. */
     Offscreen(Option<wgpu::Texture>),
     /** With the size it is set up for. */
-    Window(wgpu::Surface<'static>, (u32, u32)),
+    Window(wgpu::Surface<'static>, wgpu::PresentMode, (u32, u32)),
 }
 
 pub struct Surface {
@@ -27,10 +27,15 @@ pub struct Surface {
     size: (u32, u32),
 }
 
-fn instance() -> wgpu::Instance {
+fn instance(is_for_window: bool) -> wgpu::Instance {
     let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
     // On Windows only Direct3D shows a window with transparency, and wgpu would take Vulkan first where there is a driver.
-    let usual = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::all() };
+    // On Linux only Vulkan does: with OpenGL wgpu makes every window opaque.
+    let usual = match is_for_window {
+        _ if cfg!(windows) => wgpu::Backends::DX12,
+        true if cfg!(target_os = "linux") => wgpu::Backends::VULKAN,
+        _ => wgpu::Backends::all(),
+    };
     // WGPU_BACKEND picks another one, for tests.
     d.backends = wgpu::Backends::from_env().unwrap_or(usual);
     // The way that keeps the transparency.
@@ -38,7 +43,7 @@ fn instance() -> wgpu::Instance {
     wgpu::Instance::new(d)
 }
 
-fn device_for(instance: &wgpu::Instance, surface: Option<&wgpu::Surface>) -> Result<(wgpu::Device, wgpu::Queue)> {
+fn device_for(instance: &wgpu::Instance, surface: Option<&wgpu::Surface>) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
     // The software renderer of the system stands in when there is no usable GPU.
     let adapter = [false, true]
         .into_iter()
@@ -57,12 +62,13 @@ fn device_for(instance: &wgpu::Instance, surface: Option<&wgpu::Surface>) -> Res
     let required_limits =
         wgpu::Limits { max_buffer_size: has.max_buffer_size, ..wgpu::Limits::downlevel_webgl2_defaults().using_resolution(has) };
     let descriptor = wgpu::DeviceDescriptor { required_limits, ..Default::default() };
-    block_on(adapter.request_device(&descriptor)).map_err(|e| Error::gpu(e.to_string()))
+    let (device, queue) = block_on(adapter.request_device(&descriptor)).map_err(|e| Error::gpu(e.to_string()))?;
+    Ok((adapter, device, queue))
 }
 
 impl Surface {
     pub fn offscreen(width: u32, height: u32) -> Result<Self> {
-        let (device, queue) = device_for(&instance(), None)?;
+        let (_, device, queue) = device_for(&instance(false), None)?;
         let format = wgpu::TextureFormat::Rgba8Unorm;
         Ok(Self { device, queue, format, target: Target::Offscreen(None), size: (width, height) })
     }
@@ -72,12 +78,23 @@ impl Surface {
      * The target must be alive for as long as the surface.
      */
     pub unsafe fn window(target: wgpu::SurfaceTargetUnsafe, width: u32, height: u32) -> Result<Self> {
-        let instance = instance();
+        let instance = instance(true);
         // SAFETY: as the caller promises.
         let surface = unsafe { instance.create_surface_unsafe(target) }.map_err(|e| Error::gpu(e.to_string()))?;
-        let (device, queue) = device_for(&instance, Some(&surface))?;
+        let (adapter, device, queue) = device_for(&instance, Some(&surface))?;
         let format = wgpu::TextureFormat::Bgra8Unorm;
-        Ok(Self { device, queue, format, target: Target::Window(surface, (0, 0)), size: (width, height) })
+        let mode = if cfg!(target_os = "linux") {
+            let can = surface.get_capabilities(&adapter);
+            if !can.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied) || !can.formats.contains(&format) {
+                return Err(Error::gpu("this GPU cannot show a window with transparency"));
+            }
+            // With Fifo the app would stand still while nobody sees the window, because Wayland then asks for no pictures.
+            let waits_for_nobody = can.present_modes.contains(&wgpu::PresentMode::Mailbox);
+            if waits_for_nobody { wgpu::PresentMode::Mailbox } else { wgpu::PresentMode::Fifo }
+        } else {
+            wgpu::PresentMode::Fifo
+        };
+        Ok(Self { device, queue, format, target: Target::Window(surface, mode, (0, 0)), size: (width, height) })
     }
 
     pub fn renderer(&self) -> Renderer {
@@ -115,7 +132,7 @@ impl Surface {
                 renderer.draw(&texture.create_view(&Default::default()), size, views)?;
                 *kept = Some(texture);
             }
-            Target::Window(surface, configured) => {
+            Target::Window(surface, mode, configured) => {
                 let configure = || {
                     let config = wgpu::SurfaceConfiguration {
                         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -123,7 +140,7 @@ impl Surface {
                         color_space: wgpu::SurfaceColorSpace::Srgb,
                         width: size.0,
                         height: size.1,
-                        present_mode: wgpu::PresentMode::Fifo,
+                        present_mode: *mode,
                         desired_maximum_frame_latency: 2,
                         alpha_mode: wgpu::CompositeAlphaMode::PreMultiplied,
                         view_formats: Vec::new(),

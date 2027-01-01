@@ -55,3 +55,9 @@ fn fragment(v: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4
   let a = draw.base.a * v.color.a;
   return vec4f(to_srgb(c) * a, a);
 }
+
+// Only how much of what is behind it a character covers, for its shadow.
+@fragment
+fn covers(v: Varying) -> @location(0) vec4f {
+  return vec4f(draw.base.a * v.color.a, 0.0, 0.0, 1.0);
+}

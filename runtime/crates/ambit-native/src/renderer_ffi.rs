@@ -12,7 +12,7 @@ use std::rc::Rc;
 use ambit_core::motion::{Activity, Motion};
 use ambit_core::player::Bend;
 use ambit_core::reaction::Reaction;
-use ambit_core::view::PixelRect;
+use ambit_core::view::{Ground, PixelRect, Shadow};
 
 use crate::error::{Error, Result};
 use crate::json::valid_name;
@@ -42,6 +42,7 @@ const MAX_FACING_PITCH: f64 = 15.0;
 const MAX_BEND_ROLL: f64 = 45.0;
 const MIN_BEND_STRETCH: f64 = 0.5;
 const MAX_BEND_STRETCH: f64 = 1.3;
+const MAX_SHADOW_BLUR: f64 = 64.0;
 const MAX_STEP_SECONDS: f64 = 0.1;
 const MAX_PRESET: usize = 64 * 1024;
 const MAX_POSITION: u32 = 1 << 20;
@@ -62,6 +63,20 @@ pub struct AnrPlacement {
     pub y: i32,
     pub w: i32,
     pub h: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct AnrShadow {
+    pub x: f64,
+    pub y: f64,
+    pub blur: f64,
+    pub opacity: f64,
+    pub ground_x: f64,
+    pub ground_y: f64,
+    pub ground_w: f64,
+    pub ground_h: f64,
+    pub ground_opacity: f64,
 }
 
 pub struct AnrSurface {
@@ -369,6 +384,31 @@ pub unsafe extern "C" fn anr_bend(ctx: *mut AnrCtx, actor: u64, generation: u64,
         let fine = roll.abs() <= MAX_BEND_ROLL && (MIN_BEND_STRETCH..=MAX_BEND_STRETCH).contains(&stretch);
         require(fine, "the bend is out of range")?;
         ctx.scene.set_bend(ActorRef { actor, generation }, Bend { roll: roll as f32, stretch: stretch as f32 })
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn anr_cast(ctx: *mut AnrCtx, actor: u64, generation: u64, shadow: *const AnrShadow) -> i32 {
+    guard(|| {
+        // SAFETY: as the header asks.
+        let (ctx, shadow) = unsafe { (borrow(ctx, "ctx")?, shadow.as_ref()) };
+        let shadow = shadow.map_or(Ok(Shadow::default()), |s| -> Result<Shadow> {
+            let is_near = |at: f64| at.abs() <= f64::from(MAX_POSITION);
+            let fine = [s.x, s.y, s.ground_x, s.ground_y].into_iter().all(is_near)
+                && [s.ground_w, s.ground_h].into_iter().all(|half| half >= 0.0 && is_near(half))
+                && (0.0..=MAX_SHADOW_BLUR).contains(&s.blur)
+                && [s.opacity, s.ground_opacity].iter().all(|opacity| (0.0..=1.0).contains(opacity));
+            require(fine, "the shadow is out of range")?;
+            let ground = Ground {
+                x: s.ground_x as f32,
+                y: s.ground_y as f32,
+                w: s.ground_w as f32,
+                h: s.ground_h as f32,
+                opacity: s.ground_opacity as f32,
+            };
+            Ok(Shadow { x: s.x as f32, y: s.y as f32, blur: s.blur as f32, opacity: s.opacity as f32, ground })
+        })?;
+        ctx.scene.set_shadow(ActorRef { actor, generation }, shadow)
     })
 }
 

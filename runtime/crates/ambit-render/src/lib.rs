@@ -1,6 +1,8 @@
 //! Draws the views of `ambit_core::view` with wgpu. The host makes the device and gives the texture to draw to, so the
 //! same code draws in the browser, in a window and to a picture in memory.
 
+mod shadow;
+
 use std::sync::{Arc, Mutex};
 
 use ambit_core::glam::{Mat3, Mat4, Vec3};
@@ -115,6 +117,8 @@ pub struct Renderer {
     zeros: wgpu::Buffer,
     uniforms: Option<(wgpu::Buffer, wgpu::BindGroup)>,
     targets: Option<Targets>,
+    /** Made with the first shadow. */
+    shadows: Option<shadow::Shadows>,
     error: Arc<Mutex<Option<String>>>,
 }
 
@@ -160,6 +164,7 @@ impl Renderer {
             zeros,
             uniforms: None,
             targets: None,
+            shadows: None,
             error,
         }
     }
@@ -217,6 +222,7 @@ impl Renderer {
                 uniforms.resize(uniforms.len().next_multiple_of(UNIFORM_STEP), 0);
             }
         }
+        let plan = self.plan_shadows(&seen, (width, height), &mut uniforms);
         self.reserve(uniforms.len());
         self.resize(wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
         for (view, ..) in &seen {
@@ -228,6 +234,10 @@ impl Renderer {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        if let Some((buffer, _)) = &self.uniforms {
+            self.queue.write_buffer(buffer, 0, &uniforms);
+        }
+        self.draw_masks(&mut encoder, &seen, &plan);
         let targets = self.targets.as_ref().expect("made above");
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
@@ -246,15 +256,19 @@ impl Renderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if let Some((buffer, group)) = &self.uniforms {
-            self.queue.write_buffer(buffer, 0, &uniforms);
+        if let Some((_, group)) = &self.uniforms {
+            // All of them are behind every character.
+            self.draw_shadows(&mut pass, group, &plan);
             let mut offset = 0;
             for (view, r, _) in &seen {
                 pass.set_viewport(r.x as f32, r.y as f32, r.w as f32, r.h as f32, 0.0, 1.0);
                 for (blend, calls) in [(false, &view.opaque), (true, &view.blended)] {
                     for call in calls {
                         pass.set_bind_group(0, group, &[offset]);
-                        self.draw_primitive(&mut pass, call, blend);
+                        if let Some(pipeline) = &self.pipelines[call.mesh.ranges[call.primitive].slots()][usize::from(blend)] {
+                            pass.set_pipeline(pipeline);
+                            self.draw_primitive(&mut pass, call);
+                        }
                         offset += UNIFORM_STEP as u32;
                     }
                 }
@@ -265,11 +279,9 @@ impl Renderer {
         self.check()
     }
 
-    fn draw_primitive(&self, pass: &mut wgpu::RenderPass, call: &DrawCall<&Mesh>, blend: bool) {
+    fn draw_primitive(&self, pass: &mut wgpu::RenderPass, call: &DrawCall<&Mesh>) {
         let mesh = call.mesh;
         let range = &mesh.ranges[call.primitive];
-        let Some(pipeline) = &self.pipelines[range.slots()][usize::from(blend)] else { return };
-        pass.set_pipeline(pipeline);
         pass.set_vertex_buffer(0, mesh.vertices.slice(range.vertices..));
         for (m, &morph) in call.morphs.iter().enumerate() {
             let used = m < range.slots();
@@ -328,6 +340,34 @@ impl Renderer {
         if self.pipelines[morphs][usize::from(blend)].is_some() {
             return;
         }
+        let pipeline = self.character_pipeline(
+            morphs,
+            "fragment",
+            wgpu::ColorTargetState {
+                format: self.format,
+                blend: blend.then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            },
+            Some(wgpu::DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: Some(!blend),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            SAMPLES,
+        );
+        self.pipelines[morphs][usize::from(blend)] = Some(pipeline);
+    }
+
+    fn character_pipeline(
+        &self,
+        morphs: usize,
+        fragment: &str,
+        target: wgpu::ColorTargetState,
+        depth_stencil: Option<wgpu::DepthStencilState>,
+        count: u32,
+    ) -> wgpu::RenderPipeline {
         let vertex = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x4];
         let offsets = [
             wgpu::vertex_attr_array![3 => Float32x3, 4 => Float32x3],
@@ -344,7 +384,7 @@ impl Renderer {
             let step_mode = if m < morphs { wgpu::VertexStepMode::Vertex } else { wgpu::VertexStepMode::Instance };
             Some(wgpu::VertexBufferLayout { array_stride: size_of::<Offset>() as u64, step_mode, attributes })
         }));
-        let pipeline = self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: None,
             layout: Some(&self.layout),
             vertex: wgpu::VertexState {
@@ -355,28 +395,17 @@ impl Renderer {
             },
             // Both sides are drawn. The shader turns the normals of the back.
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(!blend),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState { count: SAMPLES, ..Default::default() },
+            depth_stencil,
+            multisample: wgpu::MultisampleState { count, ..Default::default() },
             fragment: Some(wgpu::FragmentState {
                 module: &self.shader,
-                entry_point: Some("fragment"),
+                entry_point: Some(fragment),
                 compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: self.format,
-                    blend: blend.then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets: &[Some(target)],
             }),
             multiview_mask: None,
             cache: None,
-        });
-        self.pipelines[morphs][usize::from(blend)] = Some(pipeline);
+        })
     }
 }
 

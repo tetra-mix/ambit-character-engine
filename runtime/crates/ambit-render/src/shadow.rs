@@ -7,6 +7,8 @@ use ambit_core::view::{Ground, Shadow};
 const MASK: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /** A mask has one texel for so many pixels on a side. */
 const COARSER: u32 = 2;
+/** How far a blur goes, in standard deviations. A little more than in shadow.wgsl. */
+const REACH: f32 = 3.0;
 /** Nearly black. Shadows on a screen look dirty without some blue. */
 const COLOR: [f32; 3] = [0.08, 0.06, 0.13];
 
@@ -15,6 +17,7 @@ const COLOR: [f32; 3] = [0.08, 0.06, 0.13];
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Effect {
     area: [f32; 4],
+    part: [f32; 4],
     color: [f32; 4],
     step: [f32; 2],
     blur: f32,
@@ -121,8 +124,17 @@ impl Renderer {
                         self.character_pipeline(slots, "covers", target, None, 1)
                     });
                 }
+                // Only where there can be something of it. That is much less than the picture.
+                let reach = REACH * shadow.blur + 2.0 * COARSER as f32;
+                let (x, y) = (view.rect.x as f32 + shadow.x, view.rect.y as f32 + shadow.y);
+                let (w, h) = (view.rect.w as f32, view.rect.h as f32);
+                let part =
+                    [(x - reach) / picture.0, (y - reach) / picture.1, (x + w + reach) / picture.0, (y + h + reach) / picture.1]
+                        .map(|at| at.clamp(0.0, 1.0));
+                let [left, top, right, bottom] = part;
                 let whole = Effect {
-                    area: [-1.0, 1.0, 1.0, -1.0],
+                    area: [2.0 * left - 1.0, 1.0 - 2.0 * top, 2.0 * right - 1.0, 1.0 - 2.0 * bottom],
+                    part,
                     color: color(shadow.opacity),
                     step: [1.0 / size.0 as f32, 0.0],
                     blur: shadow.blur / COARSER as f32,
@@ -136,7 +148,8 @@ impl Renderer {
             if opacity > 0.0 {
                 let (across, down) = (|x: f32| 2.0 * x / picture.0 - 1.0, |y: f32| 1.0 - 2.0 * y / picture.1);
                 let area = [across(x - w), down(y - h), across(x + w), down(y + h)];
-                let effect = Effect { area, color: color(opacity), step: [0.0; 2], blur: 0.0, padding: 0.0 };
+                let effect =
+                    Effect { area, part: [0.0, 0.0, 1.0, 1.0], color: color(opacity), step: [0.0; 2], blur: 0.0, padding: 0.0 };
                 plan.grounds.push(push(uniforms, bytes_of(&effect)));
             }
         }

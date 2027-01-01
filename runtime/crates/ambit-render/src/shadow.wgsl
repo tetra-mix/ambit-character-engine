@@ -1,6 +1,8 @@
 struct Shadow {
   // From the top left to the bottom right, in the picture that is drawn to.
   area: vec4f,
+  // What of the mask is there, or from 0 to 1 for the ground.
+  part: vec4f,
   // With premultiplied alpha.
   color: vec4f,
   // From one texel of the mask to the next, along the way that is blurred.
@@ -20,7 +22,7 @@ struct Corner {
 @vertex
 fn corner(@builtin(vertex_index) i: u32) -> Corner {
   let at = vec2f(f32(i & 1u), f32(i >> 1u));
-  return Corner(vec4f(mix(shadow.area.xy, shadow.area.zw, at), 0.0, 1.0), at);
+  return Corner(vec4f(mix(shadow.area.xy, shadow.area.zw, at), 0.0, 1.0), mix(shadow.part.xy, shadow.part.zw, at));
 }
 
 fn covered(at: vec2f) -> f32 {

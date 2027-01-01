@@ -50,11 +50,13 @@ ambit-core ── character_ffi    ambit.h。姿勢だけを返す。GPU は要�
 | 窓、入力、位置、タイマー、スリープの通知 | アプリ |
 | GPU デバイス、色と深度のバッファ、画面への提出 | `surface` |
 
-アプリは `CAMetalLayer` か `HWND` を渡すだけで、GPU の型を扱わない。試験はオフスクリーンの描画先を使い、窓なしで画素を読む。
+アプリは `CAMetalLayer`、`HWND`、Wayland の `wl_surface` のどれかを渡すだけで、GPU の型を扱わない。試験はオフスクリーンの描画先を使い、窓なしで画素を読む。
 
 `anr_ctx` は 1 つの描画先に 1 つ。窓を分けるなら、窓ごとに `anr_surface` と `anr_ctx` を作る（sokol_gfx のころは、プロセスに 1 つだけだった）。
 
-Windows では、透過窓のために DirectComposition で画面に出す（wgpu の `DxgiFromVisual`）。環境変数 `WGPU_BACKEND`（`vulkan`・`gl`・`dx12`・`metal`）で、使う API を選べる。
+Windows では、透過窓のために DirectComposition で画面に出す（wgpu の `DxgiFromVisual`）。Wayland では Vulkan だけを使う（wgpu の OpenGL は窓を透過できない）。見えていない窓で止まらないように、Mailbox で画面に出す。重ね方、拡大率、入力の範囲は `wl_surface` を作ったアプリが決める。使えない GPU では失敗を返すので、アプリはオフスクリーンに描いて画素を読む。
+
+環境変数 `WGPU_BACKEND`（`vulkan`・`gl`・`dx12`・`metal`）で、使う API を選べる。
 
 ## 6. Web への展開
 
@@ -62,6 +64,6 @@ Windows では、透過窓のために DirectComposition で画面に出す（wg
 
 ## 7. 対象外
 
-- Linux の窓。オフスクリーンだけを用意する
+- X11 の窓。オフスクリーンだけを用意する
 - 会話、訪問、窓の移動。アプリの仕事
 - Behavior・Profile・色の上書き・揺れを C から変える関数

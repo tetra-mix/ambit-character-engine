@@ -119,6 +119,12 @@ ANR_API int32_t anr_get_error(char* out, size_t capacity, size_t* required);
 ANR_API int32_t anr_surface_metal(void* layer, int32_t width, int32_t height, anr_surface** out);
 /* Windows: `hwnd` needs the style WS_EX_NOREDIRECTIONBITMAP and must live longer than the surface. */
 ANR_API int32_t anr_surface_window(void* hwnd, int32_t width, int32_t height, anr_surface** out);
+/*
+ * Linux: `surface` is a wl_surface of the connection `display`, a wl_display. Both must live longer than the surface made here.
+ * Only this attaches buffers to the wl_surface and commits it; its scale, input region and role are for the app. ANR_GPU_ERROR
+ * when the GPU cannot show a window with transparency there. An offscreen surface may still work.
+ */
+ANR_API int32_t anr_surface_wayland(void* display, void* surface, int32_t width, int32_t height, anr_surface** out);
 /* Every system: no window. The picture is read with anr_surface_read. */
 ANR_API int32_t anr_surface_offscreen(int32_t width, int32_t height, anr_surface** out);
 

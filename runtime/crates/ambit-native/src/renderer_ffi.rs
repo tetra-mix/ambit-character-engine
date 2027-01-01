@@ -224,6 +224,36 @@ pub unsafe extern "C" fn anr_surface_window(hwnd: *mut c_void, width: i32, heigh
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn anr_surface_wayland(
+    display: *mut c_void,
+    surface: *mut c_void,
+    width: i32,
+    height: i32,
+    out: *mut *mut AnrSurface,
+) -> i32 {
+    let make = |width, height| -> Result<Surface> {
+        let display = NonNull::new(display).ok_or_else(|| Error::invalid("display is NULL"))?;
+        let surface = NonNull::new(surface).ok_or_else(|| Error::invalid("surface is NULL"))?;
+        #[cfg(target_os = "linux")]
+        {
+            use raw_window_handle::{RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle};
+            let target = wgpu::SurfaceTargetUnsafe::RawHandle {
+                raw_display_handle: Some(RawDisplayHandle::Wayland(WaylandDisplayHandle::new(display))),
+                raw_window_handle: RawWindowHandle::Wayland(WaylandWindowHandle::new(surface)),
+            };
+            // SAFETY: the header asks for both to live longer than the surface.
+            unsafe { Surface::window(target, width, height) }
+        }
+        #[cfg(not(target_os = "linux"))]
+        Err(Error::unsupported(format!(
+            "Wayland is only available on Linux, so there is no surface of {width} x {height} for {surface:?} on {display:?}"
+        )))
+    };
+    // SAFETY: as the header asks.
+    unsafe { make_surface(width, height, out, make) }
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn anr_surface_offscreen(width: i32, height: i32, out: *mut *mut AnrSurface) -> i32 {
     // SAFETY: as the header asks.
     unsafe { make_surface(width, height, out, Surface::offscreen) }

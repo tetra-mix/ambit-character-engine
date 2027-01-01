@@ -81,4 +81,4 @@ AMBIT_BASE_URL=http://127.0.0.1:11434/v1 AMBIT_MODEL=your-model node server.mjs
 
 ## ライセンス
 
-Ambit の利用条件はリポジトリの LICENSE をご覧ください。assistant-ui は MIT ライセンスです。ビルドした依存ライブラリの表記は `dist/third-party.md`、ランタイムの依存ライブラリの表記は `runtime/THIRD_PARTY_LICENSES.md` にあります。
+Ambit は [MIT](../../LICENSE) です。assistant-ui は MIT ライセンスです。ビルドした依存ライブラリの表記は `dist/third-party.md`、ランタイムの依存ライブラリの表記は `runtime/THIRD_PARTY_LICENSES.md` にあります。

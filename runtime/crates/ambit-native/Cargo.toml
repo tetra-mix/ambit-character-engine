@@ -4,7 +4,7 @@ description = "Ambit for desktop apps: the C interfaces ambit.h and ambit_render
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license-file.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]

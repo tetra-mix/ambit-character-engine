@@ -2,7 +2,7 @@
   "name": "ambit-character-react",
   "version": "0.5.0",
   "description": "React component for ambit-character.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tetra-mix/ambit-character-engine.git",
@@ -40,5 +40,5 @@
     "typescript": "^7.1.2"
   },
   "sideEffects": false,
-  "author": "Ryouma Yoshitaka"
+  "author": "tetra-mix"
 }

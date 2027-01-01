@@ -278,6 +278,10 @@ fn parts_and_customizations() {
         CharacterPackage::read(&character(&customization))
     };
     assert_eq!(why(custom("")), "");
+    let limits =
+        r#", "morphs": {"a": {"target": "T", "min": 0.1, "max": 0.7, "default": 0.7}}, "presets": {"p": {"morphs": {"a": 0.1}}}"#;
+    assert_eq!(why(custom(limits)), "");
+    refused(custom(r#", "morphs": {"a": {"target": "T", "min": 0.1}}"#), "leaves out 0");
     refused(custom(r#", "slots": {"eyes": {"required": true}}"#), "default");
     refused(custom(r#", "morphs": {"a": {"target": "T"}, "b": {"target": "T"}}"#), "twice");
     refused(custom(r#", "materials": {"a": {"material": "M", "slot": "tail"}}"#), "tail");

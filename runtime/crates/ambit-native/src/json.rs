@@ -88,14 +88,17 @@ impl<'a> Field<'a> {
     }
 
     pub fn number(&self, range: RangeInclusive<f64>) -> Result<f32> {
+        self.exact(range).map(|n| n as f32)
+    }
+    pub fn exact(&self, range: RangeInclusive<f64>) -> Result<f64> {
         match self.value.as_f64().filter(|n| range.contains(n)) {
-            Some(n) => Ok(n as f32),
+            Some(n) => Ok(n),
             None => self.fail(format!("must be a number from {:?} up to {:?}", range.start(), range.end())),
         }
     }
-    /** The lower limit itself is not allowed. */
+    /** The lower limit itself is not allowed, also when only rounding leads to it. */
     pub fn number_above(&self, min: f64, max: f64) -> Result<f32> {
-        match self.value.as_f64().filter(|&n| n > min && n <= max) {
+        match self.value.as_f64().filter(|&n| n as f32 > min as f32 && n <= max) {
             Some(n) => Ok(n as f32),
             None => self.fail(format!("must be a number above {min:?} up to {max:?}")),
         }

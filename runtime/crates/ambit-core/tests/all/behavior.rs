@@ -131,6 +131,14 @@ fn sequence_selection_walks_the_list_in_order() {
     assert!(starts.iter().zip(order.iter().cycle()).all(|(s, m)| s.1 == *m));
 }
 
+#[test]
+fn an_idle_without_actions_makes_no_gesture() {
+    for selection in [Selection::Random, Selection::Sequence] {
+        let mut c = working(Definition { idle: idle(selection, [], 0.1, 0.2), ..Definition::default() });
+        assert!(record(&mut c, 2.0).is_empty());
+    }
+}
+
 /** Working has an exit, Searching an entry and an exit, Creating an entry. */
 fn three_activities() -> Controller {
     let mut c = working(Definition { on_exit: sequence([Motion::TurnToProfile]), ..Definition::default() });

@@ -207,3 +207,26 @@ fn a_number_that_is_not_finite_makes_the_model_invalid() {
     let error = ModelAsset::parse(bytes).and_then(|a| a.bind(&[], &[], &Vec::new(), &mut Vec::new())).err();
     assert_eq!(error.map(|e| e.kind), Some(ErrorKind::Invalid));
 }
+
+#[test]
+fn a_model_whose_size_cannot_be_counted_is_invalid() {
+    let scaled = |by: f32| {
+        let bytes = edited(&fixture("sphere.glb"), |json| {
+            for node in json["nodes"].as_array_mut().unwrap() {
+                node["scale"] = serde_json::json!([by, by, by]);
+            }
+        });
+        ModelAsset::parse(bytes).unwrap().bind(&[], &[], &Vec::new(), &mut Vec::new()).err().map(|e| e.kind)
+    };
+    assert_eq!((scaled(1e3), scaled(1e25), scaled(f32::MAX)), (None, Some(ErrorKind::Invalid), Some(ErrorKind::Invalid)));
+}
+
+#[test]
+fn elements_that_lie_over_each_other_are_refused() {
+    let bytes = edited(&fixture("sphere.glb"), |json| {
+        for view in json["bufferViews"].as_array_mut().unwrap() {
+            view["byteStride"] = 1.into();
+        }
+    });
+    assert_eq!(ModelAsset::parse(bytes).err().map(|e| e.kind), Some(ErrorKind::Invalid));
+}

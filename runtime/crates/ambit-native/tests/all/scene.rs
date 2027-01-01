@@ -5,7 +5,7 @@ use std::rc::Rc;
 use ambit_core::appearance::{Cover, NamedColor, PartDescription, Transition};
 use ambit_core::attachment::AssetDefaults;
 use ambit_core::glam::Vec3;
-use ambit_core::model::ModelData;
+use ambit_core::model::{Binding, ModelData};
 use ambit_core::motion::{Activity, Motion};
 use ambit_core::session::ModelDescription;
 use ambit_core::view::{MeshRef, PixelRect, PrimitiveLook};
@@ -248,6 +248,21 @@ fn characters_that_look_the_same_share_their_meshes_and_other_looks_do_not() {
     s.scene.unload(a(1, 1));
     s.scene.unload(a(2, 1));
     assert_eq!(s.alive(), 0);
+}
+
+#[test]
+fn a_part_shares_its_mesh_only_with_those_who_move_it_alike() {
+    let (mut s, mut eyes) = (Stage::new(), hair("eyes-round"));
+    eyes.description = PartDescription::default();
+    let look = |node: &str| {
+        let bindings = vec![Binding { face: 4, node: node.into(), target: "Blink".into() }];
+        let description = PartDescription { bindings, ..Default::default() };
+        Look { parts: vec![WornPart { package: &eyes, description }], ..Default::default() }
+    };
+    for (actor, node) in [(1, "Eye.L"), (2, "Eye.R"), (3, "Eye.L")] {
+        s.scene.load(a(actor, 1), &doll(), Some(&look(node))).unwrap();
+    }
+    assert_eq!(s.uploads(), 3);
 }
 
 #[test]

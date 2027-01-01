@@ -180,7 +180,7 @@ jobs:
           cmake --build build/static --config Release
           cmake --install build/static --config Release --prefix "$RUNNER_TEMP/static"
           for kind in shared static; do
-            cmake -S native/examples/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=Release
+            cmake -S ../examples/native/headless -B "build/headless-$kind" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/$kind" -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/headless-$kind" --config Release
             exe=$(find "build/headless-$kind" -name 'headless' -type f -o -name 'headless.exe' | head -1)
             PATH="$RUNNER_TEMP/$kind/bin:$PATH" "$exe" ../3Dmodels/boy/model.glb | tee "$RUNNER_TEMP/$kind.txt"

@@ -27,7 +27,7 @@ find_package(ambit REQUIRED)
 target_link_libraries(app PRIVATE ambit::ambit)
 ```
 
-最小の使い方は [examples/headless](examples/headless/main.c) にあります。
+最小の使い方は [examples/native/headless](../../examples/native/headless/main.c) にあります。
 
 ## 約束
 
@@ -104,7 +104,7 @@ CMake からは `ambit.h` と同じ `ambit::ambit` で使います。Linux の�
 
 ### 透過窓の見本
 
-[overlay-macos](examples/overlay-macos/main.mm) と [overlay-windows](examples/overlay-windows/main.cpp) は、透過窓に 2 体を出します。個体の上だけがクリックを受け、ドラッグで動かせます。スリープと画面の消灯の間は止まります。上のとおりにビルドすると、その OS の見本も一緒にできます。
+[overlay-macos](../../examples/native/overlay-macos/main.mm) と [overlay-windows](../../examples/native/overlay-windows/main.cpp) は、透過窓に 2 体を出します。個体の上だけがクリックを受け、ドラッグで動かせます。スリープと画面の消灯の間は止まります。上のとおりにビルドすると、その OS の見本も一緒にできます。
 
     build/overlay-macos/overlay                   # Windows は build/Release/overlay.exe
     build/overlay-macos/overlay --idle-fps 5 --measure 60    # 60 秒測って、CPU・メモリ・フレーム間隔を出して終わる

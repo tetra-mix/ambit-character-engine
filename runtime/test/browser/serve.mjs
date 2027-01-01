@@ -31,6 +31,6 @@ export function serve(port = 0) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = await serve(Number(process.env.PORT ?? 8080))
   for (const name of ['basic', 'accessories', 'behavior-customization', 'interactions']) {
-    console.log(`http://127.0.0.1:${server.address().port}/runtime/examples/${name}/`)
+    console.log(`http://127.0.0.1:${server.address().port}/examples/web/${name}/`)
   }
 }

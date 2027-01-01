@@ -42,6 +42,8 @@ extern "C" {
 #define ANR_MAX_BEND_ROLL 45.0
 #define ANR_MIN_BEND_STRETCH 0.5
 #define ANR_MAX_BEND_STRETCH 1.3
+/* The standard deviation of the widest blur of a shadow, in pixels. */
+#define ANR_MAX_SHADOW_BLUR 64.0
 /* The longest step of anr_frame in seconds. A longer one is cut to it, so that a pause is not caught up with. */
 #define ANR_MAX_STEP_SECONDS 0.1
 
@@ -94,6 +96,14 @@ typedef struct anr_placement {
   uint64_t actor, generation;
   int32_t x, y, w, h;
 } anr_placement;
+
+/* What an actor casts, in physical pixels. With an opacity of 0 there is none of that kind. */
+typedef struct anr_shadow {
+  /* Its outline on what is behind it, moved to the right and down. `blur` is a standard deviation. */
+  double x, y, blur, opacity;
+  /* An ellipse without an edge, where it stands: the middle, from the top left of the surface, and half of the size. */
+  double ground_x, ground_y, ground_w, ground_h, ground_opacity;
+} anr_shadow;
 
 ANR_API uint32_t anr_version(void);
 
@@ -167,6 +177,13 @@ ANR_API int32_t anr_face(anr_ctx* ctx, uint64_t actor, uint64_t generation, doub
  * What it wears sways along. It has no effect while ANR_REDUCED_MOTION is on. A new generation is upright.
  */
 ANR_API int32_t anr_bend(anr_ctx* ctx, uint64_t actor, uint64_t generation, double roll, double stretch);
+
+/*
+ * Has an actor cast a shadow, until the next call. NULL takes it away. It is behind all actors, and is cut off at the edge of
+ * the surface. While a motion lets the actor jump, the ground shows less of it by itself. What the host moves, such as the
+ * placement, it has to take into account here, and call this before each frame. The light of the actors comes from the top left. A new generation casts none.
+ */
+ANR_API int32_t anr_cast(anr_ctx* ctx, uint64_t actor, uint64_t generation, const anr_shadow* shadow);
 
 /*
  * Holds an expression at a weight from 0 to 1, at once and until the next call for the same one. A negative weight lets go of

@@ -11,7 +11,7 @@ use ambit_core::motion::{Activity, FACE_COUNT, Motion};
 use ambit_core::player::{Bend, PlayResult};
 use ambit_core::reaction::Reaction;
 use ambit_core::session::{MAX_ASSET_BYTES, Session, load_accessory};
-use ambit_core::view::{Camera, MeshRef, PixelRect, View, character_view};
+use ambit_core::view::{Camera, MeshRef, PixelRect, Shadow, View, character_view};
 
 use crate::error::{Error, Result, Status};
 use crate::package::{AccessoryPackage, CharacterPackage, Look, WornAccessory, read_file};
@@ -56,6 +56,7 @@ struct Actor<M> {
     worn: Vec<Worn<M>>,
     slots: HashMap<String, i32>,
     last_attachment: i32,
+    shadow: Shadow,
     session: Session,
 }
 
@@ -301,6 +302,7 @@ where
             worn: Vec::new(),
             slots: HashMap::new(),
             last_attachment: 0,
+            shadow: Shadow::default(),
             session,
         };
         if let Some(ready) = ready {
@@ -362,6 +364,11 @@ where
     /** See `Controller::set_bend`. */
     pub fn set_bend(&mut self, a: ActorRef, bend: Bend) -> Result<()> {
         self.actor_mut(a)?.session.set_bend(bend);
+        Ok(())
+    }
+    /** Stays until the next call. */
+    pub fn set_shadow(&mut self, a: ActorRef, shadow: Shadow) -> Result<()> {
+        self.actor_mut(a)?.shadow = shadow;
         Ok(())
     }
     /** Holds an expression, or lets go of it. `EYELIDS` is both of them. */
@@ -438,7 +445,10 @@ where
             let part = |id: i32| actor.parts.get(id as usize - 1).map(|(_, mesh)| &**mesh);
             let item = |handle: i32| actor.worn.iter().find(|w| w.handle == handle).map(|w| &*w.mesh);
             let place = (i, placements.len());
-            Ok(character_view(&actor.session.state(), p.rect, place, &Camera::default(), &*actor.mesh, part, item))
+            let state = actor.session.state();
+            let shadow = Shadow { ground: actor.shadow.ground.under(state.lift), ..actor.shadow };
+            let view = character_view(&state, p.rect, place, &Camera::default(), &*actor.mesh, part, item);
+            Ok(View { shadow, ..view })
         };
         placements.iter().enumerate().map(view).collect()
     }

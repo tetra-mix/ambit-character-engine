@@ -102,6 +102,9 @@ impl Stage {
     fn express(&self, actor: u64, key: &str, weight: f64) -> i32 {
         unsafe { anr_express(self.ctx, actor, 1, str(key), weight) }
     }
+    fn cast(&self, actor: u64, shadow: AnrShadow) -> i32 {
+        unsafe { anr_cast(self.ctx, actor, 1, &shadow) }
+    }
     fn react(&self, actor: u64, reaction: u32, strength: f64) -> i32 {
         unsafe { anr_react(self.ctx, actor, 1, reaction, strength) }
     }
@@ -347,6 +350,87 @@ fn the_flattest_and_the_tallest_are_not_cut_off() {
             assert_eq!(edge.filter(|&(x, y)| picture.at(x, y)[3] > 0).count(), 0, "{hair} {stretch}");
         }
     }
+}
+
+const NO_SHADOW: AnrShadow = AnrShadow {
+    x: 0.0,
+    y: 0.0,
+    blur: 0.0,
+    opacity: 0.0,
+    ground_x: 0.0,
+    ground_y: 0.0,
+    ground_w: 0.0,
+    ground_h: 0.0,
+    ground_opacity: 0.0,
+};
+
+#[test]
+fn an_outline_is_cast_behind_everyone_and_fades_with_its_blur() {
+    let s = Stage::new(300, 200);
+    ok(s.load(1, 1, "soft-boy"));
+    ok(s.load(2, 1, "soft-boy"));
+    let place = [at(1, 0, 20, 150), at(2, 150, 20, 150)];
+    let plain = s.picture(&place, 0.0);
+    // So far to the right that it is on the other one.
+    ok(s.cast(1, AnrShadow { x: 60.0, blur: 1.0, opacity: 0.5, ..NO_SHADOW }));
+    let cast = s.picture(&place, 0.0);
+    let solid = |p: &Picture| p.pixels().map(|pixel| pixel[3] == 255).collect::<Vec<_>>();
+    let changed = |to: &Picture| {
+        let solid = solid(&plain);
+        plain.pixels().zip(to.pixels()).zip(solid).filter(|((a, b), solid)| *solid && a != b).count()
+    };
+    assert_eq!((changed(&cast), solid(&cast)), (0, solid(&plain)));
+    // As much as is not behind them, half as strong as they are.
+    let shade = |p: &Picture| p.pixels().zip(plain.pixels()).filter(|(a, b)| b[3] == 0 && a[3] > 0).count();
+    let darkest = |p: &Picture| p.pixels().zip(plain.pixels()).filter(|(_, b)| b[3] == 0).map(|(a, _)| a[3]).max();
+    assert!(shade(&cast) > 1000, "{}", shade(&cast));
+    assert!((126..=129).contains(&darkest(&cast).unwrap()), "{:?}", darkest(&cast));
+
+    ok(s.cast(1, AnrShadow { x: 60.0, blur: 12.0, opacity: 0.5, ..NO_SHADOW }));
+    let soft = s.picture(&place, 0.0);
+    assert!(shade(&soft) > shade(&cast) * 3 / 2);
+    ok(unsafe { anr_cast(s.ctx, 1, 1, std::ptr::null()) });
+    assert!(s.picture(&place, 0.0).rgba == plain.rgba);
+}
+
+#[test]
+fn a_shadow_is_where_the_outline_is_moved_to() {
+    let s = Stage::new(301, 201);
+    ok(s.load(1, 1, "soft-boy"));
+    let plain = s.picture(&[at(1, 20, 20, 120)], 0.0);
+    ok(s.cast(1, AnrShadow { x: 140.0, y: 30.0, blur: 0.5, opacity: 1.0, ..NO_SHADOW }));
+    let cast = s.picture(&[at(1, 20, 20, 120)], 0.0);
+    let apart = (0..160).flat_map(|y| (0..140).map(move |x| (x, y)));
+    let wrong = apart.filter(|&(x, y)| plain.at(x, y)[3].abs_diff(cast.at(x + 140, y + 30)[3]) > 128).count();
+    assert!(wrong < 80, "{wrong} of {}", plain.covered());
+}
+
+#[test]
+fn the_ground_is_dark_in_the_middle_and_has_no_edge() {
+    let s = Stage::new(200, 100);
+    ok(s.load(1, 1, "soft-boy"));
+    let ground = AnrShadow { ground_x: 140.0, ground_y: 50.0, ground_w: 40.0, ground_h: 20.0, ground_opacity: 0.6, ..NO_SHADOW };
+    ok(s.cast(1, ground));
+    let p = s.picture(&[at(1, 0, 0, 60)], 0.0);
+    let alpha = |x, y| p.at(x, y)[3];
+    assert!((151..=154).contains(&alpha(140, 50)), "{}", alpha(140, 50));
+    assert!(alpha(120, 50) < alpha(130, 50) && alpha(177, 50) < 3 && alpha(140, 69) < 6);
+    assert_eq!((alpha(181, 50), alpha(140, 71), alpha(99, 50)), (0, 0, 0));
+
+    // It shows less of someone who jumps.
+    ok(s.apply(1, PLAY, "LittleHop", ""));
+    let least = (0..20).map(|_| s.picture(&[at(1, 0, 0, 60)], 0.05).at(140, 50)[3]).min().unwrap();
+    assert!((40..140).contains(&least), "{least}");
+
+    for bad in [
+        AnrShadow { opacity: 1.1, ..ground },
+        AnrShadow { blur: -1.0, ..ground },
+        AnrShadow { x: f64::NAN, ..ground },
+        AnrShadow { ground_w: -1.0, ..ground },
+    ] {
+        assert_eq!(s.cast(1, bad), 1);
+    }
+    assert_eq!(s.cast(2, ground), 2);
 }
 
 #[test]

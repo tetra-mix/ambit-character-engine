@@ -70,6 +70,8 @@ pub struct CharacterState {
     /** With the easing towards new accessories already applied. */
     pub extent: Extent,
     pub jump_height: f32,
+    /** How far a motion has taken the character off the ground, with its height as the unit. */
+    pub lift: f32,
     /** How much larger than at rest the body is, in the direction in which it is stretched most. */
     pub stretched: f32,
 }
@@ -473,6 +475,7 @@ impl Session {
             items: self.attachments.items(&pose, &self.frame),
             extent: self.extent.now,
             jump_height: self.controller.player().config().jump_height,
+            lift: pose.body.translate.y,
             stretched: pose.body.scale_y.max(1.0 / pose.body.scale_y.sqrt()),
         }
     }

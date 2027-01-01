@@ -68,9 +68,45 @@ pub struct PixelRect {
     pub h: i32,
 }
 
+/** What a character casts on what is behind it and under it, in pixels. With an opacity of 0 there is none. */
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shadow {
+    /** Its outline, moved to the right and down, and the standard deviation of its blur. */
+    pub x: f32,
+    pub y: f32,
+    pub blur: f32,
+    pub opacity: f32,
+    pub ground: Ground,
+}
+
+/** An ellipse that fades to its edge, where the character stands. */
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ground {
+    /** The middle, from the top left of the picture, and half of the size. */
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub opacity: f32,
+}
+
+/** How high a character has to be, with its height as the unit, for the ground to show the least of it. */
+const FAR_UP: f32 = 0.35;
+
+impl Ground {
+    /** What is left of it while the character is off the ground, with its height as the unit. */
+    pub fn under(self, lift: f32) -> Self {
+        let far = (lift / FAR_UP).clamp(0.0, 1.0);
+        let size = 1.0 - 0.35 * far;
+        Self { w: self.w * size, h: self.h * size, opacity: self.opacity * (1.0 - 0.75 * far), ..self }
+    }
+}
+
 /** One character with all it wears, in its own part of the target. */
 pub struct View<M> {
     pub rect: PixelRect,
+    /** Drawn behind the characters of all views. */
+    pub shadow: Shadow,
     pub projection: Mat4,
     pub opaque: Vec<DrawCall<M>>,
     /** Drawn after `opaque`, in this order, without writing depth. */
@@ -114,7 +150,7 @@ pub fn view_projection(o: &Ortho, index: usize, count: usize) -> Mat4 {
 
 impl<M: MeshRef> View<M> {
     pub fn new(rect: PixelRect, projection: Mat4, items: &[DrawItem<M>]) -> Self {
-        let mut view = Self { rect, projection, opaque: Vec::new(), blended: Vec::new() };
+        let mut view = Self { rect, shadow: Shadow::default(), projection, opaque: Vec::new(), blended: Vec::new() };
         let mut depths = Vec::new();
         for item in items {
             for (primitive, look) in item.mesh.looks().iter().enumerate() {

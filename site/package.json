@@ -1,0 +1,23 @@
+{
+  "name": "ambit-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "node tools/snippets.mjs",
+    "test": "node tools/test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "ambit-character": "file:../runtime",
+    "astro": "^7.5.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "puppeteer-core": "^24.43.1",
+    "react": "^19.3.1",
+    "typescript": "~5.9.3"
+  }
+}

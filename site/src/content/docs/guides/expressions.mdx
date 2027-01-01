@@ -1,0 +1,42 @@
+---
+title: 表情を変える
+description: setExpression で、笑顔や眠そうな顔などの表情を保ちます。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+`setExpression` に表情の名前と強さを渡すと、次に変えるまでその顔を保ちます。
+
+<Demo name="expressions" label="選んだ表情をするキャラクター" />
+
+```ts
+human.setExpression("smile", 0.8)
+human.setExpression("smile", null) // 元に戻す
+```
+
+強さは 0〜1 です。キャラクターがその表情を持っていなければ、何も変えずに `false` を返します。
+
+## 表情の名前
+
+どのキャラクターにも共通の名前が 4 つあります。左右は、キャラクター本人から見た向きです。
+
+| 名前 | 1 にしたとき |
+|---|---|
+| `blinkLeft`・`blinkRight` | 目を閉じる |
+| `browLeft`・`browRight` | 眉を上げる |
+
+このほかに、キャラクターが自分の表情を持てます。上の例の human-v1 には 14 種類あります。使える名前は、次のように調べます。
+
+```ts
+human.getExpressions()    // 共通の 4 つのうち、使えるもの
+human.getOwnExpressions() // ["smile", "surprise", "worry", …]
+```
+
+Soft Boy が使えるのは `blinkLeft` と `blinkRight` だけです。
+
+## 組み合わせるとき
+
+- 目の形が変わる表情は、1 つずつ使ってください。次の表情に移る前に、前の表情を `null` で戻します。
+- human-v1 の `blush`（照れ）と `munch`（もぐもぐ）は目を変えないので、ほかの表情に重ねられます。
+- 目の形が変わる表情の間は、まばたきが弱まります。笑った目がまばたきで崩れないようにするためです。
+- `blinkLeft` などの共通の表情に値を入れると、その目や眉は固定され、動作では動かなくなります。`null` にすると、また動きます。

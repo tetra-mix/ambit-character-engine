@@ -1,0 +1,82 @@
+---
+title: 仕草を作り変える
+description: 状態ごとの動き方を、アプリに合わせて変えます。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+状態に入ったときの動作、続いている間の動作とその間隔、身に付ける小物を、状態ごとに決められます。
+
+<Demo name="behaviors" label="作り変えた仕草で動くキャラクター" />
+
+上の例で使っている定義です。
+
+```ts
+await character.accessories.preload("/3Dmodels/accessories/glasses/accessory.json")
+
+character.behaviors.override("Searching", {
+  onEnter: { mode: "sequence", animations: [{ animation: "CuriousTilt" }] },
+  idle: {
+    selection: "random",
+    interval: [1500, 3000],
+    animations: [
+      { animation: "LookAround", weight: 3 },
+      { animation: "ReadBelow", weight: 1 },
+    ],
+  },
+  accessories: { eyewear: "glasses" },
+})
+```
+
+検索中はメガネをかけ、1.5〜3 秒おきに、見回すか下を読むかします。見回すほうが 3 倍出やすくなっています。検索が終われば、メガネも外れます。
+
+## 一部だけ変える
+
+`override` は、書かなかった項目を「なし」にします。既定の仕草を残して一部だけ変えるときは、`patch` を使います。
+
+```ts
+character.behaviors.patch("Working", { accessories: { eyewear: "glasses" } })
+character.behaviors.patch("Ready", { idle: null }) // 終わった後は動き回らない
+```
+
+戻すときは `reset("Working")` か `resetAll()` です。いまの定義は `get`、既定の定義は `getDefault` で読めます。
+
+## 定義の項目
+
+| 項目 | 意味 |
+|---|---|
+| `posture` | 姿勢。`neutral`（ふつう）、`bowed`（軽く前かがみ）、`attentive`（顔を上げる）、`drowsy`（眠そう）、`tired`（疲れ気味） |
+| `onEnter` | 状態に入ったときの動作 |
+| `idle` | 続いている間、くり返す動作 |
+| `onExit` | 状態から出るときの動作 |
+| `accessories` | その状態の間だけ付ける小物。キーはスロット。`null` なら、付けていた小物をその間だけ外す |
+
+`onEnter` と `onExit` には、`mode`（`"sequence"` か `"parallel"`）と `animations`（8 個まで）を書きます。`mirror: true` にすると左右が逆になります。
+
+`idle` の項目は次のとおりです。
+
+| 項目 | 意味 |
+|---|---|
+| `selection` | `"random"` なら選んで、`"sequence"` なら順番に見せる |
+| `interval` | 次の動作までの間隔。最小と最大をミリ秒で書く |
+| `animations` | 32 個まで。`weight` が大きいほど選ばれやすい。`speed` と `intensity` も書ける |
+| `mirror` | 左右を逆にするか。`"none"`、`"random"`（既定）、`"alternate"` |
+| `avoidRepeat` | `true` にすると、同じ動作を続けて選ばない |
+
+間違った定義を渡すと、`INVALID_BEHAVIOR` のエラーになり、前の定義が残ります。小物を使う定義は、その小物を `preload` した後に渡してください。
+
+最初からこの仕草で始めるには、`create` の `behaviors` と `assets` に渡します。
+
+```ts
+const character = await Character.create({
+  canvas,
+  package: "/3Dmodels/boy/character.json",
+  assets: ["/3Dmodels/accessories/headphones/accessory.json"],
+  behaviors: {
+    Working: {
+      idle: { selection: "random", interval: [4000, 8000], animations: [{ animation: "SlowNod" }] },
+      accessories: { headwear: "headphones" },
+    },
+  },
+})
+```

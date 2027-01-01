@@ -1,0 +1,81 @@
+---
+title: 小物を付ける
+description: 帽子、メガネ、首につける小物の付け方と、色や揺れの変え方です。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+帽子やメガネは、キャラクターの頭や顔の大きさに合わせて付き、動きにもついていきます。
+
+<Demo name="accessories" label="選んだ小物を付けたキャラクター" wide />
+
+小物は、先に読み込んでから付けます。
+
+```ts
+await character.accessories.preload("/3Dmodels/accessories/hat/accessory.json")
+await character.accessories.equip("headwear", { asset: "hat", transition: "pop" })
+
+character.accessories.unequip("headwear")
+```
+
+`equip` の最初の値は、付ける場所（スロット）の名前です。1 つのスロットに付くのは 1 つだけで、別の小物を付けると入れ替わります。
+
+| スロット | 用意してある小物 |
+|---|---|
+| `headwear` | `hat`、`beret`、`cap`、`beanie`、`straw-hat`、`santa-hat`、`party-hat`、`crown`、`flower-crown`、`ribbon`、`cat-ears`、`sprout`、`headphones`、`soft-headphones` |
+| `eyewear` | `glasses`、`sunglasses`、`round-glasses`、`square-glasses`、`soft-sunglasses`、`star-glasses` |
+| `neckwear` | `scarf`、`bow-tie`、`bell` |
+
+`hat`、`headphones`、`glasses`、`sunglasses` は Soft Boy に、ほかの 19 個は human-v1 に合わせて作ってあります。
+
+## 付け方を変える
+
+```ts
+const id = await character.accessories.equip("eyewear", {
+  asset: "glasses",
+  transition: "scale",
+  materials: { Frame: { color: "#7054e9" } },
+})
+
+character.accessories.setMaterial(id, "Lens", { opacity: 0.4 })
+character.accessories.setVisible(id, false)
+```
+
+| 設定 | 意味 |
+|---|---|
+| `transition` | 付き方。`instant`（すぐに）、`pop`（はずんで）、`scale`（大きくなりながら）。既定は `instant` |
+| `materials` | 色（`color`）と透け具合（`opacity`、0〜1）。キーは小物の Material の名前 |
+| `transform` | 位置、回転、大きさの微調整 |
+| `anchor` | 付ける点。ふつうは小物が自分で決めている |
+| `dynamics` | 揺れ。下の説明を見てください |
+| `visible` | `false` にすると、付けたまま隠す |
+
+小物の Material の名前は、[小物の一覧](https://github.com/tetra-mix/ambit-character-engine/blob/main/3Dmodels/accessories/README.md)にあります。human-v1 用の小物では、`Main` がおもな色です。
+
+## 揺らす
+
+`dynamics` を渡すと、キャラクターの動きに少し遅れて揺れます。`{}` なら既定の揺れ方です。
+
+```ts
+await character.accessories.equip("headwear", {
+  asset: "hat",
+  dynamics: { frequency: 4, dampingRatio: 0.5, maxAngle: 10 },
+})
+```
+
+`frequency`（0.5〜20）が小さいほどゆったり、`dampingRatio`（0.1〜2）が小さいほど長く揺れます。`maxAngle` は傾く角度の上限で、45 度までです。
+
+## 状態に合わせて付ける
+
+検索中だけメガネをかける、といったこともできます。[仕草を作り変える](../behaviors/)で説明します。
+
+## 付けられるか調べる
+
+自分で作ったキャラクターには、小物を付ける点がないことがあります。読み込んだ小物が合うかどうかは、次のように調べます。
+
+```ts
+const { status, missingAnchors } = character.accessories.checkCompatibility("hat")
+if (status === "incompatible") console.log("付ける点がありません:", missingAnchors)
+```
+
+`requires-adjustment` は、付けられるものの、寸法が分からないので大きさがずれるかもしれない、という意味です。

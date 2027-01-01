@@ -1,0 +1,28 @@
+---
+title: 動作の一覧
+description: play や仕草の定義で使える、55 種類の動作です。
+---
+
+import { MOTION_GROUPS } from '../../../data/motions'
+
+[`play`](../../guides/motions/)、[仕草の定義](../../guides/behaviors/)、[触ったときの反応](../../guides/interactions/)で使える名前です。動きは[動作を再生する](../../guides/motions/)で試せます。
+
+{MOTION_GROUPS.map(({ title, motions }) => (
+  <>
+    <h2>{title}</h2>
+    <table>
+      <thead><tr><th>名前</th><th>動き</th><th>長さ</th><th>動かす場所</th></tr></thead>
+      <tbody>
+        {motions.map(([name, looks, seconds, channels]) => (
+          <tr><td><code>{name}</code></td><td>{looks}</td><td>{seconds ? `${seconds} 秒` : '続く'}</td><td>{channels}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </>
+))}
+
+- 長さは、速さ 1 のときの値です。
+- `Breathe` と `Float` は `play` でだけ使えます。仕草と反応の定義には書けません。
+- 同時に動かせるのは、動かす場所が重ならない動作どうしです。
+- 目を動かせないモデルでは、目だけの動作はできません。体と目の両方を使う動作は、体だけが動きます。
+- `RaiseABrow` には、左右どちらかの眉が要ります。

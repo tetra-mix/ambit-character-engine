@@ -1,0 +1,68 @@
+/* The colors of Ambit Creator: violet for what can be pressed, and the warm stage behind a character. */
+:root {
+  --sl-font: 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo;
+  --sl-line-height: 1.85;
+  --sl-content-width: 46rem;
+  --stage: #33281f;
+  --stage-ink: #f3dcc8;
+  --sl-color-accent-low: #2a2054;
+  --sl-color-accent: #7054e9;
+  --sl-color-accent-high: #cdc3ff;
+}
+:root[data-theme='light'] {
+  --stage: #f3dcc8;
+  --stage-ink: #5b3d26;
+  --sl-color-accent-low: #e9e4fd;
+  --sl-color-accent: #6144de;
+  --sl-color-accent-high: #2f1f86;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4) { line-height: 1.45; word-break: auto-phrase; }
+.sl-markdown-content :is(th, td) { vertical-align: top; }
+.sl-markdown-content td:first-child code { white-space: nowrap; }
+
+/* Live examples */
+ambit-demo { display: block; margin-block: 1.5rem; border: 1px solid var(--sl-color-gray-5); border-radius: 16px; overflow: clip; line-height: 1.5; }
+ambit-demo .stage { position: relative; background: var(--stage); }
+ambit-demo canvas { display: block; width: 100%; height: clamp(240px, 42vw, 340px); }
+ambit-demo .status { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; font-size: 0.875rem; color: var(--stage-ink); pointer-events: none; }
+ambit-demo .status[hidden] { display: none; }
+ambit-demo .controls { display: grid; gap: 0.9rem; padding: 1rem 1.1rem; min-height: 5rem; }
+ambit-demo fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+ambit-demo legend { padding: 0; margin-bottom: 0.4rem; font-size: 0.8125rem; font-weight: 600; color: var(--sl-color-gray-2); }
+ambit-demo .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+ambit-demo button {
+  min-height: 2.25rem; padding: 0 0.85rem; border: 1px solid var(--sl-color-gray-5); border-radius: 999px;
+  background: var(--sl-color-bg); color: var(--sl-color-white); font: inherit; font-size: 0.875rem; cursor: pointer;
+}
+ambit-demo .compact button { min-height: 2rem; padding: 0 0.7rem; font-size: 0.8125rem; }
+ambit-demo button:hover:not(:disabled) { border-color: var(--sl-color-accent); }
+ambit-demo button:disabled { opacity: 0.4; cursor: default; }
+ambit-demo button[aria-pressed='true'] { background: var(--sl-color-accent); border-color: var(--sl-color-accent); color: #fff; }
+ambit-demo :is(button, input):focus-visible { outline: 3px solid #b7a9ff; outline-offset: 2px; }
+ambit-demo button.swatch { width: 2.25rem; padding: 0; background: var(--swatch); border-color: color-mix(in srgb, var(--sl-color-white) 25%, transparent); }
+ambit-demo button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--sl-color-bg), 0 0 0 5px var(--sl-color-accent); }
+ambit-demo .toggle { display: flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; cursor: pointer; }
+ambit-demo input { accent-color: var(--sl-color-accent); }
+ambit-demo .toggle input { width: 1.1rem; height: 1.1rem; }
+ambit-demo .slider { display: grid; grid-template-columns: 8em minmax(0, 1fr) 3em; align-items: center; gap: 0.75rem; font-size: 0.875rem; }
+ambit-demo output { text-align: right; font-variant-numeric: tabular-nums; color: var(--sl-color-gray-2); }
+ambit-demo .log { margin: 0; padding: 0; min-height: 9em; list-style: none; font: 0.8125rem/1.5 var(--__sl-font-mono); color: var(--sl-color-gray-2); }
+ambit-demo .log li:first-child { color: var(--sl-color-white); }
+ambit-demo .call { margin: 0; padding: 0.8rem 1.1rem; min-height: 3rem; border-top: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-6); white-space: pre-wrap; overflow-wrap: anywhere; }
+ambit-demo .call code { font: 0.8125rem/1.6 var(--__sl-font-mono); color: var(--sl-color-white); }
+ambit-demo noscript { display: block; padding: 1rem; }
+
+/* With many controls, the character stays in sight while they scroll. */
+@media (min-width: 50rem) {
+  ambit-demo.wide { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); }
+  ambit-demo.wide .stage { display: grid; align-items: center; }
+  ambit-demo.wide canvas { position: sticky; top: calc(var(--sl-nav-height) + 1rem); align-self: start; height: min(24rem, 70vh); }
+  ambit-demo.wide .side { display: flex; flex-direction: column; border-left: 1px solid var(--sl-color-gray-5); }
+  ambit-demo.wide .controls { flex: 1; align-content: start; }
+  ambit-demo.wide .call { position: sticky; bottom: 0; }
+}
+@media (max-width: 49.99rem) {
+  ambit-demo.wide .stage { position: sticky; top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height)); z-index: 1; border-bottom: 1px solid var(--sl-color-gray-5); }
+  ambit-demo.wide canvas { height: 200px; }
+}

@@ -1,0 +1,45 @@
+---
+title: アプリの状態を、キャラクターの動きに
+description: Ambit は、アプリの状態を伝えるだけで 3D キャラクターが動くエンジンです。Web とデスクトップで使えます。
+template: splash
+hero:
+  title: アプリの状態を、キャラクターの動きに
+  tagline: 「考え中」「検索中」とアプリが伝えると、キャラクターが首を傾けたり、周りを見回したりします。動きを 1 つずつ指示する必要はありません。
+  actions:
+    - text: はじめる
+      link: start/
+      variant: primary
+    - text: 状態の一覧を見る
+      link: guides/activities/
+      variant: secondary
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components'
+
+## 組み込むコードは、これだけです
+
+```ts
+import { Character } from "ambit-character"
+
+const character = await Character.create({ canvas, package: "/3Dmodels/boy/character.json" })
+character.setActivity("Thinking")
+```
+
+まばたきや呼吸、仕草を見せる間隔は Ambit が決めます。同じ仕草ばかり続くこともありません。
+
+## 見た目は組み合わせて作れます
+
+![髪、目、顔の形、色を組み合わせた 16 人のキャラクター](../../../../3Dmodels/human/Preview.png)
+
+髪や目など 102 個のパーツに、色、顔の形、帽子やメガネを組み合わせられます。選んだ見た目は小さな JSON になるので、保存も、ほかの人への受け渡しも簡単です。[見た目を組み合わせる](guides/appearance/)で試せます。
+
+## 使う場所から選ぶ
+
+<CardGrid>
+  <LinkCard title="React" description="コンポーネントを置いて、props で状態を渡します。" href="integrate/react/" />
+  <LinkCard title="HTML" description="<ambit-character> 要素を置きます。フレームワークは要りません。" href="integrate/web-component/" />
+  <LinkCard title="TypeScript" description="canvas を渡して、すべての機能を直接使います。" href="start/" />
+  <LinkCard title="デスクトップアプリ" description="C ライブラリで、透過した窓にも描けます。" href="integrate/native/" />
+</CardGrid>
+
+Ambit は [MIT ライセンス](https://github.com/tetra-mix/ambit-character-engine/blob/main/LICENSE)です。まだ 1.0 の前で、API は変わることがあります。

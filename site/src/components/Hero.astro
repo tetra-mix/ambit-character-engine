@@ -1,0 +1,28 @@
+---
+import { LinkButton } from '@astrojs/starlight/components'
+import Demo from './Demo.astro'
+
+const { data } = Astro.locals.starlightRoute.entry
+const { title = data.title, tagline, actions = [] } = data.hero ?? {}
+---
+
+<div class="front">
+  <div class="words">
+    <h1 id="_top" data-page-title>{title}</h1>
+    <p>{tagline}</p>
+    <div class="actions">
+      {actions.map(({ text, link, variant }) => <LinkButton href={link} variant={variant}>{text}</LinkButton>)}
+    </div>
+  </div>
+  <Demo name="hero" label="状態に合わせて動く男の子のキャラクター" />
+</div>
+
+<style>
+  .front { display: grid; gap: 2rem; align-items: center; padding-block: 1rem 2rem; }
+  h1 { font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem); line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; word-break: auto-phrase; }
+  p { margin-top: 1.25rem; font-size: 1.05rem; line-height: 1.9; max-width: 32em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+  @media (min-width: 60rem) {
+    .front { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; }
+  }
+</style>

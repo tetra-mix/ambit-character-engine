@@ -325,7 +325,6 @@ def sprout():
         def leaf(p, c=c, s=s, size=size):
             q = (p - c) / size
             u = q[..., 0] * s
-            w = 0.17 * np.sqrt(np.maximum(1 - (u / 0.29) ** 2, 0)) * (1 - 0.45 * u / 0.29)
             fold = np.abs(q[..., 2]) * 0.35
             d = np.sqrt((u / 0.29) ** 2 + (q[..., 2] / 0.17) ** 2) - 1
             y = np.abs(q[..., 1] - fold + 0.5 * u * u) - 0.02

@@ -9,8 +9,7 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(__file__))
-from make_accessories import write  # noqa: E402
+from make_accessories import write
 
 
 def ellipsoid(cx, cy, cz, rx, ry, rz, unit, rings=24, segments=48):

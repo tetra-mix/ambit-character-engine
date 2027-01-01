@@ -1,9 +1,10 @@
 """Write a UV sphere GLB for the model tests; with --faces it also has blink and brow morph targets."""
 
-import json
 import math
 import struct
 import sys
+
+from make_accessories import save
 
 RINGS, SEGMENTS = 24, 48
 
@@ -74,10 +75,4 @@ if faces:
     gltf["meshes"][0]["primitives"][0]["targets"] = targets
     gltf["meshes"][0]["extras"] = {"targetNames": list(FACES)}
     gltf["meshes"][0]["weights"] = [0] * len(FACES)
-text = json.dumps(gltf, separators=(",", ":")).encode()
-text += b" " * (-len(text) % 4)
-total = 12 + 8 + len(text) + 8 + len(binary)
-with open(sys.argv[1], "wb") as f:
-    f.write(struct.pack("<4sII", b"glTF", 2, total))
-    f.write(struct.pack("<I4s", len(text), b"JSON") + text)
-    f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+save(sys.argv[1], gltf, binary)

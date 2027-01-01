@@ -2,20 +2,17 @@ import { parseAsset, type Defaults } from './accessories.js'
 import { isRecord } from './check.js'
 import { parseConfig, type ParsedConfig } from './config.js'
 import { parseCustomization } from './customization.js'
+import { parseJson, readLimited } from './fetch.js'
+import { MAX_ASSET_BYTES, MAX_JSON_BYTES, MAX_MODEL_BYTES } from './limits.js'
 import {
   checkFinalUrl, isPackage, parseAccessoryManifest, parseCharacterManifest, parsePartManifest, type ParsedPart,
 } from './package.js'
 import { renumber } from './parts.js'
-import { readLimited } from './read.js'
 import {
   CharacterError,
   type Customization, type ErrorCode, type ValidationIssue, type ValidationKind, type ValidationOptions, type ValidationReport, type WarningCode,
 } from './types.js'
 import { inspector, type Inspection, type Inspector } from './wasm.js'
-
-const MAX_JSON_BYTES = 1024 * 1024
-const MAX_ASSET_BYTES = 64 * 1024 * 1024
-const MAX_MODEL_BYTES = 256 * 1024 * 1024
 
 interface Checked {
   kind: ValidationKind
@@ -80,12 +77,7 @@ async function read(url: string, limit: number, code: ErrorCode, within?: URL): 
 
 async function readJson(url: string, code: ErrorCode, within?: URL): Promise<unknown> {
   const { bytes, final } = await read(url, MAX_JSON_BYTES, code, within)
-  let value: unknown
-  try {
-    value = JSON.parse(new TextDecoder().decode(bytes))
-  } catch (error) {
-    throw new CharacterError(code, `${url} is not valid JSON`, { cause: error })
-  }
+  const value = parseJson(bytes, url, code)
   // Only the content tells whether it is a package.
   if (final !== url && isPackage(value)) checkFinalUrl(final, new URL(url))
   return value

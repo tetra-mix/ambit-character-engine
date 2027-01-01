@@ -1,4 +1,5 @@
 import type { Accessories } from './accessories.js'
+import { abortError } from './fetch.js'
 import { encodeMaterial } from './materials.js'
 import { checkPreset, checkStyle, own, renumber, type LoadedPart, type Outfit, type PartLibrary } from './parts.js'
 import {
@@ -7,8 +8,6 @@ import {
   type WarningCode,
 } from './types.js'
 import type { Runtime, Warning } from './wasm.js'
-
-export type { Outfit } from './parts.js'
 
 interface Worn {
   /** The ID with the revision. */
@@ -24,8 +23,6 @@ export interface Host {
   changed(): void
   warn(code: WarningCode, message: string): void
 }
-
-const abortError = (message: string) => new DOMException(message, 'AbortError')
 
 /** Parts, morphs and colors. What is worn on top belongs to the accessory controller. */
 export class Appearance implements AppearanceController {

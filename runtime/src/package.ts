@@ -2,7 +2,6 @@ import { Check, NAME, isRecord } from './check.js'
 import { parseExpressions, type FaceBinding } from './config.js'
 import { type AccessoryAssetOptions, type CharacterConfig, type PartInfo } from './types.js'
 
-const MAX_MANIFEST_BYTES = 1024 * 1024
 const COMMON = ['packageVersion', 'kind', 'id', 'name', 'model', 'license', 'licenseFile', 'thumbnail'] as const
 
 const check: Check = new Check('INVALID_PACKAGE')
@@ -56,18 +55,6 @@ function reference(value: unknown, manifest: URL, where: string): string {
   }
   if (!insidePackage(url.href, manifest)) check.fail(`${where} must stay inside the package directory`)
   return url.href
-}
-
-export async function readManifest(response: Response, url: string): Promise<unknown> {
-  const declared = Number(response.headers.get('content-length'))
-  if (declared > MAX_MANIFEST_BYTES) check.fail(`${url} is larger than 1 MiB`)
-  const bytes = await response.arrayBuffer()
-  if (bytes.byteLength > MAX_MANIFEST_BYTES) check.fail(`${url} is larger than 1 MiB`)
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes))
-  } catch (error) {
-    check.fail(`${url} is not valid JSON${error instanceof Error ? `: ${error.message}` : ''}`)
-  }
 }
 
 function common(value: unknown, manifest: URL, kind: string, extra: readonly string[], latest = 1): Record<string, unknown> {

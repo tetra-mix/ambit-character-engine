@@ -16,6 +16,7 @@ const DRAG = { yaw: 20, pitch: 12 }
 
 export interface InteractionHost {
   alive(): void
+  destroyed(): boolean
   halted(): boolean
   emit(event: RuntimeEvent): void
   changed(): void
@@ -173,13 +174,17 @@ export class Interactions implements InteractionController {
   }
 
   #fire(kind: Interaction) {
+    if (this.host.destroyed()) return
     this.host.emit({ type: 'interaction', interaction: kind })
+    // A listener may have done that.
+    if (this.host.destroyed()) return
     const action = this.#actions.get(kind)
     if (action) this.runtime.interact(action.encoded)
     this.host.changed()
   }
 
   #aim(yaw: number, pitch: number) {
+    if (this.host.destroyed()) return
     this.runtime.pointer(yaw, pitch)
     this.host.changed()
   }
@@ -222,6 +227,8 @@ export class Interactions implements InteractionController {
         press.moved = true
         clearTimeout(press.timer)
         this.#tellFirst(press)
+        // A listener may have paused the character, which ends the press.
+        if (this.#press !== press) return
         if (this.#drag && !press.long) {
           press.dragging = true
           this.canvas.setPointerCapture(press.id)

@@ -375,7 +375,9 @@ fn an_outline_is_cast_behind_everyone_and_fades_with_its_blur() {
     ok(s.cast(1, AnrShadow { x: 60.0, blur: 1.0, opacity: 0.5, ..NO_SHADOW }));
     let cast = s.picture(&place, 0.0);
     let solid = |p: &Picture| p.pixels().map(|pixel| pixel[3] == 255).collect::<Vec<_>>();
-    let changed = plain.pixels().zip(cast.pixels()).enumerate().filter(|(_, (a, b))| a[3] == 255 && a != b);
+    // The GPU of a Mac rounds a few of them the other way once something was drawn there before, so one step is no change.
+    let apart = |a: [u8; 4], b: [u8; 4]| (0..4).map(|c| a[c].abs_diff(b[c])).max() > Some(1);
+    let changed = plain.pixels().zip(cast.pixels()).enumerate().filter(|(_, (a, b))| a[3] == 255 && apart(*a, *b));
     let changed: Vec<_> = changed.map(|(i, (a, b))| (i % 300, i / 300, a, b)).collect();
     assert!(changed.is_empty(), "{changed:?}");
     assert!(solid(&cast) == solid(&plain));

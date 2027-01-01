@@ -1,17 +1,15 @@
 import { Accessories } from './accessories.js'
-import { Appearance, type Outfit } from './appearance.js'
+import { Appearance } from './appearance.js'
 import { Behaviors, activityIndex } from './behaviors.js'
-import { parseConfig, type ParsedConfig } from './config.js'
-import { parseCustomization } from './customization.js'
-import { get } from './fetch.js'
+import { abortError } from './fetch.js'
 import { Interactions } from './interactions.js'
-import { manifestUrl, parseCharacterManifest, readManifest } from './package.js'
-import { PartLibrary } from './parts.js'
+import { PartLibrary, type Outfit } from './parts.js'
 import { ProfileLayers, parseProfile } from './profile.js'
+import { fetchPackage, fetchSource, type Source } from './source.js'
 import {
-  ACTIVITIES, CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
-  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type CharacterView, type Config, type Customization, type Expression,
-  type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent,
+  CHANNELS, CharacterError, EXPRESSIONS, MOTIONS,
+  type AccessoryController, type Activity, type AppearanceController, type BehaviorController, type CharacterProfile, type CharacterView, type Config, type Expression,
+  type InteractionController, type LoadOptions, type Model, type Motion, type MotionInfo, type Options, type Result, type RuntimeEvent, type WarningCode,
 } from './types.js'
 import { Runtime, graphicsFor, type Warning } from './wasm.js'
 
@@ -26,10 +24,6 @@ function frameInterval(fps: unknown): number {
 
 type StopReason = 'sdk' | 'hidden' | 'lost' | 'offscreen'
 
-function abortError(message: string): DOMException {
-  return new DOMException(message, 'AbortError')
-}
-
 function indexOf<T extends string>(list: readonly T[], value: unknown, what: string): number {
   const i = list.indexOf(value as T)
   if (i < 0) throw new TypeError(`Unknown ${what}: ${String(value)}`)
@@ -43,70 +37,10 @@ function inRange(value: unknown, min: number, max: number, what: string): number
   return value
 }
 
-interface Source {
-  bytes: ArrayBuffer
-  config: ParsedConfig
-  customization?: Customization
-}
 interface Prepared {
   source: Source
   library: PartLibrary
   outfit: Outfit
-}
-
-async function fetchSource(model: Model, config: Config | undefined, signal?: AbortSignal): Promise<Source> {
-  // One failure also stops the other download.
-  const both = new AbortController()
-  const cancel = () => both.abort(signal!.reason)
-  if (signal?.aborted) cancel()
-  signal?.addEventListener('abort', cancel)
-  try {
-    const [bytes, parsed] = await Promise.all([fetchModel(model, both.signal), fetchConfig(config, both.signal)])
-    return { bytes, config: parsed }
-  } catch (error) {
-    both.abort(abortError('The other half of the source failed.'))
-    throw error
-  } finally {
-    signal?.removeEventListener('abort', cancel)
-  }
-}
-
-async function fetchPackage(input: unknown, signal?: AbortSignal): Promise<Source> {
-  const url = manifestUrl(input)
-  const manifest = parseCharacterManifest(await readManifest(await get(url.href, signal, url), url.href), url)
-  let config: ParsedConfig
-  if (typeof manifest.config === 'string') {
-    config = parseConfig(await readManifest(await get(manifest.config, signal, url), manifest.config))
-  } else {
-    config = parseConfig(manifest.config)
-  }
-  let customization: Customization | undefined
-  if (manifest.customization !== undefined) {
-    const { customization: c } = manifest
-    const value = typeof c === 'string' ? await readManifest(await get(c, signal, url), c) : c
-    customization = parseCustomization(value, manifest.id)
-  }
-  const bytes = await (await get(manifest.model, signal, url)).arrayBuffer()
-  return { bytes, config, customization }
-}
-
-async function fetchModel(model: Model, signal?: AbortSignal): Promise<ArrayBuffer> {
-  if (model instanceof ArrayBuffer) return model
-  if (typeof model !== 'string') throw new TypeError('model must be a URL string or an ArrayBuffer')
-  return (await get(model, signal)).arrayBuffer()
-}
-
-async function fetchConfig(config: Config | undefined, signal?: AbortSignal): Promise<ParsedConfig> {
-  if (typeof config !== 'string') return parseConfig(config)
-  const response = await get(config, signal)
-  let json: unknown
-  try {
-    json = await response.json()
-  } catch (error) {
-    if (signal?.aborted) throw error
-    throw new CharacterError('INVALID_CONFIG', `${config} is not valid JSON`, { cause: error })
-  }
-  return parseConfig(json)
 }
 
 function warningsToEvents(warnings: Warning[]): RuntimeEvent[] {
@@ -148,46 +82,18 @@ export class Character {
     this.#minFrameMs = frameInterval(fps)
     const alive = () => this.#alive()
     const changed = () => this.#requestDraw()
-    this.#accessories = new Accessories(runtime, {
-      alive,
-      changed,
-      destroyed: () => this.#destroying,
-      warn: (code, message) => {
-        this.#queue.push({ type: 'warning', code, message })
-        this.#flush()
-      },
-      fetchBytes: async (url, signal, within) => (await get(url, signal, within)).arrayBuffer(),
-      fetchJson: async (url, signal) => {
-        const response = await get(url, signal)
-        const bytes = await response.arrayBuffer()
-        if (bytes.byteLength > 1024 * 1024) throw new CharacterError('INVALID_PACKAGE', `${url} is larger than 1 MiB`)
-        try {
-          return { value: JSON.parse(new TextDecoder().decode(bytes)), url: response.url }
-        } catch (error) {
-          throw new CharacterError('INVALID_ATTACHMENT', `${url} is not valid JSON`, { cause: error })
-        }
-      },
-    })
+    const destroyed = () => this.#destroying
+    const emit = (event: RuntimeEvent) => {
+      this.#queue.push(event)
+      this.#flush()
+    }
+    const warn = (code: WarningCode, message: string) => emit({ type: 'warning', code, message })
+    this.#accessories = new Accessories(runtime, { alive, changed, destroyed, warn })
     this.accessories = this.#accessories
-    this.#appearance = new Appearance(runtime, this.#accessories, library, {
-      alive,
-      changed,
-      warn: (code, message) => {
-        this.#queue.push({ type: 'warning', code, message })
-        this.#flush()
-      },
-    })
+    this.#appearance = new Appearance(runtime, this.#accessories, library, { alive, changed, warn })
     this.appearance = this.#appearance
     this.behaviors = new Behaviors(runtime, this.#accessories, alive, changed)
-    this.#interactions = new Interactions(runtime, canvas, {
-      alive,
-      changed,
-      halted: () => this.#stopped.size > 0,
-      emit: event => {
-        this.#queue.push(event)
-        this.#flush()
-      },
-    })
+    this.#interactions = new Interactions(runtime, canvas, { alive, changed, destroyed, emit, halted: () => this.#stopped.size > 0 })
     this.interactions = this.#interactions
   }
 
@@ -249,9 +155,10 @@ export class Character {
     character.#queue.push(...warningsToEvents(warnings))
     character.#watch()
     if (!autoPlay) character.#stopped.add('sdk')
-    character.#ready = true
     character.#applyStop()
     character.#render()
+    character.#ready = true
+    character.#schedule()
     setTimeout(() => character.#flush())
     return character
   }
@@ -334,7 +241,7 @@ export class Character {
 
   setActivity(activity: Activity): void {
     this.#alive()
-    this.#runtime.setActivity(indexOf(ACTIVITIES, activity, 'activity'))
+    this.#runtime.setActivity(activityIndex(activity))
     this.#requestDraw()
   }
 
@@ -599,7 +506,8 @@ export class Character {
   }
 
   #flush() {
-    if (this.#flushing) return
+    // Nobody can listen before `create` has given the character away.
+    if (this.#flushing || !this.#ready) return
     this.#flushing = true
     try {
       for (;;) {

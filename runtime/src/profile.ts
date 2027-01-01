@@ -11,7 +11,7 @@ const RANGES: Record<keyof CharacterProfile, [number, number]> = {
 }
 const KEYS = Object.keys(RANGES) as (keyof CharacterProfile)[]
 
-export const DEFAULT_PROFILE: ResolvedProfile = { animationSpeed: 1, animationIntensity: 1, idleFrequency: 1, blinkFrequency: 1 }
+const DEFAULT_PROFILE: ResolvedProfile = { animationSpeed: 1, animationIntensity: 1, idleFrequency: 1, blinkFrequency: 1 }
 
 export function parseProfile(value: unknown, where: string): CharacterProfile {
   if (!isRecord(value)) throw new TypeError(`${where} must be an object`)
@@ -33,7 +33,7 @@ export class ProfileLayers {
   created: CharacterProfile = {}
   runtime: CharacterProfile = {}
 
-  resolve(model: CharacterProfile = this.model): ResolvedProfile {
-    return { ...DEFAULT_PROFILE, ...model, ...this.created, ...this.runtime }
+  resolve(): ResolvedProfile {
+    return { ...DEFAULT_PROFILE, ...this.model, ...this.created, ...this.runtime }
   }
 }

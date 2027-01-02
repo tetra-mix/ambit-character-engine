@@ -1,8 +1,10 @@
 @import '@fontsource-variable/geist/wght.css';
+@import '@fontsource/biz-udpgothic/400.css';
+@import '@fontsource/biz-udpgothic/700.css';
 
 /* Black and white, so that the color comes from the characters. */
 :root {
-  --sl-font: 'Geist Variable', 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo;
+  --sl-font: 'Geist Variable', 'BIZ UDPGothic', 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo;
   --sl-line-height: 1.85;
   --sl-content-width: 46rem;
   --sl-sidebar-width: 17rem;

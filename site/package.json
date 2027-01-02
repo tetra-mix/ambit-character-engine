@@ -12,7 +12,6 @@
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
     "@fontsource-variable/geist": "^6.0.2",
-    "@fontsource/zen-maru-gothic": "^6.0.1",
     "ambit-character": "file:../runtime",
     "astro": "^7.5.8"
   },

@@ -1,10 +1,8 @@
 @import '@fontsource-variable/geist/wght.css';
-@import '@fontsource/zen-maru-gothic/700.css';
 
 /* Black and white, so that the color comes from the characters. */
 :root {
   --sl-font: 'Geist Variable', 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo;
-  --font-round: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', var(--sl-font);
   --sl-line-height: 1.85;
   --sl-content-width: 46rem;
   --sl-sidebar-width: 17rem;
@@ -26,8 +24,8 @@
   --t-comment: #72726e; --t-string: #18794e; --t-tag: #a35200; --t-keyword: #8e2fbf; --t-attribute: #7d5a00; --t-call: #1f5fd0; --t-number: #b3441e;
 }
 
-h1#_top { font-family: var(--font-round); letter-spacing: -0.01em; }
-.sl-markdown-content :is(h1, h2, h3, h4) { font-family: var(--font-round); line-height: 1.45; word-break: auto-phrase; }
+h1#_top { letter-spacing: -0.01em; }
+.sl-markdown-content :is(h1, h2, h3, h4) { line-height: 1.45; word-break: auto-phrase; }
 .sl-markdown-content h2 { font-size: 1.5rem; }
 .sl-markdown-content h3 { font-size: 1.15rem; }
 .sl-markdown-content :is(h2, h3):not(:first-child) { margin-top: 2.5rem; }
@@ -36,7 +34,7 @@ h1#_top { font-family: var(--font-round); letter-spacing: -0.01em; }
 .sl-markdown-content :is(th, td) { vertical-align: top; }
 .sl-markdown-content td:first-child code { white-space: nowrap; }
 .sl-markdown-content code:not(:where(pre *)) { border-radius: 6px; }
-.site-title { color: var(--sl-color-white); font-family: var(--font-round); }
+.site-title { color: var(--sl-color-white); }
 .sidebar-pane { border: 0 !important; }
 .content-panel + .content-panel { border: 0; padding-top: 0; }
 .sidebar-content summary { pointer-events: none; }

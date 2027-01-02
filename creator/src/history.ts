@@ -4,20 +4,20 @@ const MAX_STEPS = 100
 /** Changes of the same thing within this time are one step, so that a drag of a slider is undone at once. */
 const JOIN_MS = 800
 
-export interface History<T> {
+interface History<T> {
   past: T[]
   present: T
   future: T[]
   last?: { key: string; at: number }
 }
 
-export type Action<T> =
+type Action<T> =
   | { type: 'change'; key: string; at: number; change: (value: T) => T }
   | { type: 'start'; value: T }
   | { type: 'undo' }
   | { type: 'redo' }
 
-export function step<T>(h: History<T>, action: Action<T>): History<T> {
+function step<T>(h: History<T>, action: Action<T>): History<T> {
   if (action.type === 'start') return { past: [], present: action.value, future: [] }
   if (action.type === 'undo') {
     if (!h.past.length) return h

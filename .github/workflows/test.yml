@@ -1,6 +1,6 @@
 name: Test
 
-# Only for the pull request of #26 and by hand, to keep the use of Actions time low.
+# For every pull request into main, and by hand for any other branch.
 on:
   pull_request:
     branches: [main]
@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   test:
-    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'claude/project-thread-stv4ah' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -119,16 +118,15 @@ jobs:
             creator/test-output/
           retention-days: 3
 
-  # The core and the C library without a browser. macOS and Windows cost more Actions time, so they run by hand only.
+  # The core and the C library without a browser.
   native:
-    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'claude/project-thread-stv4ah' && github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(github.event_name == 'workflow_dispatch'
-          && '[{"name":"linux","os":"ubuntu-24.04"},{"name":"macos","os":"macos-15"},{"name":"windows","os":"windows-2025"}]'
-          || '[{"name":"linux","os":"ubuntu-24.04"}]') }}
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: macos, os: macos-15 }
+          - { name: windows, os: windows-2025 }
     name: native (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

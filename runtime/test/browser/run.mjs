@@ -681,6 +681,25 @@ test('v0.3: a second press that is no click leaves the first click a click, and 
   assert.deepEqual(await second(() => page.mouse.move(x + 60, y, { steps: 4 })), ['click', 'dragStart', 'dragEnd'])
 })
 
+test('v0.3: a listener may pause or destroy the character that tells it of an interaction', async page => {
+  const { x, y } = await center(page)
+  for (const call of ['pause', 'destroy']) {
+    await page.evaluate(async (m, call) => {
+      await make('a', { model: m })
+      a.interactions.configure({ enabled: true, drag: true })
+      a.on(e => { if (e.interaction === 'click') a[call]() })
+    }, SPHERE, call)
+    await page.mouse.click(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 4 })
+    await page.mouse.up()
+    await sleep(100)
+    assert.deepEqual(await interactions(page), ['click'], call)
+    await page.evaluate(() => { a.destroy(); events.a.length = 0 })
+  }
+  assert.deepEqual(page.errors, [])
+})
+
 test('v0.3: without a double-click reaction a click is immediate; pause, cancel and destroy leave nothing behind', async page => {
   await page.evaluate(m => make('a', { model: m }), SPHERE)
   await page.evaluate(() => a.interactions.configure({ enabled: true, actions: { doubleClick: null } }))
@@ -885,6 +904,15 @@ test('v0.4: a fitted package on a character without measurements draws where v0.
   const diff = await analyze(page, await shot(page, 'v04-boy-legacy-hat', 'a'), await shot(page, 'v04-boy-fitted-hat', 'b'))
   assert.deepEqual(warnings, ['MEASUREMENT_MISSING'])
   assert.ok(diff.changedLeft + diff.changedRight < 50, `changed ${diff.changedLeft + diff.changedRight} pixels`)
+})
+
+test('v0.4: what is missing for the first look is told once somebody listens', async page => {
+  await page.evaluate((boy, config, acc) => make('a', {
+    model: boy, config, autoPlay: false, assets: [acc + 'hat/accessory.json'],
+    appearance: { version: 1, accessories: { headwear: { asset: 'hat' } } },
+  }), BOY, BOY_V2, ACC)
+  await sleep(100)
+  assert.deepEqual(await page.evaluate(() => events.a.map(e => e.code)), ['MEASUREMENT_MISSING'])
 })
 
 test('v0.4: behaviors.patch merges slots, takes equip options and updates a running activity', async page => {

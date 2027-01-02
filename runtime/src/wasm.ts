@@ -1,13 +1,12 @@
 import type { SlotSpec } from './behaviors.js'
 import type { ParsedConfig } from './config.js'
+import { MAX_MODEL_BYTES } from './limits.js'
 import type { ParsedPart } from './package.js'
 import type { ResolvedProfile } from './profile.js'
 import {
   CharacterError, EXPRESSIONS, MOTIONS,
   type AccessoryFit, type CompatibilityStatus, type ErrorCode, type RuntimeEvent, type WarningCode,
 } from './types.js'
-
-const MAX_MODEL_BYTES = 256 * 1024 * 1024
 
 /** The build for WebGL2 has the same functions. It is several times larger, since it brings what WebGPU has in the browser. */
 type Bindings = typeof import('./webgpu.js')
@@ -59,7 +58,7 @@ export async function graphicsFor(canvas: HTMLCanvasElement): Promise<Kind> {
   return kind
 }
 
-const LOAD_STATUS: Record<number, ErrorCode> = {
+const STATUS: Record<number, ErrorCode> = {
   1: 'INVALID_MODEL',
   2: 'UNSUPPORTED_MODEL',
   3: 'INVALID_CONFIG',
@@ -72,10 +71,6 @@ const WARNINGS: WarningCode[] = ['BINDING_MISSING', 'ANCHOR_MISSING']
 const COMPATIBILITY: CompatibilityStatus[] = ['compatible', 'requires-adjustment', 'incompatible']
 
 export interface Warning { code: WarningCode; message: string }
-export type LoadOutcome = { ok: true; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
-export type AssetOutcome = { ok: true; handle: number } | { ok: false; code: ErrorCode; message: string }
-export type PartOutcome = { ok: true; handle: number; warnings: Warning[] } | { ok: false; code: ErrorCode; message: string }
-export type PartSpec = Pick<ParsedPart, 'bindings' | 'under' | 'raise'>
 export interface Look {
   parts: number[]
   shape: [string, number][]
@@ -83,17 +78,14 @@ export interface Look {
   colors: [string, number[]][]
   measurements: [string, number][]
 }
-export type TransformArray = number[]
-export type Inspection =
-  | { ok: true; warnings: Warning[]; materials: string[]; anchors: string[]; targets: string[]; nodes: string[]; height: number }
-  | { ok: false; code: ErrorCode; message: string; warnings: Warning[] }
-
 type Answer<T> = (T & { ok: true; warnings: Warning[] }) | { ok: false; code: ErrorCode; message: string; warnings: Warning[] }
+
+export type Inspection = Answer<{ materials: string[]; anchors: string[]; targets: string[]; nodes: string[]; height: number }>
 
 /** Reads what crates/ambit-web answers. */
 function answer<T>(json: string): Answer<T> {
   const { status, warnings, ...rest } = JSON.parse(json)
-  return { ...rest, code: LOAD_STATUS[status], warnings: warnings.map(([code, message]: [number, string]) => ({ code: WARNINGS[code], message })) }
+  return { ...rest, code: STATUS[status], warnings: warnings.map(([code, message]: [number, string]) => ({ code: WARNINGS[code], message })) }
 }
 
 export interface Inspector {
@@ -164,9 +156,9 @@ export class Runtime {
     this.#c.lose_gpu()
   }
 
-  load(bytes: ArrayBuffer, config: ParsedConfig): LoadOutcome {
+  load(bytes: ArrayBuffer, config: ParsedConfig): Answer<object> {
     if (bytes.byteLength > MAX_MODEL_BYTES) {
-      return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB' }
+      return { ok: false, code: 'UNSUPPORTED_MODEL', message: 'model is larger than 256 MB', warnings: [] }
     }
     const outcome = answer(this.#c.load(new Uint8Array(bytes), JSON.stringify(config)))
     if (outcome.ok) this.ownExpressions = config.expressions
@@ -211,13 +203,13 @@ export class Runtime {
   behaviorDefault(activity: number): number[] { return [...this.#bindings.behavior_default(activity)] }
 
   /** With `held` it stays, even when nothing wears it. */
-  loadAsset(bytes: ArrayBuffer, key: string, anchor: string, follow: number, transform: TransformArray,
-    fit: Required<AccessoryFit> | null, covers: string[], held: boolean): AssetOutcome {
+  loadAsset(bytes: ArrayBuffer, key: string, anchor: string, follow: number, transform: number[],
+    fit: Required<AccessoryFit> | null, covers: string[], held: boolean): Answer<{ handle: number }> {
     return answer(this.#c.load_asset(new Uint8Array(bytes), JSON.stringify({ key, anchor, follow, transform, fit, covers }), held))
   }
 
   /** Checks a part and keeps it until the next dress() that leaves it out. */
-  loadPart(bytes: ArrayBuffer, { bindings, under, raise }: PartSpec): PartOutcome {
+  loadPart(bytes: ArrayBuffer, { bindings, under, raise }: Pick<ParsedPart, 'bindings' | 'under' | 'raise'>): Answer<{ handle: number }> {
     return answer(this.#c.load_part(new Uint8Array(bytes), JSON.stringify({ bindings, under, raise })))
   }
 
@@ -225,7 +217,7 @@ export class Runtime {
   dropParts() { this.#c.drop_parts() }
 
   /** Shows the look at once, or changes nothing. */
-  dress(look: Look): { ok: true } | { ok: false; code: ErrorCode; message: string } {
+  dress(look: Look): Answer<object> {
     return answer(this.#c.dress(JSON.stringify(look)))
   }
 
@@ -238,14 +230,14 @@ export class Runtime {
   dropLeaving(handle: number) { this.#c.drop_leaving(handle) }
   assetAlive(handle: number): boolean { return this.#c.asset_alive(handle) }
 
-  /** Gives 0, or a status. */
+  /** Gives the reason when it is refused. */
   attach(id: number, handle: number, anchor: string, slot: string, follow: number, visible: boolean,
-    transition: number, transform: TransformArray, dynamics: number[], materials: number[]): number {
-    return this.#c.attach(id, slot, visible, JSON.stringify({ handle, anchor, follow, transition, transform, dynamics, materials }))
+    transition: number, transform: number[], dynamics: number[], materials: number[]): ErrorCode | undefined {
+    return STATUS[this.#c.attach(id, slot, visible, JSON.stringify({ handle, anchor, follow, transition, transform, dynamics, materials }))]
   }
   detach(id: number): boolean { return this.#c.detach(id) }
   setVisible(id: number, visible: boolean): boolean { return this.#c.set_visible(id, visible) }
-  setTransform(id: number, mask: number, transform: TransformArray): boolean {
+  setTransform(id: number, mask: number, transform: number[]): boolean {
     return this.#c.set_transform(id, mask, new Float32Array(transform))
   }
   setMaterials(id: number, materials: number[]): boolean { return this.#c.set_materials(id, new Float32Array(materials)) }

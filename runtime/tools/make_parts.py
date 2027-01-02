@@ -5,6 +5,8 @@ import math
 import struct
 from pathlib import Path
 
+from make_accessories import save
+
 ROOT = Path(__file__).resolve().parent.parent / "test" / "fixtures"
 RINGS, SEGMENTS = 12, 24
 
@@ -77,11 +79,8 @@ def write(path, nodes, colors):
                       for m, c in colors.items()],
         "buffers": [{"byteLength": len(binary)}], "bufferViews": views, "accessors": accessors,
     }
-    text = json.dumps(gltf, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(binary)) + struct.pack("<I4s", len(text), b"JSON") + text
-                     + struct.pack("<I4s", len(binary), b"BIN\0") + bytes(binary))
+    save(path, gltf, bytes(binary))
 
 
 def manifest(path, value):

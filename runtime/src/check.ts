@@ -21,9 +21,10 @@ export class Check {
     return value
   }
 
+  /** An exclusive limit holds for what the engine gets, which has half the digits. */
   number(value: unknown, where: string, min: number, max: number, exclusiveMin = false): number {
     const ok = typeof value === 'number' && Number.isFinite(value) && value <= max &&
-      (exclusiveMin ? value > min : value >= min)
+      (exclusiveMin ? Math.fround(value) > Math.fround(min) : value >= min)
     if (!ok) this.fail(`${where} must be a number ${exclusiveMin ? 'above' : 'from'} ${min} ${exclusiveMin ? 'up ' : ''}to ${max}`)
     return value as number
   }

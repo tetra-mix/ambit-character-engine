@@ -194,7 +194,7 @@ def bang(h, x0, x1, tip, r=38, o=8, top=104, k=7, end=9, bow=0):
     h.sweep([(x, y, zf(x, y, o) - (22 if i == 0 else 10), q) for i, (x, y, q) in enumerate(zip(xs, ys, rr))], (x1 / 140, 0.12, 1), 0.8, k)
 
 
-def curtain(h, angs, end, r1, w=58, d=30, mid=0, rm=158, taper=0.25, k=8, top=100, rt=78, yr=None):
+def curtain(h, angs, end, r1, w=58, d=30, mid=0, rm=158, taper=0.25, k=8, top=100, rt=78):
     for a in angs:
         n = ring(a, 0, 1, 0)
         h.lock(ring(a, top, rt), ring(a, mid, rm + 14), ring(a, end, r1), w, d, n, taper, k)

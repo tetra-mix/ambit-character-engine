@@ -1,5 +1,8 @@
 import type { AssetDefaults } from './behaviors.js'
 import { Check, NAME, isRecord } from './check.js'
+import { EQUIP_KEYS, FOLLOW, TRANSITIONS, encodeTransform, mergeTransforms, parseTransform } from './equip.js'
+import { abortError, getBytes, getJson } from './fetch.js'
+import { MAX_ASSET_BYTES } from './limits.js'
 import { checkFinalUrl, isPackage, manifestUrl, parseAccessoryManifest } from './package.js'
 import {
   CharacterError,
@@ -10,20 +13,14 @@ import {
 } from './types.js'
 import { encodeDynamics, parseDynamics } from './dynamics.js'
 import { encodeMaterials, materialIndex, mergeMaterial, parseMaterial, parseMaterials } from './materials.js'
-import type { Runtime, TransformArray } from './wasm.js'
+import type { Runtime } from './wasm.js'
 
-const FOLLOW: FollowMode[] = ['rigid', 'deform']
-const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
-const MAX_ASSET_BYTES = 64 * 1024 * 1024
 const MAX_BASE = 16
 const MAX_COVERS = 8
-const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials', 'dynamics']
 const ATTACH_KEYS = ['model', 'asset', 'id', 'anchor', 'slot', 'transform', 'followMode', 'visible', 'transition', 'materials',
   'dynamics'] as const
 
 const check: Check = new Check('INVALID_ATTACHMENT')
-
-type Full = Required<Transform>
 
 export interface Defaults {
   anchor?: string
@@ -54,7 +51,7 @@ interface Attachment {
   handle: number
   anchor: string
   slot: string | null
-  transform: Full
+  transform: Required<Transform>
   followMode: FollowMode
   visible: boolean
   materials: MaterialOverrides
@@ -68,13 +65,13 @@ interface Own {
   dynamics?: AttachmentDynamics | null
 }
 
-export interface Plan {
+interface Plan {
   id: string
   asset?: Asset
   model?: string | ArrayBuffer
   anchor: string
   slot: string | null
-  transform: Full
+  transform: Required<Transform>
   followMode: FollowMode
   visible: boolean
   transition: AttachmentTransition
@@ -93,36 +90,13 @@ export interface Host {
   destroyed(): boolean
   changed(): void
   warn(code: WarningCode, message: string): void
-  fetchBytes(url: string, signal: AbortSignal, within?: URL): Promise<ArrayBuffer>
-  fetchJson(url: string, signal: AbortSignal): Promise<{ value: unknown; url: string }>
-}
-
-function abortError(message: string): DOMException {
-  return new DOMException(message, 'AbortError')
-}
-
-function identity(): Full {
-  return { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] }
-}
-
-function toArray(t: Full): TransformArray {
-  return [...t.position, ...t.rotation, ...t.scale]
-}
-
-function parseTransform(value: unknown, where: string): Transform {
-  const t = check.record(value, where, ['position', 'rotation', 'scale'])
-  const out: Transform = {}
-  if (t.position !== undefined) out.position = check.vector(t.position, `${where}.position`)
-  if (t.rotation !== undefined) out.rotation = check.quaternion(t.rotation, `${where}.rotation`)
-  if (t.scale !== undefined) out.scale = check.vector(t.scale, `${where}.scale`, 0, 100, true)
-  return out
 }
 
 function parseDefaults(o: Record<string, unknown>, where: string): Defaults {
   const out: Defaults = {}
   if (o.anchor !== undefined) out.anchor = check.text(o.anchor, `${where}.anchor`)
   if (o.slot !== undefined) out.slot = check.text(o.slot, `${where}.slot`, NAME)
-  if (o.transform !== undefined) out.transform = parseTransform(o.transform, `${where}.transform`)
+  if (o.transform !== undefined) out.transform = parseTransform(o.transform, `${where}.transform`, check)
   if (o.followMode !== undefined) out.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
   return out
 }
@@ -194,7 +168,7 @@ export class Accessories implements AccessoryController {
       this.#manifests.add(controller)
       let fetched
       try {
-        fetched = await this.host.fetchJson(base, controller.signal)
+        fetched = await getJson(base, controller.signal, undefined, 'INVALID_ATTACHMENT')
         controller.signal.throwIfAborted()
       } finally {
         this.#manifests.delete(controller)
@@ -202,7 +176,7 @@ export class Accessories implements AccessoryController {
       source = fetched.value
       if (isPackage(source)) {
         within = manifestUrl(options)
-        checkFinalUrl(fetched.url, within)
+        checkFinalUrl(fetched.final, within)
         source = parseAccessoryManifest(source, within)
       } else {
         const o = check.record(source, options,
@@ -273,7 +247,7 @@ export class Accessories implements AccessoryController {
 
   async attach(options: AttachmentOptions): Promise<string> {
     this.host.alive()
-    const plan = this.#plan(options, 'options', 'instant')
+    const plan = this.#plan(options, 'options')
     const { id, slot, model } = plan
     const abort = new AbortController()
     if (slot !== null) this.#cancelSlot(slot)
@@ -351,13 +325,13 @@ export class Accessories implements AccessoryController {
 
   setTransform(id: string, transform: Transform): boolean {
     this.host.alive()
-    const t = parseTransform(transform, 'transform')
+    const t = parseTransform(transform, 'transform', check)
     const a = this.#attachments.get(id)
     if (!a) return false
     a.transform = { ...a.transform, ...t }
     a.own.transform = { ...a.own.transform, ...t }
     const mask = (t.position ? 1 : 0) | (t.rotation ? 2 : 0) | (t.scale ? 4 : 0)
-    this.runtime.setTransform(a.num, mask, toArray(a.transform))
+    this.runtime.setTransform(a.num, mask, encodeTransform(a.transform))
     this.host.changed()
     return true
   }
@@ -467,7 +441,11 @@ export class Accessories implements AccessoryController {
         this.#attachments.delete(a.id)
       }
     }
-    for (const plan of plans) this.#commit(plan, plan.asset!.handle!)
+    for (const plan of plans) {
+      // A listener that hears a warning of the one before may have done that.
+      if (this.host.destroyed()) return
+      this.#commit(plan, plan.asset!.handle!)
+    }
     this.host.changed()
   }
 
@@ -484,7 +462,7 @@ export class Accessories implements AccessoryController {
       check.text(slot, `${where} slot`, NAME)
       const o = check.record(value, where, EQUIP_KEYS)
       if (o.asset === undefined) check.fail(`${where}.asset is required`)
-      const plan = this.#plan({ ...o, slot }, where, 'instant')
+      const plan = this.#plan({ ...o, slot }, where)
       if (!anchors.includes(plan.anchor)) throw new CharacterError('UNKNOWN_ANCHOR', `${where}: this model has no anchor ${plan.anchor}`)
       return plan
     })
@@ -496,12 +474,12 @@ export class Accessories implements AccessoryController {
     for (const asset of this.#assets.values()) asset.abort?.abort(abortError('The character was destroyed.'))
   }
 
-  #plan(options: unknown, where: string, transitionDefault: AttachmentTransition): Plan {
+  #plan(options: unknown, where: string): Plan {
     const o = check.record(options, where, ATTACH_KEYS)
     if ((o.model === undefined) === (o.asset === undefined)) check.fail(`${where} needs exactly one of model and asset`)
     const given = parseDefaults(o, where)
     const visible = o.visible === undefined ? true : check.boolean(o.visible, `${where}.visible`)
-    const transition = o.transition === undefined ? transitionDefault : check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
+    const transition = o.transition === undefined ? 'instant' : check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
     const materials = o.materials === undefined ? {} : parseMaterials(o.materials, `${where}.materials`, check)
     const dynamics = o.dynamics === undefined || o.dynamics === null ? o.dynamics : parseDynamics(o.dynamics, `${where}.dynamics`, check)
     const model = o.model === undefined ? undefined : parseModel(o.model, `${where}.model`)
@@ -525,7 +503,7 @@ export class Accessories implements AccessoryController {
     if (dynamics !== undefined) own.dynamics = dynamics
     return {
       id, asset, model, anchor, slot: given.slot ?? defaults.slot ?? null,
-      transform: { ...identity(), ...defaults.transform, ...given.transform },
+      transform: mergeTransforms(defaults.transform, given.transform),
       followMode: given.followMode ?? defaults.followMode ?? 'rigid',
       visible, transition, materials, dynamics: dynamics === undefined ? defaults.dynamics : dynamics, own,
     }
@@ -534,13 +512,12 @@ export class Accessories implements AccessoryController {
   #commit(plan: Plan, handle: number) {
     const { id, asset, anchor, slot, transform, followMode, visible, materials, own } = plan
     const num = this.#nextNum++
-    const status = this.runtime.attach(num, handle, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
-      TRANSITIONS.indexOf(plan.transition), toArray(transform), encodeDynamics(plan.dynamics),
+    const refused = this.runtime.attach(num, handle, anchor, slot ?? '', FOLLOW.indexOf(followMode), visible,
+      TRANSITIONS.indexOf(plan.transition), encodeTransform(transform), encodeDynamics(plan.dynamics),
       encodeMaterials(materials, this.runtime.materials(handle), 'options.materials'))
-    if (status !== 0) {
-      const code = status === 6 ? 'UNKNOWN_ANCHOR' : status === 7 ? 'UNKNOWN_ASSET' : 'LIMIT_EXCEEDED'
-      throw new CharacterError(code, code === 'UNKNOWN_ANCHOR' ? `this model has no anchor ${anchor}` :
-        code === 'UNKNOWN_ASSET' ? 'the asset is no longer loaded' : 'more than 16 attachments')
+    if (refused) {
+      throw new CharacterError(refused, refused === 'UNKNOWN_ANCHOR' ? `this model has no anchor ${anchor}` :
+        refused === 'UNKNOWN_ASSET' ? 'the asset is no longer loaded' : `more than ${MAX_BASE} attachments`)
     }
     if (slot !== null) {
       for (const [other, a] of this.#attachments) {
@@ -587,15 +564,14 @@ export class Accessories implements AccessoryController {
   }
 
   async #bytes(model: string | ArrayBuffer, signal: AbortSignal, within?: URL): Promise<ArrayBuffer> {
-    const bytes = typeof model === 'string' ? await this.host.fetchBytes(model, signal, within) : model
-    if (bytes.byteLength > MAX_ASSET_BYTES) throw new CharacterError('UNSUPPORTED_MODEL', 'accessory is larger than 64 MB')
-    return bytes
+    if (typeof model === 'string') return getBytes(model, MAX_ASSET_BYTES, 'accessory', signal, within)
+    if (model.byteLength > MAX_ASSET_BYTES) throw new CharacterError('UNSUPPORTED_MODEL', 'accessory is larger than 64 MB')
+    return model
   }
 
   #load(bytes: ArrayBuffer, defaults: Defaults, held: boolean, key: string): number {
-    const t: Full = { ...identity(), ...defaults.transform }
     const out = this.runtime.loadAsset(bytes, key, defaults.anchor ?? '', FOLLOW.indexOf(defaults.followMode ?? 'rigid'),
-      toArray(t), defaults.fit ?? null, defaults.covers ?? [], held)
+      encodeTransform(mergeTransforms(defaults.transform)), defaults.fit ?? null, defaults.covers ?? [], held)
     if (!out.ok) throw new CharacterError(out.code, out.message)
     return out.handle
   }

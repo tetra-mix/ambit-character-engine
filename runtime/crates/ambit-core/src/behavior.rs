@@ -6,6 +6,12 @@ use crate::motion::{Activity, BODY, ChannelMask, Motion};
 use crate::player::{Player, Source};
 use crate::rng::Rng;
 
+mod codec;
+mod defaults;
+
+pub use codec::{decode_behavior, decode_group, encode_behavior};
+pub use defaults::default_behavior;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GroupMode {
     Sequence,
@@ -146,50 +152,6 @@ impl Posture {
             Self::Tired => (0.35, 5.0, 0.985, 1.5, false),
         };
         PostureValues { eye, pitch, sink, breathe_period, floating }
-    }
-}
-
-pub fn default_behavior(activity: Activity) -> Definition {
-    use Motion as M;
-    let define = |posture, enter: Option<Motion>, min_interval, max_interval, idle: &[Motion]| Definition {
-        posture,
-        on_enter: enter.map(|m| Group::sequence([m.into()])),
-        idle: Some(Idle {
-            selection: Selection::Random,
-            mirror: if activity == Activity::Searching { MirrorMode::Alternate } else { MirrorMode::Random },
-            avoid_repeat: true,
-            min_interval,
-            max_interval,
-            actions: idle.iter().map(|&m| m.into()).collect(),
-        }),
-        on_exit: None,
-        accessories: Vec::new(),
-    };
-    use Posture::*;
-    match activity {
-        Activity::None => define(Neutral, None, 8.0, 14.0, &[M::LookAround, M::RockToRest, M::DoubleBlink, M::EyeSmile]),
-        Activity::Working => {
-            define(Neutral, Some(M::KeyPress), 4.0, 8.0, &[M::KeyPress, M::LeanInToRead, M::SlowNod, M::ChinDip])
-        }
-        Activity::Searching => define(Neutral, Some(M::LookAround), 2.0, 4.0, &[M::LookAround, M::Peek, M::ReadBelow]),
-        Activity::Creating => {
-            define(Neutral, Some(M::SquishAndStretch), 3.0, 6.0, &[M::Shimmy, M::PerkLittleHop, M::CuriousTilt, M::DriftUp])
-        }
-        Activity::Payment => define(Bowed, Some(M::TakeABow), 6.0, 10.0, &[M::MeetingListen, M::DoubleBlink]),
-        Activity::Thinking => define(
-            Neutral,
-            Some(M::CuriousTilt),
-            3.0,
-            6.0,
-            &[M::ThinkingConsideringTwoOptions, M::WatchOverhead, M::ThinkingInspecting, M::LookUpAndNod],
-        ),
-        Activity::NeedsInput => {
-            define(Attentive, Some(M::ComeCloser), 4.0, 7.0, &[M::LeanCloser, M::DoubleTake, M::CuriousTilt, M::DoubleBlink])
-        }
-        Activity::Ready => define(Neutral, Some(M::LittleHop), 6.0, 10.0, &[M::EyeSmile, M::SquishAndStretch]),
-        Activity::Paused => define(Drowsy, Some(M::SlowToOpen), 6.0, 10.0, &[M::ChinDip, M::SlowToOpen]),
-        Activity::Error => define(Neutral, Some(M::LittleShiver), 5.0, 8.0, &[M::ThinkingDisagreeing, M::ChinDip]),
-        Activity::Throttled => define(Tired, Some(M::ChinDip), 6.0, 10.0, &[M::RockToRest, M::Squint]),
     }
 }
 
@@ -449,6 +411,9 @@ impl Behavior {
 
     fn pick(&mut self, idle: &Idle, player: &Player, rng: &mut Rng) -> Option<Action> {
         let n = idle.actions.len();
+        if n == 0 {
+            return None;
+        }
         if idle.selection == Selection::Sequence {
             let pick = (0..n).map(|k| (self.sequence_index + k) % n).find(|&i| allowed(player, idle.actions[i].motion));
             self.sequence_index = (pick.unwrap_or(self.sequence_index) + 1) % n;
@@ -529,98 +494,4 @@ impl Behavior {
     pub(crate) fn hear(&mut self, player: &mut Player, rng: &mut Rng) {
         self.settle(player, rng);
     }
-}
-
-/** Reads the numbers that the web API sends a behavior as. None when one of them is not allowed. */
-struct Reader<'a>(&'a [f32]);
-
-impl Reader<'_> {
-    fn next(&mut self) -> Option<f32> {
-        let (first, rest) = self.0.split_first()?;
-        self.0 = rest;
-        first.is_finite().then_some(*first)
-    }
-    fn range(&mut self, lo: f32, hi: f32) -> Option<f32> {
-        self.next().filter(|v| (lo..=hi).contains(v))
-    }
-    fn integer(&mut self, lo: usize, hi: usize) -> Option<usize> {
-        self.range(lo as f32, hi as f32).filter(|v| v.fract() == 0.0).map(|v| v as usize)
-    }
-    fn flag(&mut self) -> Option<bool> {
-        Some(self.integer(0, 1)? == 1)
-    }
-
-    fn action(&mut self, weighted: bool) -> Option<Action> {
-        let motion = Motion::from_index(self.integer(0, Motion::ALL.len() - 1)?).filter(|m| !m.is_base())?;
-        let speed = self.range(0.25, 3.0)?;
-        let intensity = self.range(0.0, 1.0)?;
-        let weight = if weighted { self.range(0.0, 1000.0).filter(|w| *w > 0.0)? } else { 1.0 };
-        Some(Action { motion, speed, intensity, weight })
-    }
-
-    fn group(&mut self) -> Option<Option<Group>> {
-        if !self.flag()? {
-            return Some(None);
-        }
-        let mode = if self.flag()? { GroupMode::Parallel } else { GroupMode::Sequence };
-        let mirror = self.flag()?;
-        let count = self.integer(1, MAX_GROUP_ACTIONS)?;
-        let actions = (0..count).map(|_| self.action(false)).collect::<Option<_>>()?;
-        let group = Group { mode, mirror, actions };
-        (mode == GroupMode::Sequence || !group.channels_overlap()).then_some(Some(group))
-    }
-
-    fn idle(&mut self) -> Option<Option<Idle>> {
-        if !self.flag()? {
-            return Some(None);
-        }
-        let selection = if self.flag()? { Selection::Sequence } else { Selection::Random };
-        let mirror = [MirrorMode::None, MirrorMode::Random, MirrorMode::Alternate][self.integer(0, 2)?];
-        let avoid_repeat = self.flag()?;
-        let lo = self.range(0.0, MAX_INTERVAL * 1000.0)?;
-        let hi = self.range(lo, MAX_INTERVAL * 1000.0)?;
-        let count = self.integer(1, MAX_IDLE_ACTIONS)?;
-        let actions = (0..count).map(|_| self.action(true)).collect::<Option<_>>()?;
-        Some(Some(Idle { selection, mirror, avoid_repeat, min_interval: lo / 1000.0, max_interval: hi / 1000.0, actions }))
-    }
-}
-
-/** None for data that is not allowed, Some(None) for no group. */
-pub fn decode_group(data: &[f32]) -> Option<Option<Group>> {
-    let mut r = Reader(data);
-    let group = r.group()?;
-    r.0.is_empty().then_some(group)
-}
-
-/** The same as src/behaviors.ts. The accessories go another way. */
-pub fn decode_behavior(data: &[f32]) -> Option<Definition> {
-    use Posture::*;
-    let mut r = Reader(data);
-    let posture = [Neutral, Bowed, Attentive, Drowsy, Tired][r.integer(0, 4)?];
-    let (on_enter, idle, on_exit) = (r.group()?, r.idle()?, r.group()?);
-    r.0.is_empty().then_some(Definition { posture, on_enter, idle, on_exit, accessories: Vec::new() })
-}
-
-pub fn encode_behavior(d: &Definition) -> Vec<f32> {
-    fn group(out: &mut Vec<f32>, g: &Option<Group>) {
-        let Some(g) = g else { return out.push(0.0) };
-        out.extend([1.0, g.mode as u8 as f32, f32::from(g.mirror), g.actions.len() as f32]);
-        for a in &g.actions {
-            out.extend([a.motion as u8 as f32, a.speed, a.intensity]);
-        }
-    }
-    let mut out = vec![d.posture as u8 as f32];
-    group(&mut out, &d.on_enter);
-    match &d.idle {
-        None => out.push(0.0),
-        Some(i) => {
-            out.extend([1.0, i.selection as u8 as f32, i.mirror as u8 as f32, f32::from(i.avoid_repeat)]);
-            out.extend([i.min_interval * 1000.0, i.max_interval * 1000.0, i.actions.len() as f32]);
-            for a in &i.actions {
-                out.extend([a.motion as u8 as f32, a.speed, a.intensity, a.weight]);
-            }
-        }
-    }
-    group(&mut out, &d.on_exit);
-    out
 }

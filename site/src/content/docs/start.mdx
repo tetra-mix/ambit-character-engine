@@ -1,0 +1,93 @@
+---
+title: はじめる
+description: Ambit を入れて、キャラクターを表示する手順です。
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Element from '../../components/Element.astro'
+
+<Element />
+
+Vite で作ったアプリに、上のキャラクターを表示します。Node.js 22 以降と [Rust](https://rustup.rs/) が必要です。
+
+:::note
+npm にある `ambit-character` 0.4.0 は古い版です。新しい版を公開するまでは、リポジトリからビルドして使ってください。
+:::
+
+## 表示する
+
+<Steps>
+
+1. Ambit をビルドします。
+
+   ```sh
+   git clone https://github.com/tetra-mix/ambit-character-engine.git
+   cd ambit-character-engine/runtime
+   rustup target add wasm32-unknown-unknown
+   npm ci
+   npm run build
+   cd ../..
+   ```
+
+2. 隣にアプリを作り、ビルドした Ambit を入れます。
+
+   ```sh
+   npm create vite@latest my-app -- --template vanilla-ts --no-interactive
+   cd my-app
+   npm install
+   npm install ../ambit-character-engine/runtime
+   ```
+
+3. キャラクターを公開フォルダに置きます。
+
+   ```sh
+   mkdir -p public/3Dmodels/boy
+   cp ../ambit-character-engine/3Dmodels/boy/{character.json,model.glb} public/3Dmodels/boy/
+   ```
+
+4. `vite.config.ts` を作ります。
+
+   ```ts title="vite.config.ts" nocheck
+   import { defineConfig } from "vite"
+
+   export default defineConfig({
+     optimizeDeps: { exclude: ["ambit-character"] }, // Wasm のファイルを読み込むために必要
+     server: { fs: { allow: [".", "../ambit-character-engine/runtime"] } }, // アプリの外のフォルダから入れたときに必要
+   })
+   ```
+
+5. `src/main.ts` を次の内容に書き換えます。
+
+   ```ts title="src/main.ts"
+   import { Character } from "ambit-character"
+
+   const canvas = document.createElement("canvas")
+   canvas.style.cssText = "width: 320px; height: 320px"
+   document.body.append(canvas)
+
+   const character = await Character.create({
+     canvas,
+     package: "/3Dmodels/boy/character.json",
+   })
+   character.setActivity("Thinking")
+   ```
+
+6. `npm run dev` を実行して、表示された URL を開きます。キャラクターが首を傾ければ成功です。
+
+</Steps>
+
+React や HTML の要素として使う方法は、[React](../integrate/react/) と [HTML](../integrate/web-component/) のページにあります。
+
+## 表示されないとき
+
+| 症状 | 見るところ |
+|---|---|
+| `FETCH_FAILED` | `character.json` と `model.glb` の URL。Wasm の名前が出ていれば `vite.config.ts` |
+| `WEBGL_UNAVAILABLE` | ブラウザのハードウェア アクセラレーション |
+| エラーは出ないが見えない | canvas の CSS の幅と高さ |
+
+## 次に読む
+
+- [状態](../guides/activities/): 伝えられる状態と、それぞれの動き
+- [試す](../playground/): 見た目を組み合わせて、コードをコピーする
+- [例](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples): そのまま動かせるアプリ

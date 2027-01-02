@@ -1,0 +1,17 @@
+---
+const src = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}3Dmodels/boy/character.json`
+---
+
+<div class="not-content element">
+  <ambit-character src={src} activity="Thinking" size="200"></ambit-character>
+</div>
+
+<script>
+  import { defineAmbitCharacter } from 'ambit-character/web-component'
+  defineAmbitCharacter()
+</script>
+
+<style>
+  .element { display: grid; place-items: center; margin-block: 1.5rem; padding: 1rem; border-radius: 16px; background: var(--stage); }
+  ambit-character { min-width: 200px; min-height: 200px; }
+</style>

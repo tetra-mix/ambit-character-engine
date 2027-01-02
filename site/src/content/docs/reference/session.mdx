@@ -1,0 +1,115 @@
+---
+title: CharacterSession
+description: createCharacterSession と CharacterSession の使い方と型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+表示したい内容をまとめて渡すと、前と違うところだけを反映します。UI ライブラリの部品を作るときに使います。使い方は[ほかの UI](../../integrate/session/)のページにあります。
+
+## 作る
+
+### createCharacterSession()
+
+<Method of="createCharacterSession" args={{ initial: '最初の内容です。項目は [CharacterState](#characterstate) にあります。' }}
+  returns="まだ表示していないセッションです。`mount()` で始まります。" throws={{ TypeError: '`source` がないとき、書き方が違うときです。' }} />
+
+## メソッド
+
+`dispose()` の後に呼ぶと、`getSnapshot()` と `dispose()` 以外は `InvalidStateError` になります。
+
+### mount()
+
+<Method of="CharacterSession.mount" args={{ canvas: '描く先の canvas です。' }} returns="最初の表示が終わると完了します。キャラクターを作れなかったときは、その理由で失敗します。"
+  throws={{ InvalidStateError: 'もう `mount` したとき、別のセッションがその canvas を使っているときです。', AbortError: '表示する前に `dispose()` したときです。' }}>
+
+読み込みと表示を始めます。
+
+</Method>
+
+### update()
+
+<Method of="CharacterSession.update" args={{ next: '新しい内容です。省いた項目は既定に戻ります。' }} throws={{ TypeError: '`source` がないとき、書き方が違うときです。' }}>
+
+内容を変えます。値の中身で比べるので、同じ内容の新しいオブジェクトを渡しても、何も起きません。
+
+</Method>
+
+### getSnapshot()
+
+<Method of="CharacterSession.getSnapshot" returns="いまの状態です。状態が変わるまで、同じオブジェクトを返します。" />
+
+### subscribe()
+
+<Method of="CharacterSession.subscribe" args={{ listener: '状態が変わるたびに呼ばれる関数です。' }} returns="呼ばれるのをやめる関数です。" />
+
+### onEvent()
+
+<Method of="CharacterSession.onEvent" args={{ listener: '[RuntimeEvent](../errors/#runtimeevent) を受け取る関数です。' }} returns="受け取るのをやめる関数です。">
+
+キャラクターの通知を受け取ります。キャラクターを作り直しても、続けて届きます。
+
+</Method>
+
+### play()
+
+<Method of="CharacterSession.play"
+  args={{ motion: '動作の名前です。', 'options.speed': '速さです。0.25〜3 で、既定は 1 です。', 'options.intensity': '動きの大きさです。0〜1 で、既定は 1 です。' }}
+  returns="[`Character.play`](../character/#play) と同じです。まだキャラクターがないときは `&quot;blocked&quot;` です。" />
+
+### retry()
+
+<Method of="CharacterSession.retry">
+
+失敗したものを、もう一度試します。
+
+</Method>
+
+### dispose()
+
+<Method of="CharacterSession.dispose">
+
+キャラクターを破棄します。
+
+</Method>
+
+## 型
+
+### CharacterState
+
+<Fields of="CharacterState" about={{
+  source: '表示するキャラクターです。', catalog: 'パーツの一覧です。', appearance: '見た目です。`accessories` と同じスロットがあるときは、`accessories` を使います。', activity: '状態です。既定は `"None"` です。',
+  profile: '動きの速さや、仕草の多さです。', assets: '読み込む小物です。', behaviors: '状態ごとの仕草です。', behaviorPatches: '仕草の一部だけを変えます。`behaviors` の後に反映します。',
+  accessories: 'スロットごとの小物です。`null` を書くと外します。', interactions: '触ったときの反応です。', paused: '`true` にすると止まります。既定は `false` です。', fps: '1 秒間に描く回数の上限です。既定は 60 です。',
+}} />
+
+### CharacterSource
+
+`package` か `model` の、どちらか 1 つを書きます。
+
+<Fields of="CharacterSource" about={{ package: '`character.json` の URL です。', model: 'GLB の URL か、その内容です。', config: '`model` に付ける設定です。' }} />
+
+### SessionSnapshot
+
+<Fields of="SessionSnapshot" about={{
+  phase: '進み具合です。', desiredRevision: '渡した内容の番号です。`update()` で内容が変わるたびに増えます。', appliedRevision: 'すべて反映し終えた内容の番号です。',
+  pending: '反映している途中なら `true` です。', character: '表示しているキャラクターです。なければ `null` です。', failures: '反映できなかったものです。', failure: '`failures` の最初の 1 つです。なければ `null` です。',
+}} />
+
+### SessionPhase
+
+<Values of="SessionPhase" about={{ idle: '`mount()` の前です。', loading: '読み込んでいます。', ready: '表示できています。', error: '反映できなかったものがあります。', disposed: '破棄しました。' }} />
+
+### SessionFailure
+
+<Fields of="SessionFailure" about={{ step: '失敗した項目です。', key: 'スロットや状態の名前です。', error: '理由です。', revision: '失敗した内容の番号です。' }} />
+
+### SessionStep
+
+<Values of="SessionStep" about={{
+  source: 'キャラクターの読み込み', assets: '小物の読み込み', appearance: '見た目', behaviors: '仕草', accessories: '小物', profile: '個性', interactions: '触ったときの反応',
+  activity: '状態', paused: '停止', fps: '描く回数', context: 'GPU が使えなくなり、戻せなかった',
+}} />

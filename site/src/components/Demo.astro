@@ -1,0 +1,28 @@
+---
+// A character that runs in the page, with the controls that src/demos/live/<name>.ts makes.
+interface Props {
+  name: string
+  label: string
+  /** Where the controls go: below the character, beside it, or as on the front page and in the playground. */
+  layout?: 'below' | 'beside' | 'front' | 'playground'
+}
+const { name, label, layout = 'below' } = Astro.props
+---
+
+<ambit-demo class:list={['not-content', layout]} data-name={name} data-base={import.meta.env.BASE_URL}>
+  <div class="stage">
+    <canvas aria-label={label} role="img"></canvas>
+    <p class="status" role="status">読み込んでいます</p>
+    <slot />
+  </div>
+  <div class="controls"></div>
+  <div class="code" hidden>
+    <div class="bar"><div class="tabs"></div><button type="button" class="copy">コピー</button></div>
+    <pre tabindex="0" aria-label="いまの表示のコード"><code></code></pre>
+  </div>
+  <noscript>動かすには JavaScript が必要です。</noscript>
+</ambit-demo>
+
+<script>
+  import '../demos/element'
+</script>

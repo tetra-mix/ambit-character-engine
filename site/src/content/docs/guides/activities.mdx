@@ -1,0 +1,61 @@
+---
+title: 状態
+description: setActivity で伝えられる状態と、それぞれの動きです。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+import { ACTIVITIES } from '../../../data/activities'
+
+アプリの状態を `setActivity` で伝えると、キャラクターがそれに合った動きをします。動きは、次に状態を変えるまで続きます。
+
+<Demo name="activities" label="選んだ状態に合わせて動くキャラクター" />
+
+## 状態の一覧
+
+<table>
+  <thead><tr><th>名前</th><th>使うとき</th><th>最初の動作</th><th>続いている間の動作</th></tr></thead>
+  <tbody>
+    {ACTIVITIES.map(({ name, means, enter, idle, seconds }) => (
+      <tr>
+        <td><code>{name}</code></td>
+        <td>{means}</td>
+        <td>{enter ? <code>{enter}</code> : 'なし'}</td>
+        <td>{seconds[0]}〜{seconds[1]} 秒おきに {idle.map((m, i) => <>{i > 0 && '、'}<code>{m}</code></>)}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+それぞれの動作の説明は、[動作の一覧](../motion-list/)にあります。
+
+## チャットで使う
+
+```ts
+async function reply(stream: AsyncIterable<string>, show: (text: string) => void) {
+  character.setActivity("Thinking")
+  try {
+    for await (const text of stream) {
+      character.setActivity("Working")
+      show(text)
+    }
+    character.setActivity("Ready")
+  } catch (error) {
+    character.setActivity("Error")
+    throw error
+  }
+}
+```
+
+同じ状態を続けて渡しても、動きは最初からやり直しになりません。何もしていない状態に戻すには、`None` を渡します。
+
+チャットの画面に組み込んだ例は、[Ambit Chat](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/chat) にあります。
+
+## 仕草を止める
+
+```ts
+character.setGestures(false)
+character.play("SlowNod") // play で呼んだ動作は動く
+```
+
+自動の仕草だけが止まります。呼吸、まばたき、姿勢の変化は続きます。

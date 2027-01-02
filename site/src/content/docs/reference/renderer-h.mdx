@@ -1,0 +1,249 @@
+---
+title: ambit_renderer.h
+description: キャラクターを読み込んで描く C の関数です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+キャラクターを読み込み、動かし、窓に描く C の API です。使い方は[デスクトップアプリ](../../integrate/native/)のページにあります。
+
+- すべての関数を、同じスレッドから呼びます。macOS では、メインスレッドから呼びます。
+- 文字列は UTF-8 です。長さを渡すので、終わりの NUL は要りません。関数が戻った後は、解放して構いません。
+- `int32_t` を返す関数は、[結果のコード](#anr_ok)を返します。
+
+## 全般
+
+### anr_version()
+
+<Method of="anr_version" returns="API の版です。いまは 1 です。" />
+
+### anr_get_error()
+
+<Method of="anr_get_error" args={{ out: '説明を書き込む場所です。', capacity: '`out` の大きさです。0 を渡すと、`required` だけを書き込みます。', required: '必要な大きさです。終わりの NUL を含みます。' }}
+  returns="`out` が小さすぎるときは `ANR_INVALID` です。">
+
+このスレッドで最後に失敗した理由を、英語で取得します。
+
+</Method>
+
+## 描く先
+
+大きさの単位は物理ピクセルで、1〜8192 です。作れなかったときは、`*out` が `NULL` になります。
+
+### anr_surface_metal()
+
+<Method of="anr_surface_metal" args={{ layer: '`CAMetalLayer` です。', width: '幅です。', height: '高さです。', out: '作った描画先です。' }}>
+
+macOS の窓に描きます。device、画素の形式、大きさは、この関数が設定します。
+
+</Method>
+
+### anr_surface_window()
+
+<Method of="anr_surface_window" args={{ hwnd: '`HWND` です。`WS_EX_NOREDIRECTIONBITMAP` のスタイルが必要です。', width: '幅です。', height: '高さです。', out: '作った描画先です。' }}>
+
+Windows の窓に描きます。窓は、描画先より後に破棄してください。
+
+</Method>
+
+### anr_surface_wayland()
+
+<Method of="anr_surface_wayland" args={{ display: '`wl_display` です。', surface: '`wl_surface` です。', width: '幅です。', height: '高さです。', out: '作った描画先です。' }}
+  returns="透過した窓を作れない GPU では `ANR_GPU_ERROR` です。`anr_surface_offscreen` は使えることがあります。">
+
+Linux の Wayland の窓に描きます。バッファの取り付けと commit は、この描画先だけが行います。
+
+</Method>
+
+### anr_surface_offscreen()
+
+<Method of="anr_surface_offscreen" args={{ width: '幅です。', height: '高さです。', out: '作った描画先です。' }}>
+
+窓を使わずに描きます。画素は `anr_surface_read` で読みます。
+
+</Method>
+
+### anr_surface_read()
+
+<Method of="anr_surface_read" args={{ surface: '`anr_surface_offscreen` で作った描画先です。', out: '画素を書き込む場所です。', size: '`out` の大きさです。幅 × 高さ × 4 バイトです。' }}>
+
+最後に描いた絵を読みます。RGBA で、アルファは乗算済みです。上の行から順に並びます。
+
+</Method>
+
+### anr_surface_resize()
+
+<Method of="anr_surface_resize" args={{ surface: '描画先です。', width: '新しい幅です。', height: '新しい高さです。' }}>
+
+窓の大きさや倍率が変わったときに呼びます。次のフレームから新しい大きさになります。
+
+</Method>
+
+### anr_surface_destroy()
+
+<Method of="anr_surface_destroy" args={{ surface: '描画先です。破棄すると `NULL` になります。' }} returns="`anr_ctx` が残っているときは、何もせずに `ANR_INVALID` を返します。">
+
+描画先を破棄します。先に `anr_destroy` を呼んでください。
+
+</Method>
+
+## キャラクター
+
+`actor` は、アプリが決めるキャラクターの番号です。`generation` は読み込みの世代で、読み込むたびに大きくします。いま表示している世代と違う値を渡すと、`ANR_STALE` になります。
+
+### anr_create()
+
+<Method of="anr_create" args={{ surface: '描画先です。1 つの描画先に、1 つだけ作れます。', catalog: '`catalog.json` のパスです。', out: '作った環境です。失敗したときは `NULL` です。' }}>
+
+カタログを読み、キャラクターを置く環境を作ります。モデルは、最初に使うときに読み込みます。
+
+</Method>
+
+### anr_destroy()
+
+<Method of="anr_destroy" args={{ ctx: '環境です。破棄すると `NULL` になります。' }}>
+
+環境を破棄します。
+
+</Method>
+
+### anr_load()
+
+<Method of="anr_load" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。前の読み込みより大きい数にします。', key: 'カタログにあるキャラクターの ID です。' }}>
+
+キャラクターを読み込みます。失敗したときは、前のキャラクターが残ります。前に着けていた物は引き継ぎません。
+
+</Method>
+
+### anr_unload()
+
+<Method of="anr_unload" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。表示している世代と違うときは、何もしません。' }}>
+
+キャラクターを消します。
+
+</Method>
+
+### anr_frame()
+
+<Method of="anr_frame" args={{ ctx: '環境です。', placements: '描く場所です。後に書いたものほど手前に描きます。', count: '`placements` の数です。8 までです。0 なら、画面を消します。', dt: '前のフレームからの秒数です。0.1 を超えた分は切り捨てます。' }}
+  returns="`ANR_NO_TARGET` のときは、次のフレームでもう一度呼びます。">
+
+時間を進めて、描いて、画面に出します。`placements` にないキャラクターは止まっています。
+
+</Method>
+
+### anr_apply()
+
+<Method of="anr_apply" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', kind: '[すること](#anr_activity)です。', key: '`kind` によって変わります。', slot: 'スロットです。使わないときは空にします。' }}
+  returns="動作を始められないときは、`ANR_BLOCKED` か `ANR_UNSUPPORTED` です。">
+
+状態を変える、動作を見せる、小物を付けるなどの操作をします。
+
+</Method>
+
+### anr_dress()
+
+<Method of="anr_dress" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', preset: '[AppearancePresetV2](../appearance/#appearancepresetv2) の JSON です。64 KiB までです。' }}>
+
+見た目を変えます。書いていない項目は既定に戻ります。失敗したときは、何も変わりません。ファイルを読むので、毎フレームは呼ばないでください。
+
+</Method>
+
+### anr_express()
+
+<Method of="anr_express" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', key: 'キャラクターが持つ表情の名前です。`eyelids` は両目のまぶたです。', weight: '強さです。0〜1 です。負の数を渡すと、表情をやめます。' }}
+  returns="その表情がないときは `ANR_UNSUPPORTED` です。">
+
+表情を、次に変えるまで保ちます。
+
+</Method>
+
+### anr_react()
+
+<Method of="anr_react" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', reaction: '[気持ち](#anr_enjoy)です。', strength: '強さです。0〜1 です。' }}
+  returns="動作を始められないときは、`ANR_BLOCKED` か `ANR_UNSUPPORTED` です。">
+
+気持ちを 1 回見せます。どの動作にするかは Ambit が決めます。
+
+</Method>
+
+### anr_face()
+
+<Method of="anr_face" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', yaw: '左右の角度です。-45〜45 度で、正の値では画面の右を向きます。', pitch: '上下の角度です。-15〜15 度で、正の値では下を向きます。' }}>
+
+向きを変えます。1 秒以内に向き、次に変えるまで続きます。
+
+</Method>
+
+### anr_bend()
+
+<Method of="anr_bend" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', roll: '傾きです。-45〜45 度で、正の値では時計回りに傾きます。', stretch: '高さの倍率です。0.5〜1.3 で、1 が元の高さです。' }}>
+
+傾きと高さをすぐに変えます。揺れや着地をアプリが計算して、毎フレーム渡すときに使います。
+
+</Method>
+
+### anr_cast()
+
+<Method of="anr_cast" args={{ ctx: '環境です。', actor: 'キャラクターの番号です。', generation: '世代です。', shadow: '[影](#anr_shadow)です。`NULL` を渡すと消します。' }}>
+
+影を付けます。次に変えるまで続きます。影は、すべてのキャラクターの後ろに描きます。
+
+</Method>
+
+## 構造体
+
+### anr_str
+
+<Fields of="anr_str" about={{ ptr: '文字列の先頭です。', len: 'バイト数です。' }} />
+
+### anr_placement
+
+単位は物理ピクセルで、描画先の左上が原点です。
+
+<Fields of="anr_placement" about={{ actor: 'キャラクターの番号です。', generation: '世代です。', x: '左端です。', y: '上端です。', w: '幅です。', h: '高さです。' }} />
+
+### anr_shadow
+
+単位は物理ピクセルです。不透明さを 0 にすると、その影を描きません。
+
+<Fields of="anr_shadow" about={{
+  x: '後ろの影を、右へずらす長さです。', y: '後ろの影を、下へずらす長さです。', blur: '後ろの影のぼかしの標準偏差です。64 までです。', opacity: '後ろの影の不透明さです。',
+  ground_x: '足もとの影の中心です。', ground_y: '足もとの影の中心です。', ground_w: '足もとの影の幅の半分です。', ground_h: '足もとの影の高さの半分です。', ground_opacity: '足もとの影の不透明さです。',
+}} />
+
+## 定数
+
+### ANR_OK
+
+関数が返す結果です。
+
+<Values of="ANR_OK" about={{
+  ANR_OK: '成功しました。', ANR_INVALID: '引数が違います。', ANR_STALE: '表示している世代と違います。', ANR_UNSUPPORTED: 'このキャラクターや環境では使えません。', ANR_BLOCKED: 'いまは動作を始められません。',
+  ANR_GPU_ERROR: 'GPU が使えません。環境と描画先を作り直してください。', ANR_NO_TARGET: 'いまは描く先がありません。次のフレームで試してください。', ANR_INTERNAL: 'ライブラリの中で問題が起きました。',
+}} />
+
+### ANR_ACTIVITY
+
+`anr_apply` の `kind` です。
+
+<Values of="ANR_ACTIVITY" about={{
+  ANR_ACTIVITY: '状態を変えます。`key` は [Activity](../character/#activity) の名前です。', ANR_PLAY: '動作を見せます。`key` は[動作](../../guides/motion-list/)の名前です。', ANR_EQUIP: '小物を付けます。`key` は小物の ID です。`slot` が空なら、小物の既定のスロットに付けます。',
+  ANR_REMOVE: '小物を外します。`slot` に書いたスロットから外します。', ANR_REDUCED_MOTION: '大きな動きを減らします。`key` は `on` か `off` です。', ANR_GESTURES: '自動の仕草を出すかどうかです。`key` は `on` か `off` です。',
+}} />
+
+### ANR_ENJOY
+
+`anr_react` の `reaction` です。
+
+<Values of="ANR_ENJOY" about={{ ANR_ENJOY: '喜びます。', ANR_NOTICE: '気づきます。', ANR_DISLIKE: 'いやがります。', ANR_ASK: 'もっとほしがります。', ANR_WONDER: '不思議がります。', ANR_RELAX: 'ほっとします。' }} />
+
+### ANR_VERSION
+
+<Values of="ANR_VERSION" about={{
+  ANR_VERSION: 'API の版です。', ANR_MAX_PLACEMENTS: '一度に描けるキャラクターの数です。', ANR_MAX_FACING_YAW: '`anr_face` の `yaw` の上限です。', ANR_MAX_FACING_PITCH: '`anr_face` の `pitch` の上限です。',
+  ANR_MAX_BEND_ROLL: '`anr_bend` の `roll` の上限です。', ANR_MIN_BEND_STRETCH: '`anr_bend` の `stretch` の下限です。', ANR_MAX_BEND_STRETCH: '`anr_bend` の `stretch` の上限です。', ANR_MAX_SHADOW_BLUR: '影のぼかしの上限です。', ANR_MAX_STEP_SECONDS: '1 フレームで進む時間の上限です。',
+}} />

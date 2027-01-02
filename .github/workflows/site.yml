@@ -1,0 +1,77 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: &paths ['site/**', 'runtime/**', 'react/src/**', '3Dmodels/**', '.github/workflows/site.yml']
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            runtime/package-lock.json
+            site/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            runtime/target
+          key: site-${{ hashFiles('runtime/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: site-${{ hashFiles('runtime/Cargo.lock') }}-
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - name: Build the runtime
+        working-directory: runtime
+        run: npm ci && npm run build
+      - name: Build the site
+        working-directory: site
+        run: npm ci && npm run check && npm run build
+      - name: Test the site
+        working-directory: site
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: site-test-output
+          path: site/test-output/
+          retention-days: 3
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

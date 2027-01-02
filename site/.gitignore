@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+public/3Dmodels/
+public/faces/
+public/og.png
+test-output/

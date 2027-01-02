@@ -1,0 +1,66 @@
+---
+title: 触ったときの反応
+description: クリックやポインターの動きに反応させる方法です。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+クリックや長押しに反応したり、ポインターのほうを向いたりします。下のキャラクターで試せます。
+
+<Demo name="interactions" label="触ると反応するキャラクター" />
+
+## 有効にする
+
+```ts
+character.interactions.configure({ enabled: true, followPointer: true })
+```
+
+| 設定 | 意味 |
+|---|---|
+| `enabled` | 反応と通知を有効にする |
+| `followPointer` | ポインターのほうを向く |
+| `drag` | ドラッグした向きに傾く。有効にすると、canvas の上では指でページをスクロールできない |
+| `actions` | [反応の中身](#反応を変える) |
+
+`configure` は、渡した項目だけを変えます。`reset()` を呼ぶと、無効に戻ります。
+
+## 反応を変える
+
+| 入力 | 名前 | 既定の反応 |
+|---|---|---|
+| クリック | `click` | `LittleHop` |
+| ダブルクリック | `doubleClick` | `DoubleBlink` |
+| 長押し（0.5 秒） | `longPress` | `EyesClosed` |
+| ポインターが入る | `pointerEnter` | `CuriousTilt` |
+| ポインターが出る | `pointerLeave` | なし |
+| ドラッグの始めと終わり | `dragStart`・`dragEnd` | なし |
+
+```ts
+character.interactions.configure({
+  enabled: true,
+  actions: {
+    click: { mode: "sequence", animations: [{ animation: "EyeSmile" }, { animation: "SlowNod" }] },
+    pointerEnter: null, // 反応しない
+  },
+})
+```
+
+`mode` が `"sequence"` なら順番に、`"parallel"` なら同時に動きます。同時に動かせるのは、体と目のように、動かす場所が違う動作だけです。
+
+ダブルクリックかどうかを確かめるため、クリックの反応は 0.3 秒遅れます。`doubleClick` を `null` にすると、すぐに反応します。
+
+## 通知を受け取る
+
+```ts
+character.on((event) => {
+  if (event.type === "interaction" && event.interaction === "click") {
+    console.log("クリックされました")
+  }
+})
+```
+
+反応を `null` にした操作も、通知は届きます。
+
+:::caution
+キャラクターはキーボードやスクリーンリーダーでは操作できません。同じ操作ができるボタンを、別に用意してください。
+:::

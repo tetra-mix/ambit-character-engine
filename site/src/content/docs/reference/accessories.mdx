@@ -1,0 +1,215 @@
+---
+title: character.accessories
+description: 小物を付ける AccessoryController のメソッドと型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+import Alias from '../../../components/api/Alias.astro'
+
+帽子やメガネなどを付けます。使い方は[小物](../../guides/accessories/)のページにあります。
+
+- **小物の ID** は、読み込んだファイルを指します。`preload()` が返します。
+- **付けた物の ID** は、付けている 1 つ 1 つを指します。`equip()` と `attach()` が返します。
+
+## 読み込む
+
+### preload()
+
+<Method of="AccessoryController.preload"
+  args={{ options: '`accessory.json` の URL か、[AccessoryAssetOptions](#accessoryassetoptions) です。' }}
+  returns="小物の ID です。"
+  throws={{
+    INVALID_ATTACHMENT: '書き方が違うときです。', FETCH_FAILED: 'ファイルを読み込めないときです。',
+    UNSUPPORTED_MODEL: 'GLB が 64 MiB を超えるとき、使えない機能があるときです。',
+    DUPLICATE_ID: '同じ ID を、違う内容で読み込んだときです。', AbortError: '読み込み中に `unload()` か `destroy()` したときです。',
+  }}>
+
+小物を読み込みます。同じものをもう一度渡しても、読み込み直しません。
+
+</Method>
+
+### unload()
+
+<Method of="AccessoryController.unload" args={{ assetId: '小物の ID です。' }}>
+
+読み込んだ小物を手放します。付けている間は表示が残り、外したときにメモリを解放します。
+
+</Method>
+
+### checkCompatibility()
+
+<Method of="AccessoryController.checkCompatibility" args={{ assetId: '小物の ID です。' }}
+  returns="いまのキャラクターに付けられるかどうかです。"
+  throws={{ UNKNOWN_ASSET: '`preload` していない小物のときです。' }} />
+
+## 付ける、外す
+
+### equip()
+
+<Method of="AccessoryController.equip"
+  args={{ slot: 'スロットの名前です。英数字と `_` `.` `-` を 64 文字まで使えます。', options: '項目は [AttachmentOptions](#attachmentoptions) にあります。' }}
+  returns="付けた物の ID です。"
+  throws={{
+    UNKNOWN_ASSET: '`preload` していない小物のときです。', UNKNOWN_ANCHOR: '付ける点がキャラクターにないときです。',
+    INVALID_ATTACHMENT: '設定に問題があるときです。', DUPLICATE_ID: '同じ `id` の物を、もう付けているときです。',
+    UNKNOWN_MATERIAL: '`materials` に書いた名前がモデルにないときです。', LIMIT_EXCEEDED: '16 個を超えるときです。',
+    AbortError: '読み込み中に、同じスロットへ別の物を付けたか、外したときです。',
+  }}>
+
+スロットに付けます。同じスロットの物とは入れ替わります。
+
+</Method>
+
+### attach()
+
+<Method of="AccessoryController.attach" args={{ options: '項目は [AttachmentOptions](#attachmentoptions) にあります。' }}
+  returns="付けた物の ID です。" throws={{ CharacterError: '[`equip`](#equip) と同じです。', AbortError: '読み込み中に外したときです。' }}>
+
+スロットを決めずに付けます。`options.slot` か、小物の既定のスロットがあるときは、そのスロットに付けます。
+
+</Method>
+
+### unequip()
+
+<Method of="AccessoryController.unequip" args={{ slot: 'スロットの名前です。' }} returns="外した物があれば `true` です。" />
+
+### detach()
+
+<Method of="AccessoryController.detach" args={{ id: '付けた物の ID です。' }} returns="外した物があれば `true` です。" />
+
+### clear()
+
+<Method of="AccessoryController.clear">
+
+付けた物をすべて外します。[仕草](../behaviors/)が付けている小物は残ります。
+
+</Method>
+
+## 付けた物を変える
+
+どれも、その ID の物がなければ `false` を返します。
+
+### setVisible()
+
+<Method of="AccessoryController.setVisible" args={{ id: '付けた物の ID です。', visible: '`false` にすると、付けたまま隠します。' }} returns="変えられたときは `true` です。" />
+
+### setTransform()
+
+<Method of="AccessoryController.setTransform"
+  args={{ id: '付けた物の ID です。', transform: '変える項目だけを書きます。項目は [Transform](../config/#transform) にあります。' }}
+  returns="変えられたときは `true` です。" throws={{ INVALID_ATTACHMENT: '値に問題があるときです。' }} />
+
+### setMaterial()
+
+<Method of="AccessoryController.setMaterial"
+  args={{ id: '付けた物の ID です。', material: 'GLB の Material の名前です。', override: '変える項目だけを書きます。' }}
+  returns="変えられたときは `true` です。"
+  throws={{ UNKNOWN_MATERIAL: 'その名前の Material がないときです。', AMBIGUOUS_MATERIAL: '同じ名前の Material が 2 つ以上あるときです。', INVALID_ATTACHMENT: '色の書き方が違うときです。' }} />
+
+### resetMaterial()
+
+<Method of="AccessoryController.resetMaterial"
+  args={{ id: '付けた物の ID です。', material: 'GLB の Material の名前です。省くと、すべて元の色に戻します。' }} returns="変えられたときは `true` です。" />
+
+## 調べる
+
+### get()
+
+<Method of="AccessoryController.get" args={{ id: '付けた物の ID です。' }} returns="付けた物の状態です。なければ `undefined` です。" />
+
+### list()
+
+<Method of="AccessoryController.list" returns="付けた物すべての状態です。" />
+
+## 型
+
+### AttachmentOptions
+
+`asset` か `model` の、どちらか 1 つが必須です。
+
+<Fields of="AttachmentOptions" about={{
+  asset: '`preload` した小物の ID です。', model: 'GLB の URL か、その内容です。`preload` せずに付けるときに使います。',
+  id: '付けた物の ID です。省くと自動で決まります。', anchor: '付ける点です。省くと、小物の既定の点に付けます。どちらにもないとエラーになります。', slot: 'スロットの名前です。',
+  transform: '位置、回転、大きさの調整です。', followMode: '体の伸び縮みへの合わせ方です。', visible: '`false` にすると、隠れた状態で付けます。既定は `true` です。',
+  transition: '現れ方です。既定は `"instant"` です。', materials: '色です。', dynamics: '揺れ方です。`{}` を渡すと既定の揺れ方になり、`null` を渡すと揺れません。',
+}} />
+
+### AttachmentSource
+
+`AttachmentOptions` のうち、`model` と `asset` の部分です。どちらか 1 つを書きます。
+
+### AccessoryEquipOptions
+
+プリセットと仕草の中で使います。`preload` した小物だけを指定できます。
+
+<Fields of="AccessoryEquipOptions" about={{
+  asset: '小物の ID です。', anchor: '付ける点です。', transform: '位置、回転、大きさの調整です。', followMode: '体の伸び縮みへの合わせ方です。',
+  transition: '現れ方です。仕草の中では、既定が `"scale"` になります。', visible: '`false` にすると隠します。', materials: '色です。', dynamics: '揺れ方です。',
+}} />
+
+### AccessoryAssetOptions
+
+`accessory.json` を使わずに、小物を直接渡すときの項目です。
+
+<Fields of="AccessoryAssetOptions" about={{
+  id: '小物の ID です。64 文字までです。', model: 'GLB の URL か、その内容です。', anchor: '既定の付ける点です。', slot: '既定のスロットです。',
+  transform: '既定の位置、回転、大きさです。', followMode: '既定の合わせ方です。', fit: 'キャラクターの寸法に大きさを合わせます。', dynamics: '既定の揺れ方です。',
+  covers: '覆う場所です。髪を押さえる帽子では `["scalp"]` です。8 個まで書けます。',
+}} />
+
+### AccessoryFit
+
+<Fields of="AccessoryFit" about={{
+  measurement: '合わせる寸法の名前です。`headWidth` などです。', reference: '小物を作ったときの、その寸法です。', referenceHeight: '小物を作ったときの、キャラクターの高さです。',
+  minScale: '大きさの下限です。0.1〜10 で、既定は 0.5 です。', maxScale: '大きさの上限です。`minScale`〜10 で、既定は 2 です。',
+}} />
+
+### AttachmentInfo
+
+<Fields of="AttachmentInfo" about={{
+  id: '付けた物の ID です。', asset: '小物の ID です。`model` で付けた物では `null` です。', anchor: '付けた点です。', slot: 'スロットです。なければ `null` です。',
+  transform: '位置、回転、大きさです。', followMode: '体の伸び縮みへの合わせ方です。', visible: '`setVisible` で決めた値です。',
+  shown: '実際に表示しているかどうかです。仕草が同じスロットに別の小物を付けている間は `false` です。', materials: '変えた色です。',
+}} />
+
+### AttachmentTransition
+
+<Values of="AttachmentTransition" about={{ instant: 'すぐに現れます。', pop: 'はずんで現れます。', scale: '大きくなりながら現れます。' }} />
+
+### FollowMode
+
+<Values of="FollowMode" about={{ rigid: '形を保ちます。', deform: '体の伸び縮みに合わせて変形します。' }} />
+
+### AttachmentDynamics
+
+<Fields of="AttachmentDynamics" about={{
+  frequency: '揺れの速さです。0.5〜20 で、既定は 5 です。', dampingRatio: '揺れの収まりやすさです。0.1〜2 で、既定は 0.7 です。',
+  maxOffset: 'ずれる長さの上限です。キャラクターの高さに対する比で、0〜0.2 です。既定は 0.03 です。', maxAngle: '傾く角度の上限です。0〜45 度で、既定は 8 です。',
+  translationAxes: 'ずれる軸です。x、y、z の順に書きます。既定はすべて `true` です。', rotationAxes: '傾く軸です。x、y、z の順に書きます。既定はすべて `true` です。',
+}} />
+
+### MaterialOverride
+
+<Fields of="MaterialOverride" about={{ color: '`#RRGGBB` か `#RGB` の色です。', opacity: '不透明さです。0〜1 です。' }} />
+
+### MaterialOverrides
+
+<Alias of="MaterialOverrides" />
+
+Material の名前と、変える内容です。16 個まで書けます。
+
+### AccessoryCompatibility
+
+<Fields of="AccessoryCompatibility" about={{
+  status: '付けられるかどうかです。', missingAnchors: 'キャラクターにない付ける点です。', missingMeasurements: 'キャラクターにない寸法です。',
+  warnings: '英語の説明です。', scale: '付けたときの倍率です。付けられないときは `null` です。',
+}} />
+
+### CompatibilityStatus
+
+<Values of="CompatibilityStatus" about={{
+  compatible: '付けられます。', 'requires-adjustment': '付けられますが、寸法がないので大きさがずれることがあります。', incompatible: '付ける点がないので、付けられません。',
+}} />

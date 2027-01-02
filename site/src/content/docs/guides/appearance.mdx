@@ -1,0 +1,86 @@
+---
+title: 見た目
+description: 髪、目、色、顔の形を変えて、保存する方法です。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+human-v1 は、髪、目、色、顔の形を変えられます。すべてのパーツは[試す](../../playground/)のページで選べます。
+
+<Demo name="appearance" label="選んだ髪、目、色、顔の形になるキャラクター" layout="beside" />
+
+## 見た目を変える
+
+パーツを変えるには、`create` に `catalog` も渡します。
+
+```ts
+const human = await Character.create({
+  canvas,
+  package: "/3Dmodels/human/character.json",
+  catalog: "/3Dmodels/catalog.json",
+})
+
+await human.appearance.setPart("hair", "hair-bob")
+human.appearance.setMaterial("hair", { color: "#5a4238" })
+human.appearance.setMorph("faceWidth", 0.3)
+```
+
+`setPart` に `null` を渡すと、そのパーツを外します。目は外せません。
+
+公開フォルダには、`3Dmodels` の中の `human`、`parts`、`catalog.json` を、同じ配置で置いてください。ブラウザが読み込むのは、選んだパーツだけです。
+
+## 保存して、戻す
+
+```ts
+const look = human.appearance.export({ version: 2 })
+localStorage.setItem("look", JSON.stringify(look))
+
+const saved = localStorage.getItem("look")
+if (saved) await human.appearance.apply(JSON.parse(saved))
+```
+
+- 読み込みに失敗したときは、前の見た目のまま変わりません。
+- JSON に書いていない項目は既定に戻ります。書いていない小物は外れます。
+- パーツは ID で記録され、URL は入りません。ほかの人から受け取った JSON を使っても、カタログにないファイルは読み込みません。
+- 小物を含む見た目を使うときは、先に [`accessories.preload`](../accessories/) で小物を読み込みます。
+
+## 最初の見た目を決める
+
+```ts
+const human = await Character.create({
+  canvas,
+  package: "/3Dmodels/human/character.json",
+  catalog: "/3Dmodels/catalog.json",
+  appearance: {
+    version: 2,
+    characterId: "human-v1",
+    parts: { hair: "hair-long", eyes: "eyes-oval-lash" },
+    materials: { hair: { color: "#8567b8" } },
+    accessories: {},
+  },
+})
+```
+
+## 選ぶ画面を作る
+
+変えられる項目は `describe()` で、選べるパーツは `listParts` で取得できます。
+
+```ts
+import { listParts } from "ambit-character"
+
+const custom = human.appearance.describe()
+const parts = await listParts("/3Dmodels/catalog.json")
+
+for (const [slot, { name }] of Object.entries(custom?.slots ?? {})) {
+  const choices = parts.filter((part) => part.slot === slot && part.family === custom?.family)
+  console.log(name, choices.map((part) => part.name))
+}
+```
+
+`setView` で、見る向きと大きさを変えられます。保存する見た目には影響しません。
+
+```ts
+human.setView({ yaw: 30, pitch: 10, zoom: 1.5 })
+```
+
+見た目の JSON だけを作りたいときは、[Ambit Creator](https://github.com/tetra-mix/ambit-character-engine/tree/main/creator) を使えます。

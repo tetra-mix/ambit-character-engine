@@ -1,0 +1,33 @@
+---
+title: 個性
+description: 動きの速さや大きさ、仕草の多さを変える方法です。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+動きの速さや大きさ、仕草の多さを変えて、キャラクターに個性を付けられます。
+
+<Demo name="profile" label="個性の設定に合わせて動くキャラクター" />
+
+```ts
+character.setProfile({ animationSpeed: 0.7, idleFrequency: 0.5 })
+```
+
+| 設定 | 範囲 | 意味 |
+|---|---|---|
+| `animationSpeed` | 0.5〜2 | 動きの速さ |
+| `animationIntensity` | 0〜1.5 | 動きの大きさ |
+| `idleFrequency` | 0.25〜4 | 続いている間の仕草の多さ |
+| `blinkFrequency` | 0.25〜4 | まばたきの多さ |
+
+既定はどれも 1 です。`setProfile` は、渡した項目だけを変えます。
+
+## 優先順位
+
+個性は 3 か所で設定できます。下にあるものを優先します。
+
+1. `character.json` の `config.profile`
+2. `create` の `profile`
+3. `setProfile`
+
+`resetProfile()` を呼ぶと、`setProfile` で変えた分が元に戻ります。いまの値は `getProfile()` で取得できます。

@@ -1,0 +1,20 @@
+---
+import type { Param } from '../../api/api'
+import { inline, typed } from '../../api/text'
+
+interface Props { title: string; params: Param[]; about: Record<string, string> }
+const { title, params, about } = Astro.props
+---
+
+<table class="api">
+  <thead><tr><th>{title}</th><th>型</th><th>説明</th></tr></thead>
+  <tbody>
+    {params.map(({ name, type, optional }) => (
+      <tr>
+        <td><code>{name}</code>{optional && <small>省略可</small>}</td>
+        <td><Fragment set:html={typed(type)} /></td>
+        <td><Fragment set:html={inline(about[name])} /></td>
+      </tr>
+    ))}
+  </tbody>
+</table>

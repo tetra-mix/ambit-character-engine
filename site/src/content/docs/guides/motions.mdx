@@ -1,0 +1,60 @@
+---
+title: 動作
+description: play で動作を見せる方法です。動作は 55 種類あります。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+`play` を呼ぶと、うなずく、跳ねるなどの動作を 1 回見せます。動作は 55 種類あります。
+
+<Demo name="motions" label="選んだ動作をするキャラクター" layout="beside" />
+
+## 速さと大きさ
+
+```ts
+character.play("SlowNod", { speed: 0.8, intensity: 0.6 })
+```
+
+| 設定 | 範囲 | 意味 |
+|---|---|---|
+| `speed` | 0.25〜3 | 速さ。既定は 1 |
+| `intensity` | 0〜1 | 大きさ。既定は 1 |
+
+## 戻り値
+
+| 値 | 意味 |
+|---|---|
+| `"started"` | 始まった |
+| `"unsupported"` | このモデルではできない。たとえば、眉のないモデルの `RaiseABrow` |
+| `"blocked"` | いまは始められない。停止しているときや、`setExpression` で目や眉を固定しているとき |
+
+モデルが対応している動作は、`getAnimations()` で取得できます。長さなども必要なときは、`getMotionCatalog()` を使います。
+
+```ts
+for (const { motion, duration, supported } of character.getMotionCatalog()) {
+  console.log(motion, `${duration} 秒`, supported)
+}
+```
+
+## 終わったことを知る
+
+```ts
+const stop = character.on((event) => {
+  if (event.type === "end" && event.motion === "TakeABow" && event.reason === "finished") {
+    console.log("おじぎが終わりました")
+  }
+})
+character.play("TakeABow")
+
+stop() // 通知を受け取るのをやめる
+```
+
+途中で別の動作に替わったときは、`reason` が `"cancelled"` になります。自動の仕草の動作についても、通知が届きます。
+
+## 呼吸と浮き沈みを変える
+
+`Breathe`（呼吸）と `Float`（浮き沈み）は、いつも動いています。`play` で呼ぶと、速さと大きさを変えられます。
+
+```ts
+character.play("Breathe", { intensity: 0.5 })
+```

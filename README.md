@@ -15,6 +15,8 @@
 - **触ると反応する。** クリックやホバーに反応し、ポインターを目で追います。
 - **Web でもデスクトップでも使える。** ブラウザでは WebGPU で、使えなければ WebGL2 で描きます。デスクトップアプリからは C ライブラリで、透過した窓にも描けます。
 
+使い方は[ドキュメントサイト](https://tetra-mix.github.io/ambit-character-engine/)にあります。ページの中で、キャラクターを動かして試せます。
+
 ## 試す
 
 Node.js 22 と Rust（[rustup](https://rustup.rs/)）が必要です。
@@ -65,6 +67,7 @@ npm にある `ambit-character` 0.4.0 は古い版で、ここに書いた機能
 | [examples/](examples/) | 動かして見る例。ブラウザ、チャットアプリ、デスクトップ |
 | [3Dmodels/](3Dmodels/) | キャラクター、パーツ、小物 |
 | [generation/](generation/) | 自分のキャラクターを、外部の AI を使って作る手順 |
+| [site/](site/) | ドキュメントサイト |
 | [docs/](docs/) | 設計資料 |
 
 まだ 1.0 の前で、API は変わることがあります。動作は、ヘッドレスの Chrome と、Linux・macOS・Windows の自動テストで確かめています。ほかのブラウザでは確かめていません。

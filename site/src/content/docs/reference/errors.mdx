@@ -1,0 +1,78 @@
+---
+title: 通知とエラー
+description: RuntimeEvent と CharacterError のコードの意味です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+## 通知
+
+### RuntimeEvent
+
+[`Character.on`](../character/#on) に届く通知です。`type` によって、入っている項目が変わります。
+
+| `type` | 届くとき | 入っている項目 |
+|---|---|---|
+| `"start"` | 動作が始まったとき | `motion` |
+| `"end"` | 動作が終わったとき | `motion`、`reason` |
+| `"interaction"` | クリックなどをされたとき | `interaction` |
+| `"warning"` | 一部がうまくいかなかったが、動いているとき | `code`、`message` |
+| `"error"` | 描けなくなったとき | `code`、`message` |
+
+<Fields of="RuntimeEvent" about={{
+  type: '通知の種類です。', motion: '動作の名前です。', reason: '最後まで見せたときは `"finished"`、途中でやめたときは `"cancelled"` です。', code: 'エラーか警告のコードです。', message: '英語の説明です。', interaction: '操作の名前です。',
+}} />
+
+## エラー
+
+### CharacterError
+
+`Error` を継承したクラスです。`code` に理由が、`message` に英語の説明が入ります。
+
+```ts
+import { CharacterError } from "ambit-character"
+
+try {
+  await character.loadPackage("/characters/my-character/character.json")
+} catch (error) {
+  if (error instanceof CharacterError) console.error(error.code, error.message)
+}
+```
+
+### ErrorCode
+
+<Values of="ErrorCode" about={{
+  WEBGL_UNAVAILABLE: 'WebGPU も WebGL2 も使えません。ブラウザの、ハードウェア アクセラレーションの設定を確認してください。',
+  FETCH_FAILED: 'ファイルを読み込めません。URL を確認してください。Wasm が読み込めないときは、バンドラーの[設定](../../start/)を確認してください。',
+  INVALID_MODEL: 'GLB が壊れているか、必要なものがありません。',
+  UNSUPPORTED_MODEL: 'GLB に使えない機能があるか、大きすぎます。[モデルの条件](../../models/create/#モデルの条件)を確認してください。',
+  INVALID_CONFIG: '[`config`](../config/) の書き方が違います。',
+  CONTEXT_LOST: 'GPU が使えなくなり、戻せませんでした。ページを読み込み直すと直ることがあります。',
+  INVALID_BEHAVIOR: '仕草か反応の定義が違います。',
+  INVALID_ATTACHMENT: '小物の設定が違います。',
+  UNKNOWN_ASSET: '`preload` していない小物を使いました。',
+  UNKNOWN_ANCHOR: '付ける点がキャラクターにありません。`getAnchors()` で調べられます。',
+  DUPLICATE_ID: '同じ ID を、違う内容で使いました。',
+  LIMIT_EXCEEDED: '付けた物が[上限](../../models/limits/)を超えました。',
+  INVALID_PACKAGE: '`character.json`、`part.json`、`customization.json`、カタログのどれかの書き方が違います。',
+  UNKNOWN_MATERIAL: 'その名前の Material が GLB にありません。',
+  AMBIGUOUS_MATERIAL: '同じ名前の Material が GLB に 2 つ以上あります。',
+  INVALID_APPEARANCE: '見た目の内容が違います。`characterId` と、項目の名前を確認してください。',
+  UNKNOWN_PART: 'パーツがカタログにありません。`catalog` を渡したか確認してください。',
+  INCOMPATIBLE_PART: 'パーツの `family` か `slot` が、キャラクターと合いません。',
+}} />
+
+`CONTEXT_LOST` は `on` の通知で届きます。ほかのコードは、呼んだメソッドのエラーになります。
+
+### WarningCode
+
+<Values of="WarningCode" about={{
+  BINDING_MISSING: '表情に書いたノードかモーフターゲットが、モデルにありません。その表情は動きません。',
+  ANCHOR_MISSING: '付ける点に書いたノードが、モデルにありません。',
+  MEASUREMENT_MISSING: '寸法がないので、小物の大きさをキャラクターの高さだけで決めました。',
+  MATERIAL_DUPLICATED: '同じ名前の Material が 2 つ以上あります。検査のときだけ出ます。',
+  PART_REVISION: 'プリセットに書いた版と違う版のパーツを使いました。',
+  CUSTOMIZATION_MISSING: 'どこからも使われないモーフターゲットがあります。検査のときだけ出ます。',
+}} />

@@ -1,0 +1,323 @@
+---
+title: Character
+description: Character クラスのメソッドと、関係する型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+import Alias from '../../../components/api/Alias.astro'
+
+1 つの canvas に 1 体のキャラクターを表示するクラスです。`new` では作れません。[`Character.create`](#create) で作ります。
+
+```ts
+import { Character } from "ambit-character"
+
+const character = await Character.create({ canvas, package: "/3Dmodels/boy/character.json" })
+character.setActivity("Thinking")
+```
+
+## 作る
+
+### create()
+
+<Method of="Character.create" args={{ options: '設定です。項目は [Options](#options) にあります。' }}
+  returns="最初の 1 枚を描き終えた `Character` です。"
+  throws={{
+    TypeError: '`canvas` がない、`package` と `model` の両方を書いた、どちらも書いていない、などのときです。',
+    RangeError: '`fps` か `profile` の値が範囲の外のときです。',
+    CharacterError: 'ファイルを読み込めないとき、ファイルの内容に問題があるとき、WebGPU も WebGL2 も使えないときです。',
+    AbortError: '`signal` で読み込みをやめたときです。',
+  }}>
+
+モデルと、`assets`、`appearance`、`behaviors` に書いたものをすべて読み込んでから表示します。
+
+</Method>
+
+## 動かす
+
+### setActivity()
+
+<Method of="Character.setActivity" args={{ activity: '[状態](../../guides/activities/)の名前です。' }}
+  throws={{ TypeError: '存在しない状態の名前を渡したときです。' }}>
+
+アプリの状態を伝えます。状態に合った姿勢と仕草に変わります。最初の状態は `"None"` です。
+
+</Method>
+
+### play()
+
+<Method of="Character.play"
+  args={{
+    motion: '[動作](../../guides/motion-list/)の名前です。',
+    'options.speed': '速さです。0.25〜3 で、既定は 1 です。',
+    'options.intensity': '動きの大きさです。0〜1 で、既定は 1 です。',
+  }}
+  returns="始められたかどうかです。値は [Result](#result) にあります。"
+  throws={{ TypeError: '存在しない動作の名前を渡したときです。', RangeError: '`speed` か `intensity` が範囲の外のときです。' }}>
+
+動作を 1 回見せます。同じ場所を動かしている動作があるときは、新しい動作に替わります。
+
+</Method>
+
+```ts
+if (character.play("Wink", { speed: 0.8 }) === "unsupported") character.play("SlowNod")
+```
+
+### setExpression()
+
+<Method of="Character.setExpression"
+  args={{ key: '[共通の表情](#expression)か、キャラクターが自分で持つ表情の名前です。', weight: '強さです。0〜1 です。`null` を渡すと、表情をやめます。' }}
+  returns="表情を変えられたときは `true`、そのキャラクターにない表情のときは `false` です。"
+  throws={{ RangeError: '`weight` が 0〜1 の外のときです。' }}>
+
+表情を、次に変えるまで保ちます。
+
+</Method>
+
+### setGestures()
+
+<Method of="Character.setGestures" args={{ on: '`false` を渡すと、自動の仕草をやめます。既定は `true` です。' }}
+  throws={{ TypeError: '真偽値でないものを渡したときです。' }}>
+
+見回すなどの自動の仕草を出すかどうかを決めます。`false` にしても、呼吸、まばたき、状態ごとの姿勢は続きます。
+
+</Method>
+
+### setView()
+
+<Method of="Character.setView" args={{ view: '向きと大きさです。項目は [CharacterView](#characterview) にあります。' }}
+  throws={{ RangeError: '値が範囲の外のときです。' }}>
+
+見る向きと大きさを変えます。渡さなかった項目は既定に戻ります。動作や、保存する見た目には影響しません。
+
+</Method>
+
+### setProfile()
+
+<Method of="Character.setProfile" args={{ profile: '変える項目だけを書きます。項目は [CharacterProfile](#characterprofile) にあります。' }}
+  throws={{ TypeError: '存在しない項目を渡したときです。', RangeError: '値が範囲の外のときです。' }}>
+
+動きの速さや、仕草の多さを変えます。
+
+</Method>
+
+### getProfile()
+
+<Method of="Character.getProfile" returns="いま使っている値です。`config.profile`、`create` の `profile`、`setProfile` の順に重ね、残りは既定の 1 になります。" />
+
+### resetProfile()
+
+<Method of="Character.resetProfile">
+
+`setProfile` で変えた分を元に戻します。
+
+</Method>
+
+## 調べる
+
+### getAnimations()
+
+<Method of="Character.getAnimations" returns="このモデルで使える動作の名前です。" />
+
+### getMotionCatalog()
+
+<Method of="Character.getMotionCatalog" returns="すべての動作の長さや、動かす場所です。このモデルで使えない動作も含みます。" />
+
+### getExpressions()
+
+<Method of="Character.getExpressions" returns="共通の 4 つの表情のうち、このモデルで使えるものです。" />
+
+### getOwnExpressions()
+
+<Method of="Character.getOwnExpressions" returns="キャラクターが自分で持つ表情のうち、いまのモデルとパーツで使えるものです。" />
+
+### getAnchors()
+
+<Method of="Character.getAnchors" returns="小物を付けられる点の名前です。" />
+
+## 通知を受け取る
+
+### on()
+
+<Method of="Character.on" args={{ listener: '通知が届くたびに呼ばれる関数です。通知の内容は [RuntimeEvent](../errors/#runtimeevent) にあります。' }}
+  returns="受け取るのをやめる関数です。"
+  throws={{ TypeError: '関数でないものを渡したときです。' }}>
+
+動作の始まりと終わり、クリック、警告、エラーの通知を受け取ります。`create` の間に出た警告も届きます。
+
+</Method>
+
+## 止める
+
+### pause()
+
+<Method of="Character.pause">
+
+その姿勢のまま止めます。
+
+</Method>
+
+### resume()
+
+<Method of="Character.resume">
+
+続きから動かします。画面の外にあるときや、タブが隠れているときは、見えるようになってから動き出します。
+
+</Method>
+
+### stop()
+
+<Method of="Character.stop">
+
+再生中の動作をやめて止めます。`resume()` で動き出します。
+
+</Method>
+
+### setFps()
+
+<Method of="Character.setFps" args={{ fps: '1 秒間に描く回数の上限です。' }} throws={{ RangeError: '30 と 60 以外を渡したときです。' }} />
+
+### destroy()
+
+<Method of="Character.destroy">
+
+キャラクターを破棄し、GPU のメモリを解放します。読み込み中のものもやめます。2 回呼んでも問題ありません。
+
+</Method>
+
+## 別のキャラクターに替える
+
+### loadPackage()
+
+<Method of="Character.loadPackage"
+  args={{ url: '`character.json` の URL です。', options: '項目は [LoadOptions](#loadoptions) にあります。' }}
+  returns="替え終わると完了します。"
+  throws={{
+    CharacterError: '読み込めないとき、ファイルの内容に問題があるときです。',
+    AbortError: '`signal` でやめたとき、次の `loadPackage` か `loadModel` が呼ばれたとき、`destroy()` したときです。',
+  }}>
+
+別のキャラクターに替えます。読み込みが終わるまで、前のキャラクターを表示し続けます。見た目は、新しいキャラクターの既定になります。
+
+</Method>
+
+### loadModel()
+
+<Method of="Character.loadModel"
+  args={{ model: 'GLB の URL か、その内容です。', config: '[CharacterConfig](../config/) か、その JSON の URL です。', options: '項目は [LoadOptions](#loadoptions) にあります。' }}
+  returns="替え終わると完了します。"
+  throws={{ CharacterError: '[`loadPackage`](#loadpackage) と同じです。', AbortError: '[`loadPackage`](#loadpackage) と同じです。' }}>
+
+`character.json` を使わずに、GLB と設定を直接渡して替えます。
+
+</Method>
+
+## プロパティ
+
+どれも読み取り専用です。
+
+### behaviors
+
+[`BehaviorController`](../behaviors/) です。状態ごとの仕草を変えます。
+
+### accessories
+
+[`AccessoryController`](../accessories/) です。小物を付けます。
+
+### appearance
+
+[`AppearanceController`](../appearance/) です。パーツ、色、顔の形を変えます。
+
+### interactions
+
+[`InteractionController`](../interactions/) です。触ったときの反応を変えます。
+
+## 型
+
+### Options
+
+`package` か `model` の、どちらか 1 つが必須です。
+
+<Fields of="Options" about={{
+  canvas: '描く先の canvas です。大きさは CSS で決めます。',
+  package: '`character.json` の URL です。',
+  model: 'GLB の URL か、その内容です。`package` とは一緒に書けません。',
+  config: '`model` に付ける設定です。',
+  catalog: 'パーツの一覧です。パーツを替えられるキャラクターで使います。',
+  appearance: '最初の見た目です。',
+  assets: '先に読み込む小物です。',
+  behaviors: '状態ごとの仕草です。書いた状態だけを置き換えます。',
+  profile: '動きの速さや、仕草の多さです。',
+  fps: '1 秒間に描く回数の上限です。既定は 60 です。',
+  autoPlay: '`false` にすると、止まった状態で始まります。既定は `true` です。',
+  signal: '読み込みをやめるための信号です。',
+}} />
+
+### LoadOptions
+
+<Fields of="LoadOptions" about={{ signal: '読み込みをやめるための信号です。', catalog: '新しいパーツの一覧です。省くと、前の一覧を使い続けます。' }} />
+
+### Model
+
+<Alias of="Model" />
+
+GLB の URL か、その内容です。
+
+### Config
+
+<Alias of="Config" />
+
+設定の JSON の URL か、その内容です。
+
+### Activity
+
+<Values of="Activity" about={{
+  None: '何もしていない', Working: '作業中', Searching: '検索中', Creating: '作成中', Payment: '支払いの手続き中', Thinking: '考え中',
+  NeedsInput: '返事を待っている', Ready: '終わった、準備ができた', Paused: '一時停止', Error: '失敗した', Throttled: '制限がかかって遅い',
+}} />
+
+### Motion
+
+55 種類の動作の名前です。名前と動きは、[動作の一覧](../../guides/motion-list/)にあります。
+
+### Result
+
+<Values of="Result" about={{
+  started: '始まりました。', unsupported: 'このモデルではできません。',
+  blocked: 'いまは始められません。停止しているときや、`setExpression` で目や眉を固定しているときです。',
+}} />
+
+### Expression
+
+<Values of="Expression" about={{
+  blinkLeft: '左目を閉じる', blinkRight: '右目を閉じる', browLeft: '左の眉を上げる', browRight: '右の眉を上げる',
+}} />
+
+左右は、キャラクターから見た向きです。
+
+### MotionInfo
+
+<Fields of="MotionInfo" about={{
+  motion: '動作の名前です。', duration: '速さが 1 のときの長さです。単位は秒です。`Breathe` と `Float` は続くので 0 です。',
+  channels: '動かす場所です。重ならない動作は、同時に見せられます。', requires: 'モデルが動かせないと使えない場所です。', supported: 'このモデルで使えるかどうかです。',
+}} />
+
+### Channel
+
+<Values of="Channel" about={{ body: '体', eyeLeft: '左目', eyeRight: '右目', browLeft: '左の眉', browRight: '右の眉' }} />
+
+### CharacterProfile
+
+<Fields of="CharacterProfile" about={{
+  animationSpeed: '動きの速さです。0.5〜2 で、既定は 1 です。', animationIntensity: '動きの大きさです。0〜1.5 で、既定は 1 です。',
+  idleFrequency: '続いている間の仕草の多さです。0.25〜4 で、既定は 1 です。', blinkFrequency: 'まばたきの多さです。0.25〜4 で、既定は 1 です。',
+}} />
+
+### CharacterView
+
+<Fields of="CharacterView" about={{
+  yaw: '左右の向きです。-360〜360 度で、既定は 0 です。正の値では、画面の右を向きます。', pitch: '上下の向きです。-90〜90 度で、既定は 0 です。正の値では、上から見ます。',
+  zoom: '大きさです。0.25〜8 で、既定は 1 です。',
+}} />

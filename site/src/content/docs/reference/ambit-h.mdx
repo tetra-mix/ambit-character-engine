@@ -1,0 +1,182 @@
+---
+title: ambit.h
+description: キャラクターの姿勢を計算する C の関数です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+キャラクターの姿勢を計算する C の API です。描画はしません。ゲームエンジンなど、自分で描くときに使います。描画も任せるときは、[ambit_renderer.h](../renderer-h/) を使います。
+
+- 1 つのインスタンスは、1 つのスレッドから使います。
+- 渡したポインターは、関数が戻った後に解放して構いません。
+- 行列は列優先で、座標は Y が上の右手系です。四元数は x、y、z、w の順です。
+- `ambit_status` を返す関数は、[結果のコード](#ambit_ok)を返します。
+
+## 作る
+
+### ambit_abi_version()
+
+<Method of="ambit_abi_version" returns="ライブラリの ABI の版です。いまは 1 です。" />
+
+### ambit_create()
+
+<Method of="ambit_create" args={{ options: '[設定](#ambit_options)です。', out: '作ったインスタンスです。失敗したときは `NULL` です。' }} />
+
+### ambit_destroy()
+
+<Method of="ambit_destroy" args={{ instance: 'インスタンスです。破棄すると `NULL` になります。' }} />
+
+### ambit_load_model()
+
+<Method of="ambit_load_model" args={{ instance: 'インスタンスです。', glb: 'GLB の内容です。256 MiB までです。', size: '`glb` のバイト数です。', desc: '[モデルの設定](#ambit_model_desc)です。' }}>
+
+モデルを読み込みます。失敗したときは、前のモデルが残ります。GLB にない名前を書いた表情と付ける点は、エラーにせずに除きます。
+
+</Method>
+
+## 動かす
+
+### ambit_set_activity()
+
+<Method of="ambit_set_activity" args={{ instance: 'インスタンスです。', activity: '`AMBIT_ACTIVITY_THINKING` などの値です。順番は [Activity](../character/#activity) と同じです。' }}>
+
+状態を変えます。モデルを読み込む前にも呼べます。
+
+</Method>
+
+### ambit_play()
+
+<Method of="ambit_play" args={{ instance: 'インスタンスです。', motion: '`AMBIT_MOTION_WAVE` などの値です。', speed: '速さです。0.25〜3 です。', intensity: '動きの大きさです。0〜1 です。', result: '[始められたかどうか](#ambit_play_started)です。' }}>
+
+動作を 1 回見せます。モデルが必要です。
+
+</Method>
+
+### ambit_set_halted()
+
+<Method of="ambit_set_halted" args={{ instance: 'インスタンスです。', halted: '1 で止め、0 で動かします。' }} />
+
+### ambit_set_reduced_motion()
+
+<Method of="ambit_set_reduced_motion" args={{ instance: 'インスタンスです。', reduced: '1 にすると、大きな動きを減らします。' }} />
+
+### ambit_set_gestures()
+
+<Method of="ambit_set_gestures" args={{ instance: 'インスタンスです。', on: '0 にすると、自動の仕草をやめます。既定は 1 です。' }} />
+
+### ambit_tick()
+
+<Method of="ambit_tick" args={{ instance: 'インスタンスです。', dt_seconds: '進める秒数です。0 以上です。0.1 を超えた分は切り捨てます。' }}>
+
+時間を進めます。モデルが必要です。
+
+</Method>
+
+## 読む
+
+### ambit_get_snapshot()
+
+<Method of="ambit_get_snapshot" args={{ instance: 'インスタンスです。', out: '[いまの姿勢](#ambit_snapshot)です。先に `struct_size` を入れておきます。' }}>
+
+いまの姿勢を読みます。モデルが必要です。
+
+</Method>
+
+### ambit_read_events()
+
+<Method of="ambit_read_events" args={{ instance: 'インスタンスです。', out: '[通知](#ambit_event)を書き込む場所です。', capacity: '`out` に入る数です。0 を渡すと、`written` だけを書き込みます。', written: '書き込んだ数です。' }}
+  returns="`out` に入りきらないときは `AMBIT_BUFFER_TOO_SMALL` です。`written` には必要な数が入り、通知は残ります。">
+
+たまっている通知を、古い順に取り出します。
+
+</Method>
+
+### ambit_get_event_stats()
+
+<Method of="ambit_get_event_stats" args={{ instance: 'インスタンスです。', dropped_total: '読まれずに捨てた通知の数です。' }}>
+
+通知は 1,024 個までためます。それを超えると、古いものから捨てます。
+
+</Method>
+
+### ambit_get_error()
+
+<Method of="ambit_get_error" args={{ instance: 'インスタンスです。', out: '説明を書き込む場所です。', capacity: '`out` の大きさです。0 を渡すと、`required` だけを書き込みます。', required: '必要な大きさです。終わりの NUL を含みます。' }}>
+
+最後に失敗した理由を、英語で取得します。
+
+</Method>
+
+## 構造体
+
+### ambit_str
+
+<Fields of="ambit_str" about={{ data: '文字列の先頭です。UTF-8 です。', len: 'バイト数です。' }} />
+
+### ambit_options
+
+<Fields of="ambit_options" about={{ struct_size: '`sizeof(ambit_options)` です。', abi_version: '`AMBIT_ABI_VERSION` です。', seed: '乱数の種です。同じ種で同じ順に呼ぶと、同じ動きになります。' }} />
+
+### ambit_model_desc
+
+<Fields of="ambit_model_desc" about={{
+  struct_size: '`sizeof(ambit_model_desc)` です。', jump_height: '跳ねる高さです。モデルの高さに対する比で、0〜0.3 です。ふつうは 0.15 です。', tilt_degrees: '傾く角度です。0〜30 です。ふつうは 16 です。',
+  bindings: '表情の対応です。', binding_count: '`bindings` の数です。', anchors: '付ける点です。', anchor_count: '`anchors` の数です。',
+}} />
+
+### ambit_binding
+
+<Fields of="ambit_binding" about={{ face: '[表情の番号](#ambit_face_blink_left)です。', node: 'GLB のノードの名前です。', target: 'モーフターゲットの名前です。' }} />
+
+### ambit_anchor
+
+<Fields of="ambit_anchor" about={{ name: '点の名前です。', node: '基準にするノードです。空なら、シーンの原点が基準になります。', position: '位置です。', rotation_xyzw: '回転です。回さないときは 0、0、0、1 です。' }} />
+
+### ambit_snapshot
+
+<Fields of="ambit_snapshot" about={{
+  struct_size: '`sizeof(ambit_snapshot)` です。', frame_no: '`ambit_tick` の回数です。', model_generation: 'モデルの番号です。最初が 1 で、読み込むたびに増えます。', root_column_major: 'シーン全体に掛ける行列です。', face: '4 つの表情の強さです。',
+  extent_radius: '画面に収める範囲の半径です。キャラクターの高さに対する比です。', extent_top: '画面に収める範囲の上端です。キャラクターの真ん中から測ります。', jump_height: 'いまのモデルの跳ねる高さです。',
+}} />
+
+### ambit_event
+
+<Fields of="ambit_event" about={{ type: '[通知の種類](#ambit_event_start)です。', motion: '動作の番号です。', reason: '[終わった理由](#ambit_end_finished)です。始まりの通知では 0 です。' }} />
+
+## 定数
+
+### AMBIT_OK
+
+関数が返す結果です。
+
+<Values of="AMBIT_OK" about={{
+  AMBIT_OK: '成功しました。', AMBIT_INVALID_MODEL: 'GLB が壊れています。', AMBIT_UNSUPPORTED_MODEL: 'GLB に使えない機能があります。', AMBIT_INVALID_CONFIG: 'モデルの設定が違います。', AMBIT_GPU_FAILED: '予約済みです。', AMBIT_LIMIT_EXCEEDED: '数や大きさの上限を超えました。',
+  AMBIT_UNKNOWN_ANCHOR: '予約済みです。', AMBIT_UNKNOWN_ASSET: '予約済みです。', AMBIT_INVALID_ARGUMENT: '引数が違います。', AMBIT_INVALID_STATE: 'いまは呼べません。モデルがないときなどです。', AMBIT_BUFFER_TOO_SMALL: '書き込む場所が小さすぎます。', AMBIT_INTERNAL_ERROR: 'ライブラリの中で問題が起きました。',
+}} />
+
+### AMBIT_FACE_BLINK_LEFT
+
+表情の番号です。
+
+<Values of="AMBIT_FACE_BLINK_LEFT" about={{ AMBIT_FACE_BLINK_LEFT: '左目を閉じる', AMBIT_FACE_BLINK_RIGHT: '右目を閉じる', AMBIT_FACE_BROW_LEFT: '左の眉を上げる', AMBIT_FACE_BROW_RIGHT: '右の眉を上げる', AMBIT_FACE_COUNT: '表情の数です。' }} />
+
+### AMBIT_PLAY_STARTED
+
+<Values of="AMBIT_PLAY_STARTED" about={{ AMBIT_PLAY_STARTED: '始まりました。', AMBIT_PLAY_UNSUPPORTED: 'このモデルではできません。', AMBIT_PLAY_BLOCKED: 'いまは始められません。' }} />
+
+### AMBIT_EVENT_START
+
+<Values of="AMBIT_EVENT_START" about={{ AMBIT_EVENT_START: '動作が始まりました。', AMBIT_EVENT_END: '動作が終わりました。' }} />
+
+### AMBIT_END_FINISHED
+
+<Values of="AMBIT_END_FINISHED" about={{ AMBIT_END_FINISHED: '最後まで見せました。', AMBIT_END_CANCELLED: '途中でやめました。' }} />
+
+### AMBIT_ABI_VERSION
+
+<Values of="AMBIT_ABI_VERSION" about={{
+  AMBIT_ABI_VERSION: 'ABI の版です。', AMBIT_EVENT_CAPACITY: 'ためておく通知の数です。', AMBIT_MAX_STEP_SECONDS: '1 回に進む時間の上限です。', AMBIT_MAX_NAME_BYTES: '名前の長さの上限です。', AMBIT_MAX_BINDINGS: '表情の対応の数の上限です。', AMBIT_MAX_ANCHORS: '付ける点の数の上限です。',
+}} />

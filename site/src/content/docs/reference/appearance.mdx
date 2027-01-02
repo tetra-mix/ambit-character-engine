@@ -1,0 +1,168 @@
+---
+title: character.appearance
+description: 見た目を変える AppearanceController のメソッドと型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+
+髪や目などのパーツ、色、顔の形を変えます。使い方は[見た目](../../guides/appearance/)のページにあります。
+
+着せ替えのないキャラクターでは、`export()`、`describe()` と、version 1 の `apply()` だけを使えます。ほかのメソッドは `INVALID_APPEARANCE` になります。
+
+## メソッド
+
+### setPart()
+
+<Method of="AppearanceController.setPart"
+  args={{ slot: '場所の名前です。`describe()` の `slots` にあります。', part: 'パーツの ID です。`"hair-bob@2"` のように版も書けます。`null` を渡すと外します。' }}
+  returns="パーツを読み込んで替え終わると完了します。"
+  throws={{
+    INVALID_APPEARANCE: 'その場所がないとき、外せない場所に `null` を渡したときです。',
+    UNKNOWN_PART: 'パーツがカタログにないときです。',
+    INCOMPATIBLE_PART: '別のキャラクター用か、別の場所用のパーツのときです。',
+    FETCH_FAILED: 'ファイルを読み込めないときです。',
+    AbortError: '読み込み中に、同じ場所の別のパーツを指定したときです。',
+  }}>
+
+パーツを 1 つ替えます。
+
+</Method>
+
+### setMaterial()
+
+<Method of="AppearanceController.setMaterial"
+  args={{ key: '色を変えるところの名前です。`describe()` の `materials` にあります。', override: '新しい色です。`null` を渡すと、元の色に戻します。' }}
+  throws={{ INVALID_APPEARANCE: 'その名前がないとき、色の書き方が違うときです。' }}>
+
+色を変えます。前に指定した色は、まるごと置き換わります。
+
+</Method>
+
+### setMorph()
+
+<Method of="AppearanceController.setMorph"
+  args={{ key: '形の名前です。`describe()` の `morphs` にあります。', value: '値です。範囲は `describe()` の `min` と `max` です。' }}
+  throws={{ INVALID_APPEARANCE: 'その名前がないとき、値が範囲の外のときです。' }}>
+
+顔の形を変えます。
+
+</Method>
+
+### setStyle()
+
+<Method of="AppearanceController.setStyle" args={{ style: '形と色です。項目は [AppearanceStyle](#appearancestyle) にあります。' }}
+  throws={{ INVALID_APPEARANCE: '名前や値に問題があるときです。' }}>
+
+すべての形と色を一度に決めます。書かなかったものは既定に戻ります。
+
+</Method>
+
+### export()
+
+<Method of="AppearanceController.export"
+  args={{ 'options.version': 'プリセットの版です。省くと 1 です。パーツ、形、色も含めるには 2 を渡します。' }}
+  returns="いまの見た目です。JSON にして保存できます。version 1 には、小物だけが入ります。"
+  throws={{ INVALID_APPEARANCE: '着せ替えのないキャラクターで、2 を渡したときです。' }}>
+
+スロットに付けた小物のうち、`preload` したものだけが入ります。
+
+</Method>
+
+### apply()
+
+<Method of="AppearanceController.apply"
+  args={{ preset: '`export()` で作ったプリセットです。' }}
+  returns="替え終わると完了します。"
+  throws={{
+    INVALID_APPEARANCE: '別のキャラクター用のとき、内容に問題があるとき、小物を `preload` していないときです。',
+    UNKNOWN_PART: 'パーツがカタログにないときです。',
+    INCOMPATIBLE_PART: '別のキャラクター用か、別の場所用のパーツのときです。',
+    FETCH_FAILED: 'ファイルを読み込めないときです。',
+    AbortError: '読み込み中に、次の `apply` か `setPart` が呼ばれたときです。',
+  }}>
+
+保存した見た目にします。書いていないパーツ、形、色は既定に戻り、スロットに付けた小物は外れます。
+
+</Method>
+
+### describe()
+
+<Method of="AppearanceController.describe" returns="変えられる項目の一覧です。着せ替えのないキャラクターでは `null` です。" />
+
+## 関数
+
+### listParts()
+
+<Method of="listParts"
+  args={{ catalog: 'カタログの URL か、その内容です。', 'options.signal': '読み込みをやめるための信号です。' }}
+  returns="カタログにあるパーツの一覧です。"
+  throws={{ FETCH_FAILED: 'ファイルを読み込めないときです。', INVALID_PACKAGE: 'カタログか `part.json` の書き方が違うときです。', AbortError: '`signal` でやめたときです。' }}>
+
+着せ替えの画面を作るときに使います。モデルは読み込みません。
+
+</Method>
+
+```ts
+import { listParts } from "ambit-character"
+
+const parts = await listParts("/3Dmodels/catalog.json")
+const hair = parts.filter((part) => part.slot === "hair")
+```
+
+## 型
+
+### AppearancePresetV2
+
+<Fields of="AppearancePresetV2" about={{
+  version: '2 と書きます。', characterId: 'キャラクターの `id` です。', parts: '場所ごとのパーツの ID です。`null` は、付けないことを表します。',
+  morphs: '形の名前と値です。', materials: '色の名前と値です。', accessories: 'スロットごとの小物です。',
+}} />
+
+### AppearancePreset
+
+<Fields of="AppearancePreset" about={{ version: '1 と書きます。', accessories: 'スロットごとの小物です。' }} />
+
+### AppearanceStyle
+
+<Fields of="AppearanceStyle" about={{ morphs: '形の名前と値です。', materials: '色の名前と値です。' }} />
+
+### Customization
+
+<Fields of="Customization" about={{
+  characterId: 'キャラクターの `id` です。', family: 'パーツの系統です。`PartInfo` の `family` が同じパーツを付けられます。',
+  slots: 'パーツを替えられる場所です。', morphs: '変えられる形です。', materials: '変えられる色です。', presets: '形の組み合わせの例です。',
+}} />
+
+### CustomizationSlot
+
+<Fields of="CustomizationSlot" about={{ name: '画面に出す名前です。', default: '既定のパーツの ID です。`null` は、付けないことを表します。', required: '`true` なら外せません。' }} />
+
+### CustomizationMorph
+
+<Fields of="CustomizationMorph" about={{
+  name: '画面に出す名前です。', slot: '関係する場所です。編集画面では、その場所と一緒に表示します。', target: 'GLB のモーフターゲットの名前です。',
+  min: '最小の値です。', max: '最大の値です。', default: '既定の値です。', measurements: '値が 1 のときに、キャラクターの寸法に足す長さです。',
+}} />
+
+### CustomizationMaterial
+
+<Fields of="CustomizationMaterial" about={{
+  name: '画面に出す名前です。', slot: '関係する場所です。', material: 'GLB の Material の名前です。', swatches: '色の候補です。',
+}} />
+
+### CustomizationPreset
+
+<Fields of="CustomizationPreset" about={{ name: '画面に出す名前です。', morphs: '形の名前と値です。' }} />
+
+### PartInfo
+
+<Fields of="PartInfo" about={{
+  id: 'パーツの ID です。', revision: '版です。', name: '画面に出す名前です。', family: 'パーツの系統です。', slot: '付ける場所です。',
+  url: '`part.json` の URL です。', thumbnail: '見本の画像の URL です。',
+}} />
+
+### PartCatalog
+
+<Fields of="PartCatalog" about={{ parts: 'パーツの ID と、`part.json` の URL です。' }} />

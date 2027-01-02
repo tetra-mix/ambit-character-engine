@@ -1,0 +1,34 @@
+---
+import Demo from './Demo.astro'
+
+const { entry } = Astro.locals.starlightRoute
+const { title = entry.data.title, tagline, actions = [] } = entry.data.hero ?? {}
+const playground = entry.id === 'playground'
+---
+
+{playground ? (
+  <div class="playground">
+    <h1 class="sr-only" id="_top" data-page-title>{title}</h1>
+    <Demo name="playground" label="選んだ見た目で動くキャラクター" layout="playground" />
+  </div>
+) : (
+  <div class="front">
+    <h1 id="_top" data-page-title>{title}</h1>
+    <p>{tagline}</p>
+    <Demo name="front" label="状態に合わせて動くキャラクター" layout="front" />
+    <div class="actions">
+      {actions.map(({ text, link, variant }) => <a href={link} class={variant}>{text}</a>)}
+    </div>
+  </div>
+)}
+
+<style>
+  .front { padding-top: clamp(1rem, 4vw, 2.5rem); text-align: center; }
+  h1 { color: var(--sl-color-white); font-weight: 700; font-size: clamp(1.9rem, 1rem + 4.2vw, 3.5rem); line-height: 1.3; letter-spacing: -0.02em; word-break: auto-phrase; text-wrap: balance; }
+  p { margin: 0.75rem auto 0; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem); color: var(--sl-color-gray-2); word-break: auto-phrase; text-wrap: balance; }
+  .front :global(ambit-demo) { margin-block: clamp(1.5rem, 4vw, 2.5rem) 1.5rem; text-align: left; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+  .actions a { padding: 0.7rem 1.5rem; border-radius: 999px; border: 1px solid var(--sl-color-gray-5); color: var(--sl-color-white); text-decoration: none; font-weight: 600; }
+  .actions a:hover { border-color: var(--sl-color-white); }
+  .actions .primary { background: var(--sl-color-white); border-color: var(--sl-color-white); color: var(--sl-color-black); }
+</style>

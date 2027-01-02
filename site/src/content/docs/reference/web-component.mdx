@@ -1,0 +1,58 @@
+---
+title: '<ambit-character>'
+description: HTML の要素の属性、プロパティ、イベントです。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+
+HTML の要素です。`ambit-character/web-component` から読み込みます。使い方は [HTML](../../integrate/web-component/) のページにあります。
+
+## 登録する
+
+### defineAmbitCharacter()
+
+<Method of="defineAmbitCharacter" args={{ name: '要素の名前です。既定は `"ambit-character"` です。' }}>
+
+要素を使えるようにします。もう登録してある名前のときと、サーバーで呼んだときは、何もしません。
+
+</Method>
+
+## 要素
+
+### AmbitCharacterElement
+
+次のプロパティがあります。`src`、`catalog`、`activity`、`paused`、`fps`、`size` は、同じ名前の属性でも指定できます。「省略可」のないものは読み取り専用です。
+
+<Fields of="AmbitCharacterElement" about={{
+  src: '`character.json` の URL です。', catalog: 'パーツの一覧の URL です。', activity: '状態です。既定は `"None"` です。', paused: '`true` にすると止まります。属性は、付いているだけで止まります。',
+  fps: '1 秒間に描く回数の上限です。既定は 60 です。', size: '幅と高さです。数だけなら px です。省くと、幅 300 px、高さ 150 px です。',
+  model: 'GLB の URL か、その内容です。`src` とは一緒に使えません。', config: '`model` に付ける設定です。', profile: '動きの速さや、仕草の多さです。', assets: '読み込む小物です。', behaviors: '状態ごとの仕草です。',
+  behaviorPatches: '仕草の一部だけを変えます。', accessories: 'スロットごとの小物です。', interactions: '触ったときの反応です。', appearance: '見た目です。',
+  character: '表示しているキャラクターです。なければ `null` です。', snapshot: 'いまの状態です。表示を始める前は `null` です。',
+}} />
+
+### play()
+
+<Method of="AmbitCharacterElement.play"
+  args={{ motion: '動作の名前です。', 'options.speed': '速さです。0.25〜3 で、既定は 1 です。', 'options.intensity': '動きの大きさです。0〜1 で、既定は 1 です。' }}
+  returns="[`Character.play`](../character/#play) と同じです。まだキャラクターがないときは `&quot;blocked&quot;` です。" />
+
+### retry()
+
+<Method of="AmbitCharacterElement.retry">
+
+失敗したものを、もう一度試します。
+
+</Method>
+
+## イベント
+
+### AmbitCharacterEventMap
+
+内容は `detail` に入ります。
+
+<Fields of="AmbitCharacterEventMap" about={{
+  'ambit-ready': '最初の設定をすべて反映したときに、1 回だけ届きます。', 'ambit-error': '読み込みや設定に失敗したときに届きます。', 'ambit-statechange': '状態が変わるたびに届きます。', 'ambit-event': '動作の始まりや終わり、クリックなどの通知です。',
+}} />

@@ -1,0 +1,32 @@
+---
+title: AmbitCharacter
+description: React コンポーネント AmbitCharacter の props です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Fields from '../../../components/api/Fields.astro'
+
+React のコンポーネントです。`ambit-character-react` から読み込みます。使い方は [React](../../integrate/react/) のページにあります。
+
+### AmbitCharacter
+
+```tsx
+import { AmbitCharacter } from "ambit-character-react"
+
+export const Avatar = () => <AmbitCharacter package="/3Dmodels/boy/character.json" activity="Thinking" size={200} />
+```
+
+`ref` には、表示している [`Character`](../character/) が入ります。なければ `null` です。
+
+### AmbitCharacterProps
+
+`package`、`src`、`model` の、どれか 1 つが必要です。
+
+<Fields of="AmbitCharacterProps" about={{
+  package: '`character.json` の URL です。', src: '`package` の別名です。', model: 'GLB の URL か、その内容です。', config: '`model` に付ける設定です。', catalog: 'パーツの一覧です。',
+  appearance: '見た目です。`accessories` と同じスロットがあるときは、`accessories` を使います。', activity: '状態です。既定は `"None"` です。', profile: '動きの速さや、仕草の多さです。', assets: '読み込む小物です。',
+  behaviors: '状態ごとの仕草です。', behaviorPatches: '仕草の一部だけを変えます。', accessories: 'スロットごとの小物です。`null` を書くと外します。', interactions: '触ったときの反応です。',
+  fps: '1 秒間に描く回数の上限です。既定は 60 です。', paused: '`true` にすると止まります。',
+  onReady: '最初の props をすべて反映した後に、1 回だけ呼ばれます。', onError: '読み込みや設定に失敗したときに呼ばれます。', onEvent: '通知が届くたびに呼ばれます。', onStateChange: '状態が変わるたびに呼ばれます。',
+  onClick: 'canvas がクリックされたときに呼ばれます。', size: '幅と高さです。数値の単位は px です。`style` にも書いたときは、`style` を使います。', className: 'canvas の class です。', style: 'canvas の style です。', 'aria-label': 'スクリーンリーダーが読む名前です。',
+}} />

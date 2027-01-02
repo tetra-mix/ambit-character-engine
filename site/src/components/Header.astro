@@ -1,0 +1,47 @@
+---
+import SiteTitle from 'virtual:starlight/components/SiteTitle'
+import Search from 'virtual:starlight/components/Search'
+import SocialIcons from 'virtual:starlight/components/SocialIcons'
+import { Icon } from '@astrojs/starlight/components'
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const { id } = Astro.locals.starlightRoute
+const at = id === 'playground' ? 'playground' : id === '' || id === 'index' ? '' : 'docs'
+---
+
+<div class="bar">
+  <SiteTitle />
+  <nav aria-label="メイン">
+    <a href={`${base}start/`} aria-current={at === 'docs' ? 'true' : undefined}>ドキュメント</a>
+    <a href={`${base}playground/`} aria-current={at === 'playground' ? 'page' : undefined}>試す</a>
+  </nav>
+  <div class="end">
+    <Search />
+    <div class="social"><SocialIcons /></div>
+    <button type="button" class="theme" aria-label="明るさを切り替える"><Icon name="sun" size="1.1rem" /><Icon name="moon" size="1.1rem" /></button>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement
+  document.querySelector<HTMLButtonElement>('.theme')!.onclick = () => {
+    const theme = root.dataset.theme === 'light' ? 'dark' : 'light'
+    root.dataset.theme = theme
+    // Starlight reads this before the page is drawn.
+    localStorage.setItem('starlight-theme', theme)
+  }
+</script>
+
+<style>
+  .bar { display: flex; align-items: center; gap: clamp(0.75rem, 3vw, 2.25rem); height: 100%; }
+  nav { display: flex; gap: clamp(0.75rem, 2.5vw, 1.5rem); white-space: nowrap; }
+  nav a { color: var(--sl-color-gray-3); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+  nav a:is(:hover, [aria-current]) { color: var(--sl-color-white); }
+  .end { display: flex; align-items: center; gap: 0.9rem; margin-left: auto; }
+  .social { display: none; gap: 1rem; }
+  .theme { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--sl-color-gray-2); cursor: pointer; }
+  .theme:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+  :global([data-theme='light']) .theme :global(svg:last-child), :global([data-theme='dark']) .theme :global(svg:first-child) { display: none; }
+  @media (max-width: 26rem) { .bar :global(.site-title span) { position: absolute; clip-path: inset(50%); } }
+  @media (min-width: 50rem) { .social { display: flex; } }
+</style>

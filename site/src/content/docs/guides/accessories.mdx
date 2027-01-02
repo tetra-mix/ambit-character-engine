@@ -1,0 +1,83 @@
+---
+title: 小物
+description: 帽子、メガネ、マフラーなどを付ける方法です。
+---
+
+import Demo from '../../../components/Demo.astro'
+
+帽子、メガネ、マフラーなどを付けられます。大きさは、キャラクターの頭に合わせて自動で決まります。
+
+<Demo name="accessories" label="選んだ小物を付けたキャラクター" layout="beside" />
+
+## 付ける、外す
+
+```ts
+await character.accessories.preload("/3Dmodels/accessories/hat/accessory.json")
+await character.accessories.equip("headwear", { asset: "hat", transition: "pop" })
+
+character.accessories.unequip("headwear")
+```
+
+付ける場所をスロットと呼びます。1 つのスロットに付けられる小物は 1 つです。別の小物を付けると入れ替わります。
+
+| スロット | 用意してある小物 |
+|---|---|
+| `headwear` | `hat`、`beret`、`cap`、`beanie`、`straw-hat`、`santa-hat`、`party-hat`、`crown`、`flower-crown`、`ribbon`、`cat-ears`、`sprout`、`headphones`、`soft-headphones` |
+| `eyewear` | `glasses`、`sunglasses`、`round-glasses`、`square-glasses`、`soft-sunglasses`、`star-glasses` |
+| `neckwear` | `scarf`、`bow-tie`、`bell` |
+
+`hat`、`headphones`、`glasses`、`sunglasses` は Soft Boy に、ほかの 19 個は human-v1 に合わせて作られています。
+
+## 色と付き方
+
+```ts
+const id = await character.accessories.equip("eyewear", {
+  asset: "glasses",
+  transition: "scale",
+  materials: { Frame: { color: "#7054e9" } },
+})
+
+character.accessories.setMaterial(id, "Lens", { opacity: 0.4 })
+character.accessories.setVisible(id, false)
+```
+
+| 設定 | 意味 |
+|---|---|
+| `transition` | `instant`（すぐに。既定）、`pop`（はずんで）、`scale`（大きくなりながら） |
+| `materials` | 色（`color`）と透け具合（`opacity`、0〜1） |
+| `transform` | 位置、回転、大きさの微調整 |
+| `anchor` | 付ける点。ふつうは指定しなくてよい |
+| `dynamics` | [揺れ](#揺らす) |
+| `visible` | `false` にすると、付けたまま隠す |
+
+`materials` に書く名前は、[小物の一覧](https://github.com/tetra-mix/ambit-character-engine/blob/main/3Dmodels/accessories/README.md)にあります。human-v1 用の小物では、`Main` がおもな色です。
+
+## 揺らす
+
+`dynamics` を指定すると、キャラクターの動きに少し遅れて揺れます。`{}` を渡すと、既定の揺れ方になります。
+
+```ts
+await character.accessories.equip("headwear", {
+  asset: "hat",
+  dynamics: { frequency: 4, dampingRatio: 0.5, maxAngle: 10 },
+})
+```
+
+| 設定 | 範囲 | 小さくすると |
+|---|---|---|
+| `frequency` | 0.5〜20 | ゆったり揺れる |
+| `dampingRatio` | 0.1〜2 | 長く揺れる |
+| `maxAngle` | 0〜45 度 | 傾きが小さくなる |
+
+## 状態ごとに付ける
+
+検索中だけメガネをかける、といったこともできます。方法は[仕草](../behaviors/)のページにあります。
+
+## 付けられるか調べる
+
+```ts
+const { status, missingAnchors } = character.accessories.checkCompatibility("hat")
+if (status === "incompatible") console.log("付ける点がありません:", missingAnchors)
+```
+
+`status` が `requires-adjustment` のときは、付けられますが、大きさがずれることがあります。

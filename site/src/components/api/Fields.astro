@@ -1,0 +1,13 @@
+---
+// The fields of a type.
+import { fields } from '../../api/api'
+import { complete } from '../../api/text'
+import Rows from './Rows.astro'
+
+interface Props { of: string; about: Record<string, string> }
+const { of, about } = Astro.props
+const params = fields(of)
+complete(of, params.map(p => p.name), about)
+---
+
+<Rows title="項目" params={params} about={about} />

@@ -1,0 +1,45 @@
+---
+title: validateAsset
+description: ファイルを検査する関数と、結果の型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+### validateAsset()
+
+<Method of="validateAsset"
+  args={{ source: '調べるファイルの URL か、JSON の内容です。', options: '項目は [ValidationOptions](#validationoptions) にあります。' }}
+  returns="見つかった問題です。問題があっても、エラーにはなりません。"
+  throws={{ TypeError: '小物とパーツ以外で `against` を使ったときです。' }}>
+
+`character.json`、`accessory.json`、`part.json`、`config` を調べます。参照している GLB も調べます。[検証コマンド](../../models/validate/)と同じ検査です。
+
+</Method>
+
+```ts
+import { validateAsset } from "ambit-character"
+
+const { issues } = await validateAsset("/characters/my-character/character.json")
+for (const { severity, code, message } of issues) console.log(severity, code, message)
+```
+
+## 型
+
+### ValidationOptions
+
+<Fields of="ValidationOptions" about={{ against: '小物やパーツが合うかどうかを調べる、`character.json` の URL か内容です。' }} />
+
+### ValidationReport
+
+<Fields of="ValidationReport" about={{ kind: 'ファイルの種類です。', issues: '見つかった問題です。なければ空です。' }} />
+
+### ValidationIssue
+
+<Fields of="ValidationIssue" about={{ severity: '`"error"` は使えない問題、`"warning"` は使える問題です。', code: '[コード](../errors/#errorcode)です。', path: '問題のある場所です。', message: '英語の説明です。' }} />
+
+### ValidationKind
+
+<Values of="ValidationKind" about={{ character: '`character.json`', accessory: '`accessory.json`', part: '`part.json`', config: '`config` だけを書いたファイル' }} />

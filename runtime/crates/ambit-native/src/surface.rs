@@ -199,7 +199,12 @@ impl Surface {
         buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
         self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| Error::gpu(e.to_string()))?;
         let mapped = buffer.slice(..).get_mapped_range().map_err(|_| Error::gpu("the picture could not be read"))?;
-        Ok(Some(mapped.chunks_exact(padded as usize).flat_map(|line| &line[..row as usize]).copied().collect()))
+        // By whole rows, which is much faster than byte by byte: an app may read every picture.
+        let mut picture = Vec::with_capacity(row as usize * texture.height() as usize);
+        for line in mapped.chunks_exact(padded as usize) {
+            picture.extend_from_slice(&line[..row as usize]);
+        }
+        Ok(Some(picture))
     }
 }
 

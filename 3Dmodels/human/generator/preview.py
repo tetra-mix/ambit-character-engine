@@ -113,7 +113,7 @@ def draw(name, sheet, dist, out, font):
     pen = ImageDraw.Draw(page)
     big, small = ImageFont.truetype(font, 38), ImageFont.truetype(font, 24)
     pen.text((pad // 2 + 12, 34), f"{title}　{len(items)}種類", INK, big)
-    for i, (label, shots) in enumerate(items):
+    for i, (label, _) in enumerate(items):
         x, y = pad // 2 + i % columns * cell, 110 + i // columns * (h + 58)
         pen.rounded_rectangle((x + 6, y, x + cell - 6, y + h + 46), 18, "#ffffff")
         for k in range(group):

@@ -1,4 +1,5 @@
 import { Check, NAME, isRecord } from './check.js'
+import { encodeTransform, mergeTransforms, parseTransform } from './equip.js'
 import { parseProfile } from './profile.js'
 import { CharacterError, EXPRESSIONS, type Binding, type CharacterProfile, type Expression } from './types.js'
 
@@ -99,11 +100,7 @@ function parseOverrides(value: unknown): [string, number[]][] {
   return entries.map(([id, v]) => {
     const where = `config.accessoryOverrides.${id}`
     check.text(id, `the asset ID ${JSON.stringify(id)} in config.accessoryOverrides`)
-    const t = check.record(v, where, ['position', 'rotation', 'scale'])
-    const position = t.position === undefined ? [0, 0, 0] : check.vector(t.position, `${where}.position`, -1, 1)
-    const rotation = t.rotation === undefined ? [0, 0, 0, 1] : check.quaternion(t.rotation, `${where}.rotation`)
-    const scale = t.scale === undefined ? [1, 1, 1] : check.vector(t.scale, `${where}.scale`, 0, 100, true)
-    return [id, [...position, ...rotation, ...scale]]
+    return [id, encodeTransform(mergeTransforms(parseTransform(v, where, check, 1)))]
   })
 }
 

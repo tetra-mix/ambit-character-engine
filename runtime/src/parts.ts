@@ -1,11 +1,11 @@
 import { Check, NAME, isRecord } from './check.js'
 import { checkMorph } from './customization.js'
-import { get } from './fetch.js'
+import { getBytes, getJson } from './fetch.js'
+import { MAX_ASSET_BYTES } from './limits.js'
 import { parseMaterial } from './materials.js'
-import { checkFinalUrl, manifestUrl, parseCatalog, parsePartManifest, parseParts, readManifest, type ParsedPart } from './package.js'
+import { manifestUrl, parseCatalog, parsePartManifest, parseParts, type ParsedPart } from './package.js'
 import { CharacterError, EXPRESSIONS, type Customization, type MaterialOverrides, type PartCatalog, type PartInfo } from './types.js'
 
-const MAX_PART_BYTES = 64 * 1024 * 1024
 /** So that going back and forth between parts, as an editor does, needs no network. */
 const KEPT = 32
 const REFERENCE = /^([A-Za-z0-9_.-]{1,64})(?:@([1-9][0-9]{0,5}))?$/
@@ -56,24 +56,15 @@ export function checkStyle(custom: Customization, style: { morphs?: unknown; mat
   return { morphs, materials }
 }
 
-async function readJson(url: URL, signal?: AbortSignal): Promise<{ value: unknown; final: string }> {
-  const response = await get(url.href, signal)
-  return { value: await readManifest(response, url.href), final: response.url }
-}
-
 async function readParts(catalog: string | PartCatalog | undefined, signal?: AbortSignal): Promise<Map<string, URL>> {
   if (catalog === undefined) return new Map()
   if (typeof catalog !== 'string') return parseParts(catalog.parts, 'catalog.parts', path => manifestUrl(path))
   const url = manifestUrl(catalog)
-  const { value, final } = await readJson(url, signal)
-  checkFinalUrl(final, url)
-  return parseCatalog(value, url)
+  return parseCatalog((await getJson(url.href, signal, url)).value, url)
 }
 
 async function readPart(id: string, url: URL, signal?: AbortSignal): Promise<ParsedPart> {
-  const { value, final } = await readJson(url, signal)
-  checkFinalUrl(final, url)
-  const part = parsePartManifest(value, url)
+  const part = parsePartManifest((await getJson(url.href, signal, url)).value, url)
   if (part.id !== id) throw new CharacterError('INVALID_PACKAGE', `${url.href}: the ID is ${part.id}, but the catalog says ${id}`)
   return part
 }
@@ -148,8 +139,7 @@ export class PartLibrary {
       throw new CharacterError('UNKNOWN_PART', `the part ${id} is not in the catalog${this.#catalog === undefined ? ', because there is no catalog' : ''}`)
     }
     const part = await readPart(id, url, signal)
-    const bytes = await (await get(part.model, signal, url)).arrayBuffer()
-    if (bytes.byteLength > MAX_PART_BYTES) throw new CharacterError('UNSUPPORTED_MODEL', `the part ${id} is larger than 64 MB`)
+    const bytes = await getBytes(part.model, MAX_ASSET_BYTES, `the part ${id}`, signal, url)
     const found = { part, bytes }
     this.#kept.set(id, found)
     if (this.#kept.size > KEPT) this.#kept.delete(this.#kept.keys().next().value!)

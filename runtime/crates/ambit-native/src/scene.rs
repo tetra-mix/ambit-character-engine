@@ -94,16 +94,16 @@ fn seed_of(a: ActorRef) -> u64 {
 /** The name of a mesh in a shape. The weights are in it, so two looks share one only when they are the same. */
 fn shaped(mut key: String, data: &ModelData, shape: &Shape) -> String {
     for target in &data.targets {
-        for (_, weight) in shape.iter().filter(|(name, w)| name == target && *w != 0.0) {
+        for (_, weight) in shape.iter().filter(|(name, _)| name == target) {
             key += &format!("|{target}={:x}", weight.to_bits());
         }
     }
     key
 }
 
-/** Two characters may have other numbers for the expressions of the same part. */
+/** Two characters may have other numbers for the expressions of the same part, or only some of them. */
 fn bound(key: &str, bindings: &[Binding]) -> String {
-    bindings.iter().fold(key.to_string(), |key, b| format!("{key}#{}", b.face))
+    bindings.iter().fold(key.to_string(), |key, b| format!("{key}#{}{:?}{:?}", b.face, b.node, b.target))
 }
 
 /** The colors of an accessory. Unlike those of a character, every one has to be there. */

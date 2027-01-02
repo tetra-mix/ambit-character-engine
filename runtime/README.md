@@ -78,7 +78,7 @@ React からは [`ambit-character-react`](../react/) の `AmbitCharacter` を使
 | 場所 | 中身 |
 |---|---|
 | `crates/ambit-core` | 1 体が「いまどうあるか」を決める。活動状態と Behavior、55 動作の曲線と Pose の合成、表情、Profile と Interaction の反応、GLB の解析、パーツ・色・顔の形、小物の装着と揺れ。GPU にも OS にも依存しない |
-| `crates/ambit-render` | その状態を wgpu で描く。シェーダーは `character.wgsl` の 1 つだけで、Web とデスクトップで同じものを使う |
+| `crates/ambit-render` | その状態を wgpu で描く。シェーダーは `character.wgsl`（キャラクター）と `shadow.wgsl`（影）で、Web とデスクトップで同じものを使う |
 | `crates/ambit-web` | 上の 2 つを TypeScript から呼ぶ Wasm。WebGPU 版と WebGL2 版の 2 つを作る |
 | `crates/ambit-native` | ブラウザ以外のアプリから呼ぶ C の関数。パッケージの読み込みと複数の個体を含む（[C ライブラリ](native/README.md)） |
 | `crates/build-web` | `npm run build:wasm` の中身 |

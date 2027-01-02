@@ -2,10 +2,11 @@ import { Check, NAME, isRecord } from './check.js'
 import {
   ACTIVITIES, CharacterError, MOTIONS, POSTURES,
   type AccessoryEquipOptions, type Activity, type AnimationAction, type AnimationGroup, type AnimationName,
-  type AttachmentDynamics, type AttachmentTransition, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
+  type AttachmentDynamics, type BehaviorAccessory, type BehaviorController, type BehaviorDefinition, type BehaviorPatch,
   type FollowMode, type IdleBehavior, type Transform, type WeightedAnimationAction,
 } from './types.js'
 import { encodeDynamics, parseDynamics } from './dynamics.js'
+import { EQUIP_KEYS, FOLLOW, TRANSITIONS, encodeTransform, mergeTransforms, parseTransform } from './equip.js'
 import { encodeMaterials, parseMaterials } from './materials.js'
 import type { Runtime } from './wasm.js'
 
@@ -19,10 +20,6 @@ const MAX_SLOTS = 16
 const MAX_INTERVAL = 600000
 
 const check: Check = new Check('INVALID_BEHAVIOR')
-
-const FOLLOW: FollowMode[] = ['rigid', 'deform']
-const TRANSITIONS: AttachmentTransition[] = ['instant', 'pop', 'scale']
-const EQUIP_KEYS = ['asset', 'anchor', 'transform', 'followMode', 'transition', 'visible', 'materials', 'dynamics'] as const
 
 export interface AssetDefaults {
   handle: number
@@ -60,15 +57,8 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
   else if (!isRecord(value)) check.fail(`${where} must be an asset ID, equip options or null`)
   const o = check.record(value, where, EQUIP_KEYS)
   const kept: AccessoryEquipOptions = { asset: check.text(o.asset, `${where}.asset`) }
-  const transform: Transform = {}
   if (o.anchor !== undefined) kept.anchor = check.text(o.anchor, `${where}.anchor`)
-  if (o.transform !== undefined) {
-    const t = check.record(o.transform, `${where}.transform`, ['position', 'rotation', 'scale'])
-    if (t.position !== undefined) transform.position = check.vector(t.position, `${where}.transform.position`)
-    if (t.rotation !== undefined) transform.rotation = check.quaternion(t.rotation, `${where}.transform.rotation`)
-    if (t.scale !== undefined) transform.scale = check.vector(t.scale, `${where}.transform.scale`, 0, 100, true)
-    kept.transform = transform
-  }
+  if (o.transform !== undefined) kept.transform = parseTransform(o.transform, `${where}.transform`, check)
   if (o.followMode !== undefined) kept.followMode = check.oneOf(o.followMode, `${where}.followMode`, FOLLOW)
   if (o.transition !== undefined) kept.transition = check.oneOf(o.transition, `${where}.transition`, TRANSITIONS)
   if (o.visible !== undefined) kept.visible = check.boolean(o.visible, `${where}.visible`)
@@ -79,13 +69,12 @@ function parseSlot(value: unknown, where: string, assets: AssetLookup): { kept: 
   if (kept.visible === false) return { kept: result, spec: null }
   const anchor = kept.anchor ?? defaults.anchor
   if (!anchor) check.fail(`${where}: asset ${kept.asset} has no anchor`)
-  const t = { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], ...defaults.transform, ...transform }
   return {
     kept: result,
     spec: {
       handle: defaults.handle,
       anchor,
-      transform: [...t.position, ...t.rotation, ...t.scale],
+      transform: encodeTransform(mergeTransforms(defaults.transform, kept.transform)),
       follow: FOLLOW.indexOf(kept.followMode ?? defaults.followMode ?? 'rigid'),
       transition: TRANSITIONS.indexOf(kept.transition ?? 'scale'),
       dynamics: encodeDynamics(kept.dynamics === undefined ? defaults.dynamics : kept.dynamics),

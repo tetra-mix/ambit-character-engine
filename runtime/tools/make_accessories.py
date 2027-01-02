@@ -62,6 +62,15 @@ def cylinder(cx, cy, cz, radius, height, axis="y", segments=48):
     return pos, nrm, idx
 
 
+def save(path, gltf, binary):
+    text = json.dumps(gltf, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(binary)))
+        f.write(struct.pack("<I4s", len(text), b"JSON") + text)
+        f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+
 def write(path, parts):
     binary = b""
     views, accessors, meshes, nodes, materials = [], [], [], [], []
@@ -107,12 +116,7 @@ def write(path, parts):
         "buffers": [{"byteLength": len(binary)}],
         "bufferViews": views, "accessors": accessors,
     }
-    text = json.dumps(gltf, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(binary)))
-        f.write(struct.pack("<I4s", len(text), b"JSON") + text)
-        f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+    save(path, gltf, binary)
 
 
 def glasses(frame_color, lens_color, tube):

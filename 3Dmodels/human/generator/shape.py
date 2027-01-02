@@ -37,28 +37,6 @@ def head():
     return m.vertices / UNIT, m.faces
 
 
-def cube_sphere(n):
-    """A sphere without poles: n x n quads on each side of a cube."""
-    t = np.tan(np.linspace(-1, 1, n + 1) * np.pi / 4)
-    verts, faces = [], []
-    a, b = np.meshgrid(t, t, indexing="ij")
-    one = np.ones_like(a)
-    for axis in range(3):
-        for sign in (1, -1):
-            c = [None] * 3
-            c[axis], c[(axis + 1) % 3], c[(axis + 2) % 3] = sign * one, a, b * sign
-            base = sum(map(len, verts))
-            verts.append(np.stack(c, -1).reshape(-1, 3))
-            i = (np.arange(n)[:, None] * (n + 1) + np.arange(n)).ravel() + base
-            quads = np.stack([i, i + n + 1, i + n + 2, i, i + n + 2, i + 1], -1)
-            faces.append(quads.reshape(-1, 3))
-    v = np.concatenate(verts)
-    v /= np.linalg.norm(v, axis=1, keepdims=True)
-    key, index = np.unique(v.round(6), axis=0, return_inverse=True)
-    f = index.reshape(-1)[np.concatenate(faces)]
-    return key / np.linalg.norm(key, axis=1, keepdims=True), f
-
-
 def _front():
     p = HEAD[0][HEAD[0][:, 2] > 0.2]
     g = np.linspace(-0.98, 0.98, 141)

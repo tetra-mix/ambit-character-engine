@@ -28,7 +28,7 @@ GLB に入っているアニメーションは再生しません。三角形の�
 
 ## 確かめる
 
-まず、[検証コマンド](../../reference/validate/)でファイルを調べます。
+まず、[検証コマンド](../validate/)でファイルを調べます。
 
 ```sh
 node ambit-character-engine/runtime/bin/validate.mjs character.json

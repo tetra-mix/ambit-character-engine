@@ -76,7 +76,7 @@ description: accessory.json と part.json の書き方です。
 
 ## 確かめる
 
-[検証コマンド](../../reference/validate/)に `--against` を付けると、キャラクターに合うかどうかも調べられます。
+[検証コマンド](../validate/)に `--against` を付けると、キャラクターに合うかどうかも調べられます。
 
 ```sh
 node ambit-character-engine/runtime/bin/validate.mjs accessory.json --against character.json

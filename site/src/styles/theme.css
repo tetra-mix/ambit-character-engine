@@ -36,6 +36,11 @@ h1#_top { letter-spacing: -0.01em; }
 .sl-markdown-content :is(th, td) { vertical-align: top; }
 .sl-markdown-content td:first-child code { white-space: nowrap; }
 .sl-markdown-content code:not(:where(pre *)) { border-radius: 6px; }
+table.api { display: table; width: 100%; }
+table.api td:first-child { white-space: nowrap; }
+table.api small { display: block; color: var(--sl-color-gray-3); font-size: 0.75rem; }
+table.api td:nth-child(2):not(:last-child) code { white-space: normal; overflow-wrap: break-word; }
+table.api code a { color: inherit; }
 .site-title { color: var(--sl-color-white); }
 .sidebar-pane { border: 0 !important; }
 .content-panel + .content-panel { border: 0; padding-top: 0; }

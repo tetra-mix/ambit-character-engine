@@ -1,0 +1,113 @@
+---
+title: character.behaviors
+description: 仕草を変える BehaviorController のメソッドと型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+import Alias from '../../../components/api/Alias.astro'
+
+状態ごとの動き方を変えます。使い方は[仕草](../../guides/behaviors/)のページにあります。
+
+存在しない状態の名前を渡すと、どのメソッドも `TypeError` になります。
+
+## メソッド
+
+### override()
+
+<Method of="BehaviorController.override" args={{ activity: '変える状態です。', definition: '新しい定義です。項目は [BehaviorDefinition](#behaviordefinition) にあります。' }}
+  throws={{ INVALID_BEHAVIOR: '定義に問題があるときです。', UNKNOWN_ASSET: '`preload` していない小物を書いたときです。' }}>
+
+定義をまるごと置き換えます。書かなかった項目は「なし」になります。
+
+</Method>
+
+### patch()
+
+<Method of="BehaviorController.patch" args={{ activity: '変える状態です。', patch: '変える項目だけを書きます。項目は [BehaviorPatch](#behaviorpatch) にあります。' }}
+  throws={{ INVALID_BEHAVIOR: '定義に問題があるときです。', UNKNOWN_ASSET: '`preload` していない小物を書いたときです。' }}>
+
+いまの定義の一部だけを変えます。`accessories` は、書いたスロットだけを変えます。
+
+</Method>
+
+### get()
+
+<Method of="BehaviorController.get" args={{ activity: '調べる状態です。' }} returns="いまの定義です。" />
+
+### getDefault()
+
+<Method of="BehaviorController.getDefault" args={{ activity: '調べる状態です。' }} returns="既定の定義です。" />
+
+### reset()
+
+<Method of="BehaviorController.reset" args={{ activity: '戻す状態です。' }}>
+
+1 つの状態を、既定の定義に戻します。
+
+</Method>
+
+### resetAll()
+
+<Method of="BehaviorController.resetAll">
+
+すべての状態を、既定の定義に戻します。
+
+</Method>
+
+## 型
+
+### BehaviorDefinition
+
+<Fields of="BehaviorDefinition" about={{
+  posture: '姿勢です。既定は `"neutral"` です。', onEnter: '状態に入ったときの動作です。', idle: '続いている間、くり返す動作です。', onExit: '状態から出るときの動作です。',
+  accessories: 'その状態の間だけ付ける小物です。キーはスロットで、16 個まで書けます。',
+}} />
+
+### BehaviorPatch
+
+<Fields of="BehaviorPatch" about={{
+  posture: '姿勢です。', onEnter: '状態に入ったときの動作です。`null` でなくします。', idle: '続いている間の動作です。`null` でなくします。', onExit: '状態から出るときの動作です。`null` でなくします。',
+  accessories: 'その状態の間だけ付ける小物です。',
+}} />
+
+### BehaviorAccessory
+
+<Alias of="BehaviorAccessory" />
+
+小物の ID か、付け方です。`null` を書くと、そのスロットの小物を、その状態の間だけ外します。
+
+### Posture
+
+<Values of="Posture" about={{ neutral: 'ふつう', bowed: '軽く前かがみ', attentive: '顔を上げる', drowsy: '眠そう', tired: '疲れ気味' }} />
+
+### AnimationGroup
+
+<Fields of="AnimationGroup" about={{
+  mode: '`"sequence"` は順番に、`"parallel"` は同時に見せます。同時に見せられるのは、動かす場所が重ならない動作だけです。', animations: '動作です。1〜8 個です。', mirror: '`true` にすると、左右を逆にします。既定は `false` です。',
+}} />
+
+### AnimationAction
+
+<Fields of="AnimationAction" about={{ animation: '動作の名前です。', speed: '速さです。0.25〜3 で、既定は 1 です。', intensity: '動きの大きさです。0〜1 で、既定は 1 です。' }} />
+
+### AnimationName
+
+<Alias of="AnimationName" />
+
+`Breathe` と `Float` を除いた動作の名前です。
+
+### IdleBehavior
+
+<Fields of="IdleBehavior" about={{
+  selection: '`"random"` は選んで、`"sequence"` は順番に見せます。', interval: '次の動作までの間隔の、最小と最大です。単位はミリ秒で、0〜600,000 です。', animations: '動作です。1〜32 個です。',
+  mirror: '左右を逆にするかどうかです。`"none"` は逆にせず、`"random"` はときどき、`"alternate"` は 1 回おきに逆にします。既定は `"random"` です。', avoidRepeat: '`true` にすると、同じ動作を続けて選びません。既定は `false` です。',
+}} />
+
+### WeightedAnimationAction
+
+<Fields of="WeightedAnimationAction" about={{
+  animation: '動作の名前です。', speed: '速さです。0.25〜3 で、既定は 1 です。', intensity: '動きの大きさです。0〜1 で、既定は 1 です。', weight: '選ばれやすさです。0 より大きく 1,000 以下で、既定は 1 です。',
+}} />

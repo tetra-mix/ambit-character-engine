@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import { ACTIVITIES } from '../src/data/activities.ts'
 import { MOTION_GROUPS } from '../src/data/motions.ts'
+import { cFunctions, exported, members } from '../src/api/api.ts'
+import { CLASSES, PAGES } from '../src/api/pages.ts'
 import { codeOf } from '../src/demos/code.ts'
 import { brief } from '../src/demos/look.ts'
 
@@ -92,6 +94,20 @@ const tests = {
     }
     assert.deepEqual(broken, [])
   },
+  async 'the reference tells about everything that is exported'() {
+    const headings = async page => new Set([...(await readFile(join(dist, `reference/${page}/index.html`), 'utf8')).matchAll(/<h[1-6][^>]* id="([^"]+)"/g)].map(match => match[1]))
+    const lost = exported().filter(name => !Object.values(PAGES).flat().includes(name))
+    for (const [page, names] of Object.entries(PAGES)) {
+      const there = await headings(page)
+      const wanted = names.flatMap(name => [...(CLASSES.includes(name) ? members(name) : [name])])
+      lost.push(...wanted.filter(name => !there.has(name.toLowerCase())).map(name => `${page}: ${name}`))
+    }
+    for (const [page, header] of [['renderer-h', 'ambit_renderer.h'], ['ambit-h', 'ambit.h']]) {
+      const there = await headings(page)
+      lost.push(...cFunctions(header).filter(name => !there.has(name)))
+    }
+    assert.deepEqual(lost, [])
+  },
   async 'the tables of activities and motions say what the runtime does'() {
     const page = await open('404.html')
     const real = await page.evaluate(async names => {
@@ -140,7 +156,7 @@ const tests = {
   },
   async 'nothing is wider than a phone'() {
     const page = await open('', { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    for (const path of ['', 'playground/', 'start/', 'guides/motions/', 'guides/appearance/', 'reference/character/']) {
+    for (const path of ['', 'playground/', 'start/', 'guides/motions/', 'guides/appearance/', 'reference/character/', 'reference/renderer-h/']) {
       await page.goto(origin + BASE + path)
       const [width, view] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
       assert.ok(width <= view, `${path || 'the front page'} is ${width} px wide`)

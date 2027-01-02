@@ -1,0 +1,20 @@
+---
+// The values that a type or a C enum allows.
+import { cNumber, values } from '../../api/api'
+import { complete, inline } from '../../api/text'
+
+interface Props { of: string; about: Record<string, string> }
+const { of, about } = Astro.props
+const names = values(of)
+complete(of, names, about)
+const c = /^(ANR|AMBIT)_/.test(of)
+---
+
+<table class="api">
+  <thead><tr><th>{c ? '名前' : '値'}</th>{c && <th>数</th>}<th>意味</th></tr></thead>
+  <tbody>
+    {names.map(name => (
+      <tr><td><code>{c ? name : `"${name}"`}</code></td>{c && <td>{cNumber(name)}</td>}<td><Fragment set:html={inline(about[name])} /></td></tr>
+    ))}
+  </tbody>
+</table>

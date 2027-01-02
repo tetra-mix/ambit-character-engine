@@ -1,0 +1,44 @@
+---
+title: 概要
+description: Ambit の API の入口と、ページの一覧です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+
+型の定義から作った API の一覧です。使い方は[ガイド](../../guides/activities/)にあります。
+
+## 入口
+
+| 書き方 | 使えるもの |
+|---|---|
+| `import { … } from "ambit-character"` | `Character`、`createCharacterSession`、`listParts`、`validateAsset`、`CharacterError` と、すべての型 |
+| `import { … } from "ambit-character/web-component"` | `defineAmbitCharacter`、`AmbitCharacterElement` |
+| `import { … } from "ambit-character-react"` | `AmbitCharacter`、`AmbitCharacterProps` |
+| `#include <ambit_renderer.h>` | C の描画ライブラリ |
+| `#include <ambit.h>` | C の姿勢計算ライブラリ |
+
+## ページ
+
+| ページ | 内容 |
+|---|---|
+| [Character](../character/) | キャラクターを作る、動かす、止める |
+| [character.appearance](../appearance/) | パーツ、色、顔の形を変える |
+| [character.accessories](../accessories/) | 小物を付ける |
+| [character.behaviors](../behaviors/) | 状態ごとの仕草を変える |
+| [character.interactions](../interactions/) | 触ったときの反応を変える |
+| [CharacterSession](../session/) | 設定をまとめて渡し、差分だけを反映する |
+| [AmbitCharacter](../react/) | React のコンポーネント |
+| [`<ambit-character>`](../web-component/) | HTML の要素 |
+| [通知とエラー](../errors/) | `on` に届く通知と、エラーのコード |
+| [validateAsset](../validate/) | ファイルを検査する |
+| [CharacterConfig](../config/) | モデルの設定と、座標の型 |
+| [ambit_renderer.h](../renderer-h/) | C で読み込んで描く |
+| [ambit.h](../ambit-h/) | C で姿勢を計算する |
+
+## 共通の決まり
+
+- `TypeError` は、存在しない名前や、型の違う値を渡したときに起きます。
+- `RangeError` は、範囲の外の数を渡したときに起きます。
+- `CharacterError` は、ファイルや定義に問題があるときに起きます。理由は `code` に入ります。コードの意味は[通知とエラー](../errors/#errorcode)にあります。
+- `destroy()` の後に `Character` のメソッドを呼ぶと、`InvalidStateError` という名前の `DOMException` が起きます。
+- エラーが起きたときは、呼ぶ前の状態が残ります。

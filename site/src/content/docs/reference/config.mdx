@@ -1,0 +1,47 @@
+---
+title: CharacterConfig
+description: モデルの設定と、座標の型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Fields from '../../../components/api/Fields.astro'
+import Alias from '../../../components/api/Alias.astro'
+
+`character.json` の `config` と、`Character.create` の `config` に書く内容です。書き方の例は [character.json](../../models/package/) のページにあります。
+
+### CharacterConfig
+
+<Fields of="CharacterConfig" about={{
+  version: '形式の版です。新しく作るときは 5 と書きます。', expressions: '表情と、モデルの変形の対応です。眉は 3 から、自分で名付けた表情は 5 から使えます。名付けられるのは 28 個までです。',
+  overrideBlink: '目の形を変える表情の名前です。その間は、まばたきを弱めます。5 から使えます。',
+  motion: '`jumpHeight` は跳ねる高さで、0〜0.3、既定は 0.15 です。`tiltDegrees` は傾く角度で、0〜30、既定は 16 です。',
+  anchors: '小物を付ける点です。32 個までで、2 から使えます。', profile: '動きの速さや、仕草の多さの既定値です。3 から使えます。',
+  measurements: '小物を合わせるための寸法です。モデルの高さに対する比で、0 より大きく 4 以下です。32 個までで、4 から使えます。',
+  accessoryOverrides: '小物の ID ごとの調整です。64 個までで、4 から使えます。ここの `position` は、モデルの高さに対する比で、-1〜1 です。',
+}} />
+
+### Binding
+
+<Fields of="Binding" about={{ node: 'GLB のノードの名前です。', target: 'モーフターゲットの名前です。' }} />
+
+### AnchorDefinition
+
+`node` と `position` の、少なくとも一方が必要です。
+
+<Fields of="AnchorDefinition" about={{ node: '基準にする GLB のノードです。省くと、シーンの原点が基準になります。', position: '位置です。単位は GLB と同じです。既定は `[0, 0, 0]` です。', rotation: '回転です。既定は `[0, 0, 0, 1]` です。' }} />
+
+### Transform
+
+<Fields of="Transform" about={{ position: '位置です。単位は、小物の GLB と同じです。既定は `[0, 0, 0]` です。', rotation: '回転です。既定は `[0, 0, 0, 1]` です。', scale: '倍率です。0 より大きく 100 以下で、既定は `[1, 1, 1]` です。' }} />
+
+### Vector3
+
+<Alias of="Vector3" />
+
+x、y、z の順です。上が +Y、正面が +Z です。
+
+### Quaternion
+
+<Alias of="Quaternion" />
+
+四元数です。x、y、z、w の順です。長さは自動で 1 にします。

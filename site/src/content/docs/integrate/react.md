@@ -54,11 +54,11 @@ export default defineConfig({
 | `fps`・`paused` | 1 秒に描く回数の上限（30 か 60）と、止めるかどうか |
 | `onReady` | 最初の props がすべて反映された後に、1 回だけ呼ばれる |
 | `onError` | 読み込みや設定に失敗したときに呼ばれる |
-| `onEvent` | 動作の始まりや終わり、クリックなどの[通知](../../reference/character/#通知)を受け取る |
+| `onEvent` | 動作の始まりや終わり、クリックなどの[通知](../../reference/errors/#runtimeevent)を受け取る |
 | `onStateChange` | 読み込み中、準備完了などの状態が変わるたびに呼ばれる |
 | `onClick`・`className`・`style`・`aria-label` | canvas にそのまま渡す |
 
-props を渡さなくなると、その項目は既定に戻ります。`package` の代わりに、`model` と `config` を渡すこともできます。
+props を渡さなくなると、その項目は既定に戻ります。`package` の代わりに、`model` と `config` を渡すこともできます。すべての props の型は、[リファレンス](../../reference/react/)にあります。
 
 ## 小物を付ける
 

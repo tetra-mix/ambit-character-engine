@@ -1,0 +1,23 @@
+---
+// A function or a method: how it is called, what it takes, what it gives back and how it fails. The text comes from the page.
+import { Code } from '@astrojs/starlight/components'
+import { entry } from '../../api/api'
+import { complete, inline } from '../../api/text'
+import Rows from './Rows.astro'
+
+interface Props { of: string; args?: Record<string, string>; returns?: string; throws?: Record<string, string> }
+const { of, args = {}, returns, throws } = Astro.props
+const { code, lang, params } = entry(of)
+complete(of, params.map(p => p.name), args)
+---
+
+<Code code={code} lang={lang} frame="none" />
+<slot />
+{params.length > 0 && <Rows title="引数" params={params} about={args} />}
+{returns && <p><strong>戻り値</strong>: <Fragment set:html={inline(returns)} /></p>}
+{throws && (
+  <table class="api">
+    <thead><tr><th>エラー</th><th>起きるとき</th></tr></thead>
+    <tbody>{Object.entries(throws).map(([name, when]) => <tr><td><code>{name}</code></td><td><Fragment set:html={inline(when)} /></td></tr>)}</tbody>
+  </table>
+)}

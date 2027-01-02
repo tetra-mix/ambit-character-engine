@@ -35,13 +35,6 @@ npx --no-install ambit-character-validate character.json
 | 1 | エラーあり |
 | 2 | 調べられなかった。コマンドの書き方やファイルの場所を見直す |
 
-## ブラウザで調べる
+ブラウザの中で調べるときは、[`validateAsset`](../../reference/validate/) を使います。
 
-```ts
-import { validateAsset } from "ambit-character"
-
-const { issues } = await validateAsset("/characters/my-character/character.json")
-for (const { severity, code, message } of issues) console.log(severity, code, message)
-```
-
-コードの意味は[エラーと警告](../errors/)のページにあります。
+コードの意味は[通知とエラー](../../reference/errors/)のページにあります。

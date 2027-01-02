@@ -1,0 +1,51 @@
+---
+title: character.interactions
+description: 触ったときの反応を変える InteractionController のメソッドと型です。
+tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 }
+---
+
+import Method from '../../../components/api/Method.astro'
+import Fields from '../../../components/api/Fields.astro'
+import Values from '../../../components/api/Values.astro'
+
+クリックやドラッグへの反応を変えます。最初は無効です。使い方は[触ったときの反応](../../guides/interactions/)のページにあります。
+
+## メソッド
+
+### configure()
+
+<Method of="InteractionController.configure" args={{ config: '変える項目だけを書きます。項目は [InteractionConfig](#interactionconfig) にあります。' }}
+  throws={{ TypeError: '存在しない項目を渡したときです。', INVALID_BEHAVIOR: '`actions` の動作に問題があるときです。' }} />
+
+### get()
+
+<Method of="InteractionController.get" returns="いまの設定です。" />
+
+### reset()
+
+<Method of="InteractionController.reset">
+
+既定に戻し、無効にします。
+
+</Method>
+
+## 型
+
+### InteractionConfig
+
+<Fields of="InteractionConfig" about={{
+  enabled: '反応と通知を有効にします。既定は `false` です。', actions: '操作ごとの動作です。`null` を書くと、その操作に反応しません。通知は届きます。',
+  followPointer: 'ポインターのほうを向きます。既定は `false` です。', drag: 'ドラッグした向きに傾きます。既定は `false` です。有効にすると、canvas の上では指でページをスクロールできません。',
+}} />
+
+### InteractionSettings
+
+<Fields of="InteractionSettings" about={{ enabled: '有効かどうかです。', actions: 'すべての操作の動作です。', followPointer: 'ポインターのほうを向くかどうかです。', drag: 'ドラッグで傾くかどうかです。' }} />
+
+### Interaction
+
+<Values of="Interaction" about={{
+  click: 'クリックです。既定の反応は `LittleHop` です。`doubleClick` にも反応があるときは、0.3 秒待ってから反応します。', doubleClick: 'ダブルクリックです。既定の反応は `DoubleBlink` です。',
+  pointerEnter: 'マウスやペンが canvas に入ったときです。既定の反応は `CuriousTilt` です。', pointerLeave: 'マウスやペンが canvas から出たときです。既定の反応はありません。',
+  longPress: '0.5 秒押し続けたときです。既定の反応は `EyesClosed` です。', dragStart: '`drag` が有効で、8 px 以上動かしたときです。既定の反応はありません。', dragEnd: 'ドラッグを終えたときです。既定の反応はありません。',
+}} />

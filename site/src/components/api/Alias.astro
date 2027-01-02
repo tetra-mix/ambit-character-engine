@@ -1,0 +1,7 @@
+---
+import { Code } from '@astrojs/starlight/components'
+import { alias } from '../../api/api'
+const { of } = Astro.props as { of: string }
+---
+
+<Code code={alias(of)} lang="ts" frame="none" />

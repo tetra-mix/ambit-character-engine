@@ -14,7 +14,7 @@ export default defineConfig({
     models(),
     starlight({
       title: 'Ambit',
-      description: 'アプリの状態に合わせて動く 3D キャラクター',
+      description: 'アプリの状態に合わせて、キャラクターを動かすライブラリです。',
       logo: { src: './src/ambit.svg', alt: '' },
       locales: { root: { label: '日本語', lang: 'ja' } },
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
@@ -39,15 +39,19 @@ export default defineConfig({
         {
           label: 'ガイド',
           items: [
-            'guides/activities', 'guides/motions', 'guides/expressions', 'guides/appearance', 'guides/accessories',
+            'guides/activities', 'guides/motions', 'guides/motion-list', 'guides/expressions', 'guides/appearance', 'guides/accessories',
             'guides/interactions', 'guides/behaviors', 'guides/profile', 'guides/lifecycle',
           ],
         },
         { label: 'アプリに組み込む', items: ['integrate/react', 'integrate/web-component', 'integrate/session', 'integrate/native'] },
-        { label: 'キャラクターを作る', items: ['models/package', 'models/create', 'models/parts'] },
+        { label: 'キャラクターを作る', items: ['models/package', 'models/create', 'models/parts', 'models/validate', 'models/limits'] },
         {
           label: 'リファレンス',
-          items: ['reference/character', 'reference/motions', 'reference/config', 'reference/errors', 'reference/validate'],
+          items: [
+            'reference/overview', 'reference/character', 'reference/appearance', 'reference/accessories', 'reference/behaviors', 'reference/interactions',
+            'reference/session', 'reference/react', 'reference/web-component', 'reference/errors', 'reference/validate', 'reference/config',
+            'reference/renderer-h', 'reference/ambit-h',
+          ],
         },
       ],
     }),

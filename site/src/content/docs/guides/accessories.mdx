@@ -1,11 +1,11 @@
 ---
 title: 小物
-description: 帽子、メガネ、マフラー。頭の大きさに合わせて付きます。
+description: 帽子、メガネ、マフラーなどを付ける方法です。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-帽子、メガネ、マフラー。頭の大きさに合わせて付き、動きにもついてきます。
+帽子、メガネ、マフラーなどを付けられます。大きさは、キャラクターの頭に合わせて自動で決まります。
 
 <Demo name="accessories" label="選んだ小物を付けたキャラクター" layout="beside" />
 
@@ -18,7 +18,7 @@ await character.accessories.equip("headwear", { asset: "hat", transition: "pop" 
 character.accessories.unequip("headwear")
 ```
 
-1 つのスロットに 1 つ。次を付けると入れ替わります。
+付ける場所をスロットと呼びます。1 つのスロットに付けられる小物は 1 つです。別の小物を付けると入れ替わります。
 
 | スロット | 用意してある小物 |
 |---|---|
@@ -26,7 +26,7 @@ character.accessories.unequip("headwear")
 | `eyewear` | `glasses`、`sunglasses`、`round-glasses`、`square-glasses`、`soft-sunglasses`、`star-glasses` |
 | `neckwear` | `scarf`、`bow-tie`、`bell` |
 
-`hat`、`headphones`、`glasses`、`sunglasses` は Soft Boy に、ほかの 19 個は human-v1 に合わせて作ってあります。
+`hat`、`headphones`、`glasses`、`sunglasses` は Soft Boy に、ほかの 19 個は human-v1 に合わせて作られています。
 
 ## 色と付き方
 
@@ -46,15 +46,15 @@ character.accessories.setVisible(id, false)
 | `transition` | `instant`（すぐに。既定）、`pop`（はずんで）、`scale`（大きくなりながら） |
 | `materials` | 色（`color`）と透け具合（`opacity`、0〜1） |
 | `transform` | 位置、回転、大きさの微調整 |
-| `anchor` | 付ける点。ふつうは書かない |
+| `anchor` | 付ける点。ふつうは指定しなくてよい |
 | `dynamics` | [揺れ](#揺らす) |
-| `visible` | `false` で隠す |
+| `visible` | `false` にすると、付けたまま隠す |
 
-`materials` の名前は[小物の一覧](https://github.com/tetra-mix/ambit-character-engine/blob/main/3Dmodels/accessories/README.md)に。human-v1 用の小物は `Main` がおもな色です。
+`materials` に書く名前は、[小物の一覧](https://github.com/tetra-mix/ambit-character-engine/blob/main/3Dmodels/accessories/README.md)にあります。human-v1 用の小物では、`Main` がおもな色です。
 
 ## 揺らす
 
-少し遅れて揺れます。`{}` なら、おまかせ。
+`dynamics` を指定すると、キャラクターの動きに少し遅れて揺れます。`{}` を渡すと、既定の揺れ方になります。
 
 ```ts
 await character.accessories.equip("headwear", {
@@ -71,13 +71,13 @@ await character.accessories.equip("headwear", {
 
 ## 状態ごとに付ける
 
-検索中だけメガネ、もできます。[仕草](../behaviors/)へ。
+検索中だけメガネをかける、といったこともできます。方法は[仕草](../behaviors/)のページにあります。
 
-## 合うか調べる
+## 付けられるか調べる
 
 ```ts
 const { status, missingAnchors } = character.accessories.checkCompatibility("hat")
 if (status === "incompatible") console.log("付ける点がありません:", missingAnchors)
 ```
 
-`requires-adjustment` は、付くけれど大きさがずれるかもしれない、という印です。
+`status` が `requires-adjustment` のときは、付けられますが、大きさがずれることがあります。

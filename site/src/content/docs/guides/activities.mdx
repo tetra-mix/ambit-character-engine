@@ -1,20 +1,20 @@
 ---
 title: 状態
-description: いましていることを伝えると、それらしく動きます。
+description: setActivity で伝えられる状態と、それぞれの動きです。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
 import { ACTIVITIES } from '../../../data/activities'
 
-いましていることを `setActivity` に渡します。次に変えるまで続きます。
+アプリの状態を `setActivity` で伝えると、キャラクターがそれに合った動きをします。動きは、次に状態を変えるまで続きます。
 
 <Demo name="activities" label="選んだ状態に合わせて動くキャラクター" />
 
-## 一覧
+## 状態の一覧
 
 <table>
-  <thead><tr><th>名前</th><th>こんなとき</th><th>はじめに</th><th>そのあと</th></tr></thead>
+  <thead><tr><th>名前</th><th>使うとき</th><th>最初の動作</th><th>続いている間の動作</th></tr></thead>
   <tbody>
     {ACTIVITIES.map(({ name, means, enter, idle, seconds }) => (
       <tr>
@@ -27,7 +27,7 @@ import { ACTIVITIES } from '../../../data/activities'
   </tbody>
 </table>
 
-どんな動きかは[動作の一覧](../../reference/motions/)に。
+それぞれの動作の説明は、[動作の一覧](../../reference/motions/)にあります。
 
 ## チャットで使う
 
@@ -47,15 +47,15 @@ async function reply(stream: AsyncIterable<string>, show: (text: string) => void
 }
 ```
 
-同じ状態を何度渡しても、動きは途切れません。落ち着かせるときは `None` に。
+同じ状態を続けて渡しても、動きは最初からやり直しになりません。何もしていない状態に戻すには、`None` を渡します。
 
-動くものは [Ambit Chat](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/chat) にあります。
+チャットの画面に組み込んだ例は、[Ambit Chat](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/chat) にあります。
 
 ## 仕草を止める
 
 ```ts
 character.setGestures(false)
-character.play("SlowNod") // これは動く
+character.play("SlowNod") // play で呼んだ動作は動く
 ```
 
-呼吸、まばたき、姿勢は残ります。
+自動の仕草だけが止まります。呼吸、まばたき、姿勢の変化は続きます。

@@ -1,24 +1,24 @@
 ---
 title: 表情
-description: 笑顔、ジト目、あくび。次に変えるまで、その顔のまま。
+description: 笑顔や眠そうな顔などの表情を変える方法です。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-笑顔、ジト目、あくび。次に変えるまで、その顔のままです。
+`setExpression` で表情を変えます。表情は、次に変えるまで続きます。
 
 <Demo name="expressions" label="選んだ表情をするキャラクター" />
 
 ```ts
 human.setExpression("smile", 0.8)
-human.setExpression("smile", null) // 戻す
+human.setExpression("smile", null) // 元に戻す
 ```
 
-強さは 0〜1。その表情がないキャラクターでは `false` が返ります。
+2 つ目の値は表情の強さで、0〜1 です。キャラクターにその表情がないときは、`false` を返します。
 
-## 名前
+## 表情の名前
 
-human-v1 には 14 種類。ほかに、どのキャラクターにも共通の名前が 4 つあります。左右は本人から見た向きです。
+human-v1 には 14 種類の表情があります。これとは別に、すべてのキャラクターに共通の名前が 4 つあります。左右は、キャラクターから見た向きです。
 
 | 名前 | 1 のとき |
 |---|---|
@@ -30,11 +30,11 @@ human.getExpressions()    // 共通の 4 つのうち、使えるもの
 human.getOwnExpressions() // ["smile", "surprise", "worry", …]
 ```
 
-Soft Boy は `blinkLeft` と `blinkRight` だけです。
+Soft Boy で使えるのは、`blinkLeft` と `blinkRight` だけです。
 
-## 重ねる
+## 表情を組み合わせる
 
-- 目の形が変わる表情は 1 つずつ。次に移る前に `null` で戻します。
-- `blush`（照れ）と `munch`（もぐもぐ）は、ほかの表情に重なります。
-- 目の形が変わっている間、まばたきは控えめになります。
-- `blinkLeft` などに値を入れると、目や眉はそこで固定。`null` で、また動きます。
+- 目の形が変わる表情は、同時に使えるのは 1 つです。次の表情に変える前に、前の表情を `null` で戻してください。
+- `blush`（照れ）と `munch`（もぐもぐ）は、ほかの表情と同時に使えます。
+- 目の形が変わる表情の間は、まばたきが小さくなります。
+- `blinkLeft` などの共通の表情に値を入れると、その目や眉は動作では動かなくなります。`null` を渡すと、また動くようになります。

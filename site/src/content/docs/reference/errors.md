@@ -1,9 +1,9 @@
 ---
 title: エラーと警告
-description: コードの意味と、見るところです。
+description: エラーと警告のコードの意味と、確認するところです。
 ---
 
-失敗は `code` つきの `CharacterError` です。知らない状態の名前などは `TypeError` か `RangeError` になります。
+読み込みや設定に失敗すると、`code` の付いた `CharacterError` になります。存在しない状態の名前を渡したときなどは、`TypeError` か `RangeError` になります。
 
 ## エラー
 
@@ -28,11 +28,11 @@ description: コードの意味と、見るところです。
 | `UNKNOWN_PART` | パーツがカタログにない | `catalog` を渡したか |
 | `INCOMPATIBLE_PART` | パーツがキャラクターか場所に合わない | `family` と `slot` |
 
-`CONTEXT_LOST` のほかは、動いていたキャラクターがそのまま残ります。
+`CONTEXT_LOST` 以外のエラーでは、表示中のキャラクターはそのまま残ります。
 
 ## 警告
 
-動きはします。
+警告が出ても、キャラクターは動きます。
 
 | `code` | 意味 |
 |---|---|

@@ -5,7 +5,7 @@ description: play や仕草で使える 55 種類の動作です。
 
 import { MOTION_GROUPS } from '../../../data/motions'
 
-[`play`](../../guides/motions/)、[仕草](../../guides/behaviors/)、[触ったときの反応](../../guides/interactions/)で使う名前です。[動作](../../guides/motions/)のページで動かせます。
+[`play`](../../guides/motions/)、[仕草](../../guides/behaviors/)、[触ったときの反応](../../guides/interactions/)で使える動作の名前です。[動作](../../guides/motions/)のページで、実際の動きを見られます。
 
 {MOTION_GROUPS.map(({ title, motions }) => (
   <>
@@ -21,8 +21,8 @@ import { MOTION_GROUPS } from '../../../data/motions'
   </>
 ))}
 
-- 長さは速さ 1 のとき。
-- `Breathe` と `Float` は `play` だけ。仕草と反応には書けません。
-- 動かす場所が重ならなければ、同時に動きます。
-- 目を動かせないモデルでは、目だけの動作はできません。体と目の動作は体だけ動きます。
-- `RaiseABrow` には眉が要ります。片方でも動きます。
+- 長さは、速さが 1 のときの値です。
+- `Breathe` と `Float` は、`play` でだけ使えます。仕草と反応の定義には使えません。
+- 動かす場所が重ならない動作は、同時に見せられます。
+- 目を動かせないモデルでは、目だけの動作は使えません。体と目を両方動かす動作では、体だけが動きます。
+- `RaiseABrow` は、左右どちらかの眉があるモデルで使えます。

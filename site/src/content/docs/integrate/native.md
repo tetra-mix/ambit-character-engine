@@ -1,20 +1,20 @@
 ---
-title: デスクトップ
-description: C ライブラリで、ブラウザなしに動かします。
+title: デスクトップアプリ
+description: C ライブラリで、デスクトップアプリにキャラクターを表示します。
 ---
 
-C ライブラリで、ブラウザなしに動かします。中身は Web と同じエンジンです。
+デスクトップアプリでは、C のライブラリを使います。Web と同じエンジンで動きます。ヘッダーは 2 つあります。
 
 | ヘッダー | すること | 使うとき |
 |---|---|---|
 | `ambit_renderer.h` | 読み込んで、動かして、窓に描く | 透過した窓にキャラクターを出すアプリなど |
 | `ambit.h` | 姿勢だけを計算する | ゲームエンジンなど、自分で描くとき |
 
-描画は、macOS が Metal、Windows が Direct3D 12、Linux が Vulkan か OpenGL です。
+描画には、macOS では Metal、Windows では Direct3D 12、Linux では Vulkan か OpenGL を使います。
 
 ## ビルド
 
-Rust、CMake 3.24 以上、C コンパイラを使います。ビルド済みの配布はまだありません。
+Rust、CMake 3.24 以上、C コンパイラが必要です。ビルド済みのライブラリは、まだ配布していません。
 
 ```sh
 cmake -S runtime/native -B build -DCMAKE_BUILD_TYPE=Release
@@ -22,7 +22,7 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix <入れる場所>
 ```
 
-アプリの CMake では。
+アプリの CMake には、次のように書きます。
 
 ```cmake
 find_package(ambit REQUIRED)
@@ -53,7 +53,7 @@ anr_destroy(&ctx);
 anr_surface_destroy(&surface);
 ```
 
-`anr_load` の 2 つの数は、キャラクターの番号と読み込みの世代。アプリが決めます。1 つの窓に 8 体まで。
+`anr_load` に渡す 2 つの数は、キャラクターの番号と、読み込みの世代です。どちらもアプリが決めます。1 つのウィンドウに 8 体まで描けます。描く先は、次の関数で作ります。
 
 | 関数 | 描く先 |
 |---|---|
@@ -75,15 +75,15 @@ anr_surface_destroy(&surface);
 
 状態と動作の名前は Web と同じです。
 
-## 守ること
+## 注意すること
 
-- 呼ぶのは、いつも同じスレッドから。macOS ではメインスレッド。
-- 成功は 0（`ANR_OK`）。それ以外の理由は `anr_get_error` に。
-- `ANR_NO_TARGET` なら、次のフレームでもう一度。
-- `ANR_GPU_ERROR` なら、`anr_ctx` と `anr_surface` を作り直します。
+- すべての関数を、同じスレッドから呼んでください。macOS では、メインスレッドから呼びます。
+- 成功すると 0（`ANR_OK`）を返します。失敗した理由は `anr_get_error` で取得できます。
+- `ANR_NO_TARGET` が返ったら、次のフレームでもう一度呼んでください。
+- `ANR_GPU_ERROR` が返ったら、`anr_ctx` と `anr_surface` を作り直してください。
 
-## もっと知る
+## 詳しい資料
 
-- [C ライブラリの説明](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/native/README.md): 全関数、確かめた環境、まだできないこと
-- [examples/native](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/native): 窓なしの `headless`、透過した窓の `overlay-macos` と `overlay-windows`
-- [ambit_renderer.h](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/crates/ambit-native/include/ambit_renderer.h) と [ambit.h](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/crates/ambit-native/include/ambit.h): 関数ごとの約束
+- [C ライブラリの説明](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/native/README.md): すべての関数、確認した環境、まだできないこと
+- [examples/native](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/native): ウィンドウを使わない例と、macOS と Windows の透過ウィンドウに表示する例
+- [ambit_renderer.h](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/crates/ambit-native/include/ambit_renderer.h) と [ambit.h](https://github.com/tetra-mix/ambit-character-engine/blob/main/runtime/crates/ambit-native/include/ambit.h): 関数ごとの説明

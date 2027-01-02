@@ -5,7 +5,7 @@ description: accessory.json と part.json の書き方です。
 
 ## 小物
 
-帽子やメガネは、`accessory.json` と GLB の組です。
+帽子やメガネなどの小物は、`accessory.json` と GLB でできています。
 
 ```json title="accessory.json"
 {
@@ -32,11 +32,11 @@ description: accessory.json と part.json の書き方です。
 | `dynamics` | [揺れ方](../../guides/accessories/#揺らす)の既定値 |
 | `covers` | 覆う場所。髪を押さえる帽子は `["scalp"]` |
 
-`fit`、`dynamics`、`covers` は `packageVersion` 2 から。
+`fit`、`dynamics`、`covers` を使うには、`packageVersion` を 2 にします。
 
 ## パーツ
 
-髪や目は、`part.json` と GLB の組です。human-v1 に髪を足すなら。
+髪や目などのパーツは、`part.json` と GLB でできています。次は、human-v1 に髪を追加する例です。
 
 ```json title="part.json"
 {
@@ -61,11 +61,11 @@ description: accessory.json と part.json の書き方です。
 | `raise` | 王冠などの付ける点を、髪の高さの分だけ上げる |
 | `expressions` | 目や眉など、表情で動くパーツだけに書く。書き方は [`character.json`](../package/#expressions) と同じ |
 
-- 座標はキャラクターと同じ。付けるときに位置は合わせません。
-- 色を変えるなら、Material の名前を `customization.json` に合わせます。髪なら `Hair`。
-- 顔の形についていくよう、同じ名前のモーフターゲット（`FaceWidth` など）を入れます。
+- キャラクターと同じ座標で作ってください。付けるときに、位置の調整はしません。
+- 色を変えられるようにするには、Material の名前を `customization.json` に合わせます。髪の場合は `Hair` です。
+- 顔の形に合わせて動くように、キャラクターと同じ名前のモーフターゲット（`FaceWidth` など）を入れます。
 
-`catalog.json` に足すと使えます。
+作ったパーツは、`catalog.json` に追加すると使えます。
 
 ```json title="catalog.json の一部"
 {
@@ -76,11 +76,11 @@ description: accessory.json と part.json の書き方です。
 
 ## 確かめる
 
-[検証コマンド](../../reference/validate/)で、キャラクターに合うかも分かります。
+[検証コマンド](../../reference/validate/)に `--against` を付けると、キャラクターに合うかどうかも調べられます。
 
 ```sh
 node ambit-character-engine/runtime/bin/validate.mjs accessory.json --against character.json
 node ambit-character-engine/runtime/bin/validate.mjs part.json --against character.json
 ```
 
-AI に頼むなら[パーツの依頼文](https://github.com/tetra-mix/ambit-character-engine/blob/main/generation/PARTS.md)を。
+AI に作ってもらうための[パーツの依頼文](https://github.com/tetra-mix/ambit-character-engine/blob/main/generation/PARTS.md)もあります。

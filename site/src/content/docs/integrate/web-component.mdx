@@ -1,9 +1,9 @@
 ---
 title: HTML
-description: タグを 1 つ置くだけ。フレームワークは要りません。
+description: HTML の要素として使う方法です。
 ---
 
-タグを 1 つ置くだけ。フレームワークは要りません。
+`<ambit-character>` 要素を使うと、フレームワークなしでキャラクターを表示できます。
 
 import Element from '../../../components/Element.astro'
 
@@ -18,7 +18,7 @@ import Element from '../../../components/Element.astro'
 </script>
 ```
 
-Vite などのバンドラーで使います。設定は[はじめる](../../start/)と同じです。
+Vite などのバンドラーが必要です。設定は[はじめる](../../start/)と同じです。
 
 ## 属性
 
@@ -33,7 +33,7 @@ Vite などのバンドラーで使います。設定は[はじめる](../../sta
 
 ## プロパティ
 
-オブジェクトは JavaScript から渡します。`accessories`、`assets`、`appearance`、`behaviors`、`behaviorPatches`、`interactions`、`profile`、`model`、`config` です。
+オブジェクトで渡す設定は、JavaScript のプロパティに入れます。使えるプロパティは、`accessories`、`assets`、`appearance`、`behaviors`、`behaviorPatches`、`interactions`、`profile`、`model`、`config` です。
 
 ```ts
 import type { AmbitCharacterElement } from "ambit-character/web-component"
@@ -44,7 +44,7 @@ element.interactions = { enabled: true, followPointer: true }
 element.play("Wave")
 ```
 
-`element.character` は [Character](../../reference/character/) です。読み込むまでは `null`。
+`element.character` から [Character](../../reference/character/) を使えます。読み込みが終わるまでは `null` です。
 
 ## イベント
 
@@ -61,4 +61,4 @@ document.querySelector("ambit-character")!.addEventListener("ambit-ready", () =>
 })
 ```
 
-ページから外すと片づき、戻すと作り直します。
+要素をページから外すとキャラクターは破棄され、ページに戻すと作り直されます。

@@ -1,17 +1,17 @@
 ---
 title: 見た目
-description: 髪、目、色、顔の形。その場で着せ替えて、JSON で保存できます。
+description: 髪、目、色、顔の形を変えて、保存する方法です。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-髪、目、色、顔の形。その場で変わります。全部のパーツは[試す](../../playground/)で。
+human-v1 は、髪、目、色、顔の形を変えられます。すべてのパーツは[試す](../../playground/)のページで選べます。
 
 <Demo name="appearance" label="選んだ髪、目、色、顔の形になるキャラクター" layout="beside" />
 
-## 変える
+## 見た目を変える
 
-着せ替えができるのは human-v1 のようなキャラクターです。`catalog` も渡します。
+パーツを変えるには、`create` に `catalog` も渡します。
 
 ```ts
 const human = await Character.create({
@@ -25,9 +25,9 @@ human.appearance.setMaterial("hair", { color: "#5a4238" })
 human.appearance.setMorph("faceWidth", 0.3)
 ```
 
-`setPart` に `null` を渡すと外れます。目は外せません。
+`setPart` に `null` を渡すと、そのパーツを外します。目は外せません。
 
-公開フォルダには、`3Dmodels` の `human`、`parts`、`catalog.json` を同じ並びで。読み込むのは、選んだパーツだけです。
+公開フォルダには、`3Dmodels` の中の `human`、`parts`、`catalog.json` を、同じ配置で置いてください。ブラウザが読み込むのは、選んだパーツだけです。
 
 ## 保存して、戻す
 
@@ -39,12 +39,12 @@ const saved = localStorage.getItem("look")
 if (saved) await human.appearance.apply(JSON.parse(saved))
 ```
 
-- 途中で失敗したら、前の見た目のまま。
-- 書いていない項目は既定に戻り、小物は外れます。
-- JSON に URL は入りません。もらった見た目も、カタログの外は読みません。
-- 小物つきの見た目は、先に [`accessories.preload`](../accessories/) を。
+- 読み込みに失敗したときは、前の見た目のまま変わりません。
+- JSON に書いていない項目は既定に戻ります。書いていない小物は外れます。
+- パーツは ID で記録され、URL は入りません。ほかの人から受け取った JSON を使っても、カタログにないファイルは読み込みません。
+- 小物を含む見た目を使うときは、先に [`accessories.preload`](../accessories/) で小物を読み込みます。
 
-## 最初から着せる
+## 最初の見た目を決める
 
 ```ts
 const human = await Character.create({
@@ -61,9 +61,9 @@ const human = await Character.create({
 })
 ```
 
-## 選ぶ画面をつくる
+## 選ぶ画面を作る
 
-変えられる項目は `describe()`、選べるパーツは `listParts` に。
+変えられる項目は `describe()` で、選べるパーツは `listParts` で取得できます。
 
 ```ts
 import { listParts } from "ambit-character"
@@ -77,10 +77,10 @@ for (const [slot, { name }] of Object.entries(custom?.slots ?? {})) {
 }
 ```
 
-回して見せるなら `setView`。保存する見た目には残りません。
+`setView` で、見る向きと大きさを変えられます。保存する見た目には影響しません。
 
 ```ts
 human.setView({ yaw: 30, pitch: 10, zoom: 1.5 })
 ```
 
-JSON だけ欲しいときは [Ambit Creator](https://github.com/tetra-mix/ambit-character-engine/tree/main/creator) が使えます。
+見た目の JSON だけを作りたいときは、[Ambit Creator](https://github.com/tetra-mix/ambit-character-engine/tree/main/creator) を使えます。

@@ -1,6 +1,6 @@
 ---
 title: はじめる
-description: Ambit を入れて、最初のひとりを表示します。
+description: Ambit を入れて、キャラクターを表示する手順です。
 ---
 
 import { Steps } from '@astrojs/starlight/components'
@@ -8,10 +8,10 @@ import Element from '../../components/Element.astro'
 
 <Element />
 
-Vite のアプリに、この子を出します。Node.js 22 以降と [Rust](https://rustup.rs/) を使います。
+Vite で作ったアプリに、上のキャラクターを表示します。Node.js 22 以降と [Rust](https://rustup.rs/) が必要です。
 
 :::note
-npm の `ambit-character` 0.4.0 は古い版です。新しい版が出るまでは、リポジトリからビルドします。
+npm にある `ambit-character` 0.4.0 は古い版です。新しい版を公開するまでは、リポジトリからビルドして使ってください。
 :::
 
 ## 表示する
@@ -51,12 +51,12 @@ npm の `ambit-character` 0.4.0 は古い版です。新しい版が出るまで
    import { defineConfig } from "vite"
 
    export default defineConfig({
-     optimizeDeps: { exclude: ["ambit-character"] }, // 隣の Wasm を見つけるため
-     server: { fs: { allow: [".", "../ambit-character-engine/runtime"] } }, // アプリの外から入れたとき
+     optimizeDeps: { exclude: ["ambit-character"] }, // Wasm のファイルを読み込むために必要
+     server: { fs: { allow: [".", "../ambit-character-engine/runtime"] } }, // アプリの外のフォルダから入れたときに必要
    })
    ```
 
-5. `src/main.ts` を書き換えます。
+5. `src/main.ts` を次の内容に書き換えます。
 
    ```ts title="src/main.ts"
    import { Character } from "ambit-character"
@@ -72,22 +72,22 @@ npm の `ambit-character` 0.4.0 は古い版です。新しい版が出るまで
    character.setActivity("Thinking")
    ```
 
-6. `npm run dev` で開きます。首をかしげたら、できあがり。
+6. `npm run dev` を実行して、表示された URL を開きます。キャラクターが首を傾ければ成功です。
 
 </Steps>
 
-React なら [React](../integrate/react/)、HTML だけなら [HTML](../integrate/web-component/) へ。
+React や HTML の要素として使う方法は、[React](../integrate/react/) と [HTML](../integrate/web-component/) のページにあります。
 
-## 出てこないとき
+## 表示されないとき
 
 | 症状 | 見るところ |
 |---|---|
 | `FETCH_FAILED` | `character.json` と `model.glb` の URL。Wasm の名前が出ていれば `vite.config.ts` |
 | `WEBGL_UNAVAILABLE` | ブラウザのハードウェア アクセラレーション |
-| エラーなしで見えない | canvas の CSS の幅と高さ |
+| エラーは出ないが見えない | canvas の CSS の幅と高さ |
 
-## 次は
+## 次に読む
 
-- [状態](../guides/activities/)を変えて、動きを見る
-- [試す](../playground/)で、自分の子をつくる
-- [例](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples)をそのまま動かす
+- [状態](../guides/activities/): 伝えられる状態と、それぞれの動き
+- [試す](../playground/): 見た目を組み合わせて、コードをコピーする
+- [例](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples): そのまま動かせるアプリ

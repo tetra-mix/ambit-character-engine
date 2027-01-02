@@ -1,11 +1,11 @@
 ---
 title: 仕草
-description: 状態ごとの動き方を、自分のアプリ用に書き換えます。
+description: 状態ごとの動き方を書き換える方法です。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-検索中はメガネをかける。作業中はゆっくりうなずく。状態ごとの動き方を書き換えます。
+状態ごとの動作、動作の間隔、身に付ける小物を書き換えられます。
 
 <Demo name="behaviors" label="書き換えた仕草で動くキャラクター" />
 
@@ -26,20 +26,20 @@ character.behaviors.override("Searching", {
 })
 ```
 
-メガネをかけて、1.5〜3 秒おきに見回すか下を読みます。見回すほうが 3 倍多め。検索が終わると、メガネも外れます。
+この例では、検索中にメガネをかけ、1.5〜3 秒おきに見回すか、下を読みます。`weight` が 3 なので、見回すほうが 3 倍選ばれやすくなります。検索が終わると、メガネを外します。
 
 ## 一部だけ変える
 
-`override` は、書かなかった項目が「なし」になります。既定を残すなら `patch`。
+`override` では、書かなかった項目は「なし」になります。既定の仕草を残して一部だけ変えるときは、`patch` を使います。
 
 ```ts
 character.behaviors.patch("Working", { accessories: { eyewear: "glasses" } })
-character.behaviors.patch("Ready", { idle: null }) // 終わったら、じっとする
+character.behaviors.patch("Ready", { idle: null }) // 続いている間の動作をなくす
 ```
 
-戻すのは `reset("Working")` か `resetAll()`。中身は `get` と `getDefault` で読めます。
+既定に戻すには、`reset("Working")` か `resetAll()` を呼びます。いまの定義は `get` で、既定の定義は `getDefault` で取得できます。
 
-## 定義
+## 定義の項目
 
 | 項目 | 意味 |
 |---|---|
@@ -49,7 +49,7 @@ character.behaviors.patch("Ready", { idle: null }) // 終わったら、じっ�
 | `onExit` | 状態から出るときの動作 |
 | `accessories` | その状態の間だけ付ける小物。キーはスロット。`null` なら、付けていた小物をその間だけ外す |
 
-`onEnter` と `onExit` は、`mode`（`"sequence"` か `"parallel"`）と `animations`（8 個まで）。`mirror: true` で左右が逆になります。
+`onEnter` と `onExit` には、`mode`（`"sequence"` か `"parallel"`）と `animations`（8 個まで）を書きます。`mirror: true` を付けると、左右が逆になります。
 
 ### idle
 
@@ -61,9 +61,9 @@ character.behaviors.patch("Ready", { idle: null }) // 終わったら、じっ�
 | `mirror` | 左右を逆にするか。`"none"`、`"random"`（既定）、`"alternate"` |
 | `avoidRepeat` | `true` にすると、同じ動作を続けて選ばない |
 
-間違えると `INVALID_BEHAVIOR`。前の定義が残ります。小物は先に `preload` を。
+定義が間違っていると `INVALID_BEHAVIOR` のエラーになり、前の定義が残ります。小物を使うときは、先に `preload` で読み込んでください。
 
-## 最初から使う
+## 最初から設定する
 
 ```ts
 const character = await Character.create({

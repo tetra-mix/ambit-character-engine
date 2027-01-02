@@ -48,7 +48,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `getOwnExpressions()` | キャラクターが自分で持つ表情 |
 | `getAnchors()` | 小物を付けられる点の名前 |
 
-## 止める、替える、片づける
+## 停止、切り替え、破棄
 
 | メソッド | 説明 |
 |---|---|
@@ -57,11 +57,11 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `setFps(fps)` | 1 秒に描く回数の上限を変える |
 | `loadPackage(url, { catalog, signal })` | 別のキャラクターに替える |
 | `loadModel(model, config, { catalog, signal })` | GLB と設定を直接渡して替える |
-| `destroy()` | 片づける。この後は使えない |
+| `destroy()` | 破棄する。この後は使えない |
 
 ## appearance
 
-使い方は[見た目](../../guides/appearance/)へ。
+使い方は[見た目](../../guides/appearance/)のページにあります。
 
 | メソッド | 説明 |
 |---|---|
@@ -73,11 +73,11 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `apply(preset)` | 保存した見た目にする |
 | `describe()` | 変えられる項目の一覧。着せ替えのないキャラクターでは `null` |
 
-`export()` だけだと、小物だけの version 1 になります。
+`export()` を引数なしで呼ぶと、小物だけを含む version 1 の JSON になります。
 
 ## accessories
 
-使い方は[小物](../../guides/accessories/)へ。
+使い方は[小物](../../guides/accessories/)のページにあります。
 
 | メソッド | 説明 |
 |---|---|
@@ -94,7 +94,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## behaviors
 
-使い方は[仕草](../../guides/behaviors/)へ。
+使い方は[仕草](../../guides/behaviors/)のページにあります。
 
 | メソッド | 説明 |
 |---|---|
@@ -105,7 +105,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## interactions
 
-使い方は[触る](../../guides/interactions/)へ。
+使い方は[触ったときの反応](../../guides/interactions/)のページにあります。
 
 | メソッド | 説明 |
 |---|---|
@@ -115,7 +115,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## 通知
 
-`on` に渡した関数に届きます。戻り値を呼ぶと、止まります。
+通知は、`on` に渡した関数で受け取ります。`on` の戻り値の関数を呼ぶと、受け取るのをやめます。
 
 | `type` | 届くとき | ほかの項目 |
 |---|---|---|
@@ -127,7 +127,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## ほかの export
 
-型もすべて公開しています。
+`ambit-character` からは、次のものも読み込めます。型もすべて公開しています。
 
 | 名前 | 説明 |
 |---|---|

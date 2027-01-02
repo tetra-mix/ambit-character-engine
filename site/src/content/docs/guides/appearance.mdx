@@ -1,15 +1,17 @@
 ---
-title: 見た目を組み合わせる
-description: 髪や目などのパーツ、色、顔の形を変え、保存する方法です。
+title: 見た目
+description: 髪、目、色、顔の形。その場で着せ替えて、JSON で保存できます。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-human-v1 のように、パーツを取り替えられるキャラクターでは、髪、目、色、顔の形をその場で変えられます。
+髪、目、色、顔の形。その場で変わります。全部のパーツは[試す](../../playground/)で。
 
-<Demo name="appearance" label="選んだ髪、目、色、顔の形になるキャラクター" wide />
+<Demo name="appearance" label="選んだ髪、目、色、顔の形になるキャラクター" layout="beside" />
 
-パーツの場所を知らせるために、作るときに `catalog` も渡します。
+## 変える
+
+着せ替えができるのは human-v1 のようなキャラクターです。`catalog` も渡します。
 
 ```ts
 const human = await Character.create({
@@ -23,13 +25,11 @@ human.appearance.setMaterial("hair", { color: "#5a4238" })
 human.appearance.setMorph("faceWidth", 0.3)
 ```
 
-`setPart` はモデルを読み込むので、`await` で待てます。`null` を渡すと、そのパーツを外します。目のように、必ず要るパーツは外せません。
+`setPart` に `null` を渡すと外れます。目は外せません。
 
-公開フォルダには、`3Dmodels` の `human`、`parts`、`catalog.json` を、同じ並びで置いてください。ブラウザが読み込むのは、選んだパーツだけです。
+公開フォルダには、`3Dmodels` の `human`、`parts`、`catalog.json` を同じ並びで。読み込むのは、選んだパーツだけです。
 
 ## 保存して、戻す
-
-`export` は、いまの見た目を小さな JSON にします。入っているのはパーツの ID と数値だけです。
 
 ```ts
 const look = human.appearance.export({ version: 2 })
@@ -39,13 +39,12 @@ const saved = localStorage.getItem("look")
 if (saved) await human.appearance.apply(JSON.parse(saved))
 ```
 
-- `apply` は、必要なファイルがすべてそろってから見た目を変えます。1 つでも失敗すると、前の見た目のまま残ります。
-- 書いていない項目は既定に戻り、書いていない小物は外れます。
-- JSON に URL は入らず、パーツはカタログの中だけで探します。人から受け取った見た目が、知らないファイルを読み込ませることはありません。
+- 途中で失敗したら、前の見た目のまま。
+- 書いていない項目は既定に戻り、小物は外れます。
+- JSON に URL は入りません。もらった見た目も、カタログの外は読みません。
+- 小物つきの見た目は、先に [`accessories.preload`](../accessories/) を。
 
-小物も入っている見た目を戻すときは、先にその小物を [`accessories.preload`](../accessories/) で読み込んでください。
-
-最初からその見た目で表示するには、`create` に渡します。
+## 最初から着せる
 
 ```ts
 const human = await Character.create({
@@ -62,9 +61,9 @@ const human = await Character.create({
 })
 ```
 
-## 選ぶ画面を作る
+## 選ぶ画面をつくる
 
-変えられる項目は `describe()` で、選べるパーツは `listParts` で分かります。キャラクターごとの一覧を、アプリに書く必要はありません。
+変えられる項目は `describe()`、選べるパーツは `listParts` に。
 
 ```ts
 import { listParts } from "ambit-character"
@@ -78,10 +77,10 @@ for (const [slot, { name }] of Object.entries(custom?.slots ?? {})) {
 }
 ```
 
-回したり拡大したりして見せるには、`setView` を使います。動きや保存する見た目には影響しません。
+回して見せるなら `setView`。保存する見た目には残りません。
 
 ```ts
 human.setView({ yaw: 30, pitch: 10, zoom: 1.5 })
 ```
 
-画面を作らずに見た目だけを用意したいときは、[Ambit Creator](https://github.com/tetra-mix/ambit-character-engine/tree/main/creator) で選んで JSON に保存できます。
+JSON だけ欲しいときは [Ambit Creator](https://github.com/tetra-mix/ambit-character-engine/tree/main/creator) が使えます。

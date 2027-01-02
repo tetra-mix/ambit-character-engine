@@ -1,28 +1,34 @@
 ---
-import { LinkButton } from '@astrojs/starlight/components'
 import Demo from './Demo.astro'
 
-const { data } = Astro.locals.starlightRoute.entry
-const { title = data.title, tagline, actions = [] } = data.hero ?? {}
+const { entry } = Astro.locals.starlightRoute
+const { title = entry.data.title, tagline, actions = [] } = entry.data.hero ?? {}
+const playground = entry.id === 'playground'
 ---
 
-<div class="front">
-  <div class="words">
+{playground ? (
+  <div class="playground">
+    <h1 class="sr-only" id="_top" data-page-title>{title}</h1>
+    <Demo name="playground" label="選んだ見た目で動くキャラクター" layout="playground" />
+  </div>
+) : (
+  <div class="front">
     <h1 id="_top" data-page-title>{title}</h1>
     <p>{tagline}</p>
+    <Demo name="front" label="状態に合わせて動くキャラクター" layout="front" />
     <div class="actions">
-      {actions.map(({ text, link, variant }) => <LinkButton href={link} variant={variant}>{text}</LinkButton>)}
+      {actions.map(({ text, link, variant }) => <a href={link} class={variant}>{text}</a>)}
     </div>
   </div>
-  <Demo name="hero" label="状態に合わせて動く男の子のキャラクター" />
-</div>
+)}
 
 <style>
-  .front { display: grid; gap: 2rem; align-items: center; padding-block: 1rem 2rem; }
-  h1 { font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem); line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; word-break: auto-phrase; }
-  p { margin-top: 1.25rem; font-size: 1.05rem; line-height: 1.9; max-width: 32em; }
-  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
-  @media (min-width: 60rem) {
-    .front { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; }
-  }
+  .front { padding-top: clamp(1rem, 4vw, 2.5rem); text-align: center; }
+  h1 { color: var(--sl-color-white); font-family: var(--font-round); font-weight: 700; font-size: clamp(1.9rem, 1rem + 4.2vw, 3.5rem); line-height: 1.3; letter-spacing: -0.02em; word-break: auto-phrase; text-wrap: balance; }
+  p { margin: 0.75rem auto 0; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem); color: var(--sl-color-gray-2); word-break: auto-phrase; text-wrap: balance; }
+  .front :global(ambit-demo) { margin-block: clamp(1.5rem, 4vw, 2.5rem) 1.5rem; text-align: left; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+  .actions a { padding: 0.7rem 1.5rem; border-radius: 999px; border: 1px solid var(--sl-color-gray-5); color: var(--sl-color-white); text-decoration: none; font-weight: 600; }
+  .actions a:hover { border-color: var(--sl-color-white); }
+  .actions .primary { background: var(--sl-color-white); border-color: var(--sl-color-white); color: var(--sl-color-black); }
 </style>

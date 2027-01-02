@@ -1,9 +1,5 @@
 import type { Demo } from '../element'
-
-const NAMES: Record<string, string> = {
-  smile: '笑顔', surprise: 'おどろき', worry: '困り顔', sparkle: 'わくわく', proud: '得意げ', scared: 'びくびく', sly: 'いたずら顔',
-  drowsy: '眠そう', pout: 'むすっと', flat: 'ジト目', teary: '涙目', yawn: 'あくび', blush: '照れ', munch: 'もぐもぐ',
-}
+import { EXPRESSIONS } from '../names'
 
 export default {
   options: models => ({ package: `${models}human/character.json`, catalog: `${models}catalog.json` }),
@@ -16,7 +12,7 @@ export default {
     }
     const names = character.getOwnExpressions()
     panel.buttons('表情', names.map(name => ({
-      label: NAMES[name] ?? name,
+      label: EXPRESSIONS[name] ?? name,
       title: name,
       run() {
         if (now !== name) character.setExpression(now, null)

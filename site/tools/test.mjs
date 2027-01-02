@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import puppeteer from 'puppeteer-core'
 import { ACTIVITIES } from '../src/data/activities.ts'
 import { MOTION_GROUPS } from '../src/data/motions.ts'
+import { codeOf } from '../src/demos/code.ts'
+import { brief } from '../src/demos/look.ts'
 
 const BASE = '/ambit-character-engine/'
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -49,7 +51,7 @@ async function open(path, viewport = { width: 1280, height: 900 }) {
 }
 
 const live = name => async () => {
-  const path = { hero: '' }[name] ?? `guides/${name}/`
+  const path = { front: '', playground: 'playground/' }[name] ?? `guides/${name}/`
   const page = await open(path)
   await page.$eval('ambit-demo', demo => demo.scrollIntoView())
   await page.waitForSelector('ambit-demo[data-state]', { timeout: 30000 })
@@ -59,6 +61,9 @@ const live = name => async () => {
   for (const button of pressed) {
     await button.click()
     await new Promise(done => setTimeout(done, 60))
+  }
+  for (const select of await page.$$('ambit-demo select')) {
+    for (const value of await select.$$eval('option', options => options.map(o => o.value))) await select.select(value)
   }
   for (const input of await page.$$('ambit-demo input')) await input.click()
   await new Promise(done => setTimeout(done, 1200))
@@ -105,7 +110,7 @@ const tests = {
       real.activities.map(d => [d.posture, d.onEnter?.animations[0].animation, d.idle.animations.map(a => a.animation), d.idle.interval]))
     await page.close()
   },
-  ...Object.fromEntries(['hero', 'activities', 'motions', 'expressions', 'appearance', 'accessories', 'interactions', 'behaviors', 'profile']
+  ...Object.fromEntries(['front', 'playground', 'activities', 'motions', 'expressions', 'appearance', 'accessories', 'interactions', 'behaviors', 'profile']
     .map(name => [`the live example of ${name} works`, live(name)])),
   async 'the element on its page works'() {
     const page = await open('integrate/web-component/')
@@ -113,9 +118,29 @@ const tests = {
     assert.deepEqual(page.errors, [])
     await page.close()
   },
+  async 'the code of the playground shows what it says'() {
+    const look = JSON.parse(await readFile(new URL('../../3Dmodels/human/looks/mio.json', import.meta.url), 'utf8'))
+    look.accessories = { headwear: { asset: 'beret', transition: 'pop' } }
+    const html = codeOf(brief(look), 'Thinking').HTML.replaceAll('"/3Dmodels/', `"${BASE}3Dmodels/`)
+    const page = await open('integrate/web-component/')
+    await page.waitForFunction(() => document.querySelector('ambit-character')?.snapshot?.phase === 'ready', { timeout: 30000 })
+    const shown = await page.evaluate(async html => {
+      document.querySelector('ambit-character').remove()
+      const script = /avatar\.appearance[\s\S]*(?=<\/script>)/.exec(html)[0]
+      document.querySelector('main').insertAdjacentHTML('afterbegin', html.slice(0, html.indexOf('<script')))
+      const avatar = document.querySelector('ambit-character')
+      new Function('avatar', script)(avatar)
+      while (avatar.snapshot?.phase !== 'ready' || avatar.snapshot.pending) await new Promise(done => setTimeout(done, 50))
+      const { parts, accessories } = avatar.character.appearance.export({ version: 2 })
+      return { hair: parts.hair, accessories: Object.keys(accessories), failures: avatar.snapshot.failures.length }
+    }, html)
+    assert.match(shown.hair, /^hair-long/)
+    assert.deepEqual([shown.accessories, shown.failures], [['headwear'], 0])
+    await page.close()
+  },
   async 'nothing is wider than a phone'() {
     const page = await open('', { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-    for (const path of ['', 'start/', 'guides/motions/', 'guides/appearance/', 'reference/character/']) {
+    for (const path of ['', 'playground/', 'start/', 'guides/motions/', 'guides/appearance/', 'reference/character/']) {
       await page.goto(origin + BASE + path)
       const [width, view] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
       assert.ok(width <= view, `${path || 'the front page'} is ${width} px wide`)

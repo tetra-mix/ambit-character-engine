@@ -1,35 +1,34 @@
 ---
-title: 動作を再生する
-description: play で、55 種類の動作を好きなときに見せられます。
+title: 動作
+description: うなずく、跳ねる、宙返り。55 種類の動作を play で呼べます。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-特別な瞬間には、`play` で動作を直接見せられます。
+うなずく、跳ねる、宙返り。`play` で 1 回動きます。
 
-<Demo name="motions" label="選んだ動作をするキャラクター" wide />
+<Demo name="motions" label="選んだ動作をするキャラクター" layout="beside" />
+
+## 速さと大きさ
 
 ```ts
-character.play("LittleHop")
 character.play("SlowNod", { speed: 0.8, intensity: 0.6 })
 ```
 
 | 設定 | 範囲 | 意味 |
 |---|---|---|
 | `speed` | 0.25〜3 | 速さ。既定は 1 |
-| `intensity` | 0〜1 | 動きの大きさ。既定は 1 |
+| `intensity` | 0〜1 | 大きさ。既定は 1 |
 
-## 再生できたかを知る
+## 戻り値
 
-`play` は、次のどれかをすぐに返します。動作を待ち行列にためることはありません。
-
-| 戻り値 | 意味 |
+| 値 | 意味 |
 |---|---|
 | `"started"` | 始まった |
-| `"unsupported"` | このモデルではできない。たとえば、眉のないモデルの `RaiseABrow` |
-| `"blocked"` | いまは始められない。キャラクターが止まっているときや、使う目や眉を `setExpression` で固定しているとき |
+| `"unsupported"` | このモデルではできない。眉がないのに `RaiseABrow` など |
+| `"blocked"` | いまは動けない。停止中か、`setExpression` で目や眉を固定中 |
 
-モデルが対応している動作は、`getAnimations()` で調べられます。長さや、動かす場所も知りたいときは `getMotionCatalog()` を使います。
+できる動作は `getAnimations()`、長さも見るなら `getMotionCatalog()`。
 
 ```ts
 for (const { motion, duration, supported } of character.getMotionCatalog()) {
@@ -37,24 +36,24 @@ for (const { motion, duration, supported } of character.getMotionCatalog()) {
 }
 ```
 
-## 終わったことを知る
+## 終わりを待つ
 
 ```ts
 const stop = character.on((event) => {
   if (event.type === "end" && event.motion === "TakeABow" && event.reason === "finished") {
-    console.log("おじぎが終わりました")
+    console.log("おじぎ、おわり")
   }
 })
 character.play("TakeABow")
 
-stop() // 通知を受け取るのをやめる
+stop() // もう聞かない
 ```
 
-`reason` は、最後まで動けば `"finished"`、ほかの動作に替わったり止めたりすると `"cancelled"` です。通知は、状態に合わせた仕草の動作についても届きます。
+途中で別の動作に替わると、`reason` は `"cancelled"` です。仕草の動作も届きます。
 
-## ずっと続く動作
+## 呼吸と浮き沈み
 
-`Breathe`（呼吸）と `Float`（浮き沈み）はいつも動いています。`play` で呼ぶと、速さと大きさが変わります。
+`Breathe` と `Float` はいつも動いています。`play` で強さが変わります。
 
 ```ts
 character.play("Breathe", { intensity: 0.5 })

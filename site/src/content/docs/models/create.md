@@ -1,9 +1,9 @@
 ---
-title: 自分のキャラクターを作る
-description: Ambit で動く 3D モデルの条件と、確かめ方です。
+title: モデルを作る
+description: Blender などで作るモデルの条件と、確かめ方です。
 ---
 
-Ambit で動くモデルは、Blender などで作れます。リポジトリには、Claude や ChatGPT などの AI に頼んで作るための[依頼文と手順](https://github.com/tetra-mix/ambit-character-engine/tree/main/generation)もあります。
+Blender などで作れます。AI に頼むための[依頼文](https://github.com/tetra-mix/ambit-character-engine/tree/main/generation)もあります。
 
 ## モデルの条件
 
@@ -15,28 +15,26 @@ Ambit で動くモデルは、Blender などで作れます。リポジトリに
 | 色 | Material の `baseColorFactor` か、頂点カラー |
 | 使えないもの | テクスチャ、骨（スキン）、圧縮などの必須の拡張、sparse accessor |
 
-GLB に入れたアニメーションは再生されません。体の動きは Ambit が作ります。
-
-三角形の数に決まりはありません。参考に、Soft Boy は約 49,000 です。
+GLB のアニメーションは再生しません。三角形の数は自由で、Soft Boy は約 49,000 です。
 
 ## まばたきを付ける
 
-1. 目のモデルに、閉じた形のモーフターゲット（Blender ではシェイプキー）を作ります。0 が開いた目、1 が閉じた目です。
-2. [`character.json`](../package/#expressions) の `blinkLeft` と `blinkRight` に、ノードとターゲットの名前を書きます。左右は、キャラクター本人から見た向きです。
+1. 目に、閉じた形のモーフターゲット（Blender ではシェイプキー）を作る。0 が開、1 が閉。
+2. [`character.json`](../package/#expressions) の `blinkLeft` と `blinkRight` に、ノードとターゲットの名前を書く。左右は本人から見た向き。
 
-目にハイライトの部品があるなら、それも一緒に書きます。書き忘れると、目を閉じてもハイライトだけが残ります。
+ハイライトも忘れずに。目を閉じても光だけが残ります。
 
-眉があれば、上げた形を作って `browLeft` と `browRight` に書きます。なければ、書かなくて構いません。1 つのノードに結び付けられるターゲットは 4 つまでです。
+眉は、上げた形を `browLeft` と `browRight` に。なくても動きます。1 つのノードにターゲットは 4 つまで。
 
 ## 確かめる
 
-[検証コマンド](../../reference/validate/)は、読み込むときと同じ規則でファイルを調べます。
+まず[検証コマンド](../../reference/validate/)で。
 
 ```sh
 node ambit-character-engine/runtime/bin/validate.mjs character.json
 ```
 
-エラーがなくなったら、表示して目で確かめます。
+エラーが消えたら、目で見ます。
 
 ```ts
 const mine = await Character.create({ canvas, package: "/characters/my-character/character.json" })
@@ -48,4 +46,4 @@ mine.setView({ yaw: 60 }) // 横から見て、めり込みがないか
 mine.setActivity("Creating")
 ```
 
-検証で分かるのは、ファイルの書き方だけです。見た目の良し悪しや、素材の権利は分かりません。
+素材の権利は検証では分かりません。自分で確かめます。

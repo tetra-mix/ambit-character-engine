@@ -14,13 +14,25 @@ export default defineConfig({
     models(),
     starlight({
       title: 'Ambit',
-      description: 'アプリの状態を伝えるだけで動く、3D キャラクターのエンジン',
+      description: 'アプリの状態に合わせて動く 3D キャラクター',
       logo: { src: './src/ambit.svg', alt: '' },
       locales: { root: { label: '日本語', lang: 'ja' } },
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       editLink: { baseUrl: `${repository}/edit/main/site/` },
       customCss: ['./src/styles/theme.css'],
-      components: { Hero: './src/components/Hero.astro' },
+      components: {
+        Header: './src/components/Header.astro',
+        Hero: './src/components/Hero.astro',
+        Footer: './src/components/Footer.astro',
+      },
+      tableOfContents: false,
+      expressiveCode: {
+        defaultProps: { overridesByLang: { sh: { frame: 'none' } } },
+        styleOverrides: {
+          borderRadius: '14px', borderColor: 'var(--sl-color-gray-5)', codeBackground: 'var(--sl-color-black)', codeFontSize: '0.8125rem',
+          frames: { shadowColor: 'transparent', editorBackground: 'var(--sl-color-black)', terminalBackground: 'var(--sl-color-black)' },
+        },
+      },
       head: [{ tag: 'meta', attrs: { property: 'og:image', content: `${site}${base}/og.png` } }],
       sidebar: [
         { label: 'はじめに', items: ['start', 'how-it-works'] },

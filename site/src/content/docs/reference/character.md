@@ -1,6 +1,6 @@
 ---
 title: Character
-description: Character クラスの作り方と、すべてのメソッドです。
+description: Character の設定とメソッドの一覧です。
 ---
 
 ```ts
@@ -25,7 +25,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `autoPlay` | `true` | `false` なら止まった状態で始まる。`resume()` で動く |
 | `signal` | | 読み込みをやめるための `AbortSignal` |
 
-`package` か `model` のどちらか 1 つが必要です。
+`package` か `model` のどちらか 1 つは必須です。
 
 ## 動かす
 
@@ -61,7 +61,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## appearance
 
-[見た目を組み合わせる](../../guides/appearance/)で使います。
+使い方は[見た目](../../guides/appearance/)へ。
 
 | メソッド | 説明 |
 |---|---|
@@ -73,11 +73,11 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `apply(preset)` | 保存した見た目にする |
 | `describe()` | 変えられる項目の一覧。着せ替えのないキャラクターでは `null` |
 
-`export()` を設定なしで呼ぶと、小物だけを書いた version 1 の形になります。
+`export()` だけだと、小物だけの version 1 になります。
 
 ## accessories
 
-[小物を付ける](../../guides/accessories/)で使います。
+使い方は[小物](../../guides/accessories/)へ。
 
 | メソッド | 説明 |
 |---|---|
@@ -94,7 +94,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## behaviors
 
-[仕草を作り変える](../../guides/behaviors/)で使います。
+使い方は[仕草](../../guides/behaviors/)へ。
 
 | メソッド | 説明 |
 |---|---|
@@ -105,7 +105,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## interactions
 
-[触ったときに反応する](../../guides/interactions/)で使います。
+使い方は[触る](../../guides/interactions/)へ。
 
 | メソッド | 説明 |
 |---|---|
@@ -115,7 +115,7 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 
 ## 通知
 
-`on` に渡した関数に届きます。`on` の戻り値を呼ぶと、受け取るのをやめます。
+`on` に渡した関数に届きます。戻り値を呼ぶと、止まります。
 
 | `type` | 届くとき | ほかの項目 |
 |---|---|---|
@@ -125,13 +125,13 @@ const character = await Character.create({ canvas, package: "/3Dmodels/boy/chara
 | `warning` | 一部がうまくいかなかったが、動いている | `code`、`message` |
 | `error` | 描けなくなった | `code`、`message` |
 
-## パッケージが公開しているもの
+## ほかの export
 
-`Character` のほかに、次のものを読み込めます。型もすべて公開しています。
+型もすべて公開しています。
 
 | 名前 | 説明 |
 |---|---|
-| `createCharacterSession` | [ほかの UI に組み込む](../../integrate/session/) |
+| `createCharacterSession` | [ほかの UI](../../integrate/session/) の部品を作る |
 | `listParts(catalog)` | カタログにあるパーツの ID、名前、スロットなどを返す |
 | `validateAsset(source, { against })` | ブラウザで、[検証コマンド](../validate/)と同じ検査をする |
 | `CharacterError` | [エラー](../errors/)の型 |

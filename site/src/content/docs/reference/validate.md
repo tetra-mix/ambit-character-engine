@@ -1,21 +1,21 @@
 ---
 title: 検証コマンド
-description: キャラクター、小物、パーツのファイルを調べるコマンドです。
+description: キャラクター、小物、パーツのファイルを調べます。
 ---
 
-`ambit-character-validate` は、読み込むときと同じ規則でファイルを調べ、問題を 1 行ずつ出します。
+読み込むときと同じ規則で調べて、問題を 1 行ずつ出します。
 
 ```sh
 node ambit-character-engine/runtime/bin/validate.mjs character.json
 ```
 
-先に `runtime` を[ビルド](../../start/)しておいてください。`ambit-character` を入れたアプリの中では、次のようにも実行できます。
+先に `runtime` を[ビルド](../../start/)します。`ambit-character` を入れたアプリの中なら、こちらでも。
 
 ```sh
 npx --no-install ambit-character-validate character.json
 ```
 
-調べられるのは、`character.json`、`accessory.json`、`part.json` と、`config` だけを書いたファイルです。指している GLB も一緒に調べます。
+`character.json`、`accessory.json`、`part.json`、`config` だけのファイルを、GLB ごと調べます。
 
 ## 設定
 
@@ -25,7 +25,7 @@ npx --no-install ambit-character-validate character.json
 | `--format json` | 結果を JSON で出す。既定は `text` |
 | `--local-only` | 調べるファイルのフォルダの外と、ネットワークからは読まない |
 
-人から受け取ったファイルを調べるときは、`--local-only` を付けてください。
+もらったファイルには `--local-only` を。
 
 ## 終了コード
 
@@ -44,4 +44,4 @@ const { issues } = await validateAsset("/characters/my-character/character.json"
 for (const { severity, code, message } of issues) console.log(severity, code, message)
 ```
 
-コードの意味は[エラーと警告](../errors/)にあります。
+コードの意味は[エラーと警告](../errors/)に。

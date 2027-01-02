@@ -1,25 +1,20 @@
 ---
-title: 状態を伝える
-description: setActivity で伝えられる 11 種類の状態と、それぞれの動きです。
+title: 状態
+description: いましていることを伝えると、それらしく動きます。
 ---
 
 import Demo from '../../../components/Demo.astro'
+
 import { ACTIVITIES } from '../../../data/activities'
 
-`setActivity` に、アプリがいましていることを渡します。ボタンを押して、動きの違いを見てください。
+いましていることを `setActivity` に渡します。次に変えるまで続きます。
 
 <Demo name="activities" label="選んだ状態に合わせて動くキャラクター" />
 
-```ts
-character.setActivity("Searching")
-```
-
-同じ状態は、次に変えるまで続きます。何度呼んでも、同じ状態なら動きは最初からやり直しになりません。
-
-## 状態の一覧
+## 一覧
 
 <table>
-  <thead><tr><th>名前</th><th>使うとき</th><th>入るとき</th><th>続いている間</th></tr></thead>
+  <thead><tr><th>名前</th><th>こんなとき</th><th>はじめに</th><th>そのあと</th></tr></thead>
   <tbody>
     {ACTIVITIES.map(({ name, means, enter, idle, seconds }) => (
       <tr>
@@ -32,11 +27,9 @@ character.setActivity("Searching")
   </tbody>
 </table>
 
-それぞれの動作がどんな動きかは、[動作の一覧](../../reference/motions/)で見られます。
+どんな動きかは[動作の一覧](../../reference/motions/)に。
 
-## チャットに合わせる例
-
-AI の返事を待つ間は `Thinking`、返事が届き始めたら `Working`、終わったら `Ready` にします。
+## チャットで使う
 
 ```ts
 async function reply(stream: AsyncIterable<string>, show: (text: string) => void) {
@@ -54,15 +47,15 @@ async function reply(stream: AsyncIterable<string>, show: (text: string) => void
 }
 ```
 
-`Ready` と `Error` は、続いている間もときどき動きます。しばらくしたら `None` に戻すと落ち着きます。
+同じ状態を何度渡しても、動きは途切れません。落ち着かせるときは `None` に。
 
-画面として動く例は [Ambit Chat](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/chat) にあります。
+動くものは [Ambit Chat](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples/chat) にあります。
 
-## 自動の仕草を止める
-
-アプリが動くタイミングをすべて決めたいときは、自動の仕草だけを止められます。呼吸、まばたき、状態ごとの姿勢は続きます。
+## 仕草を止める
 
 ```ts
 character.setGestures(false)
-character.play("SlowNod") // 自分で呼んだ動作は動く
+character.play("SlowNod") // これは動く
 ```
+
+呼吸、まばたき、姿勢は残ります。

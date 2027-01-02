@@ -1,15 +1,13 @@
 ---
-title: 仕草を作り変える
-description: 状態ごとの動き方を、アプリに合わせて変えます。
+title: 仕草
+description: 状態ごとの動き方を、自分のアプリ用に書き換えます。
 ---
 
 import Demo from '../../../components/Demo.astro'
 
-状態に入ったときの動作、続いている間の動作とその間隔、身に付ける小物を、状態ごとに決められます。
+検索中はメガネをかける。作業中はゆっくりうなずく。状態ごとの動き方を書き換えます。
 
-<Demo name="behaviors" label="作り変えた仕草で動くキャラクター" />
-
-上の例で使っている定義です。
+<Demo name="behaviors" label="書き換えた仕草で動くキャラクター" />
 
 ```ts
 await character.accessories.preload("/3Dmodels/accessories/glasses/accessory.json")
@@ -28,20 +26,20 @@ character.behaviors.override("Searching", {
 })
 ```
 
-検索中はメガネをかけ、1.5〜3 秒おきに、見回すか下を読むかします。見回すほうが 3 倍出やすくなっています。検索が終われば、メガネも外れます。
+メガネをかけて、1.5〜3 秒おきに見回すか下を読みます。見回すほうが 3 倍多め。検索が終わると、メガネも外れます。
 
 ## 一部だけ変える
 
-`override` は、書かなかった項目を「なし」にします。既定の仕草を残して一部だけ変えるときは、`patch` を使います。
+`override` は、書かなかった項目が「なし」になります。既定を残すなら `patch`。
 
 ```ts
 character.behaviors.patch("Working", { accessories: { eyewear: "glasses" } })
-character.behaviors.patch("Ready", { idle: null }) // 終わった後は動き回らない
+character.behaviors.patch("Ready", { idle: null }) // 終わったら、じっとする
 ```
 
-戻すときは `reset("Working")` か `resetAll()` です。いまの定義は `get`、既定の定義は `getDefault` で読めます。
+戻すのは `reset("Working")` か `resetAll()`。中身は `get` と `getDefault` で読めます。
 
-## 定義の項目
+## 定義
 
 | 項目 | 意味 |
 |---|---|
@@ -51,9 +49,9 @@ character.behaviors.patch("Ready", { idle: null }) // 終わった後は動き�
 | `onExit` | 状態から出るときの動作 |
 | `accessories` | その状態の間だけ付ける小物。キーはスロット。`null` なら、付けていた小物をその間だけ外す |
 
-`onEnter` と `onExit` には、`mode`（`"sequence"` か `"parallel"`）と `animations`（8 個まで）を書きます。`mirror: true` にすると左右が逆になります。
+`onEnter` と `onExit` は、`mode`（`"sequence"` か `"parallel"`）と `animations`（8 個まで）。`mirror: true` で左右が逆になります。
 
-`idle` の項目は次のとおりです。
+### idle
 
 | 項目 | 意味 |
 |---|---|
@@ -63,9 +61,9 @@ character.behaviors.patch("Ready", { idle: null }) // 終わった後は動き�
 | `mirror` | 左右を逆にするか。`"none"`、`"random"`（既定）、`"alternate"` |
 | `avoidRepeat` | `true` にすると、同じ動作を続けて選ばない |
 
-間違った定義を渡すと、`INVALID_BEHAVIOR` のエラーになり、前の定義が残ります。小物を使う定義は、その小物を `preload` した後に渡してください。
+間違えると `INVALID_BEHAVIOR`。前の定義が残ります。小物は先に `preload` を。
 
-最初からこの仕草で始めるには、`create` の `behaviors` と `assets` に渡します。
+## 最初から使う
 
 ```ts
 const character = await Character.create({

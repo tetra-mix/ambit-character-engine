@@ -1,6 +1,6 @@
 # ドキュメントサイト
 
-Ambit の使い方を説明するサイトです。[Astro](https://astro.build/) の [Starlight](https://starlight.astro.build/) で作り、main に入ると GitHub Pages に出ます。
+Ambit のサイトです。[Astro](https://astro.build/) の [Starlight](https://starlight.astro.build/) で作り、main に入ると GitHub Pages に出ます。
 
 https://tetra-mix.github.io/ambit-character-engine/
 
@@ -19,10 +19,13 @@ npm run dev
 |---|---|
 | `src/content/docs/` | ページの文章 |
 | `src/demos/live/` | ページの中で動く例。ファイルの名前を `<Demo name="…" />` に書く |
+| `src/demos/code.ts` | トップと「試す」に出るコード |
 | `src/data/` | 状態と動作の表 |
+| `src/components/` | ヘッダー、トップ、動く例の枠 |
 | `src/styles/theme.css` | 色と、動く例の見た目 |
 | `astro.config.mjs` | 左側の目次 |
 
+- 文章は短く。まず動く例を見せて、説明は足りない分だけ書きます。
 - ほかのページへのリンクは、`../motions/` のような相対パスで、最後に `/` を付けて書きます。
 - `ts` と `tsx` のコード例は、型を自動で確かめます。確かめられないものには、言語の後に `nocheck` と書きます。`canvas` や `character` など、説明なしで使える名前は `tools/snippets.mjs` にあります。
 - キャラクターのファイルは、`npm run dev` と `npm run build` が `3Dmodels/` から写します。

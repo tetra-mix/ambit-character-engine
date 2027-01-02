@@ -37,7 +37,7 @@ class DemoElement extends HTMLElement {
     const character = await Character.create({ ...demo.options(models), canvas } as Options)
     if (!this.isConnected) return character.destroy()
     this.#character = character
-    const code = this.querySelector<HTMLElement>('.call')!
+    const code = this.querySelector<HTMLElement>('.code')!
     await demo.setup(character, new Panel(this.querySelector('.controls')!, code, error => this.#fail(error)), models)
     this.querySelector<HTMLElement>('.status')!.hidden = true
     this.dataset.state = 'ready'
@@ -48,8 +48,8 @@ class DemoElement extends HTMLElement {
     const status = this.querySelector<HTMLElement>('.status')!
     const unsupported = (error as { code?: string }).code === 'WEBGL_UNAVAILABLE'
     status.textContent = unsupported
-      ? 'このブラウザでは表示できません。WebGPU か WebGL2 が必要です。'
-      : 'この例を読み込めませんでした。ページを読み込み直してください。'
+      ? 'WebGPU か WebGL2 が使えるブラウザで開いてください。'
+      : '読み込めませんでした。ページを読み込み直してください。'
     status.hidden = false
     this.dataset.state ??= 'failed'
   }

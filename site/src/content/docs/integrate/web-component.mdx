@@ -1,9 +1,9 @@
 ---
-title: HTML の要素として使う
-description: ambit-character 要素で、フレームワークなしに使う方法です。
+title: HTML
+description: タグを 1 つ置くだけ。フレームワークは要りません。
 ---
 
-`<ambit-character>` は、どのフレームワークでも、フレームワークがなくても使える要素です。下のキャラクターは、この要素で表示しています。
+タグを 1 つ置くだけ。フレームワークは要りません。
 
 import Element from '../../../components/Element.astro'
 
@@ -18,7 +18,7 @@ import Element from '../../../components/Element.astro'
 </script>
 ```
 
-`defineAmbitCharacter` を呼ぶと、要素が使えるようになります。`"ambit-character"` という名前から読み込むには、Vite などのバンドラーを使ってください。[はじめる](../../start/)の設定が、そのまま使えます。
+Vite などのバンドラーで使います。設定は[はじめる](../../start/)と同じです。
 
 ## 属性
 
@@ -29,11 +29,11 @@ import Element from '../../../components/Element.astro'
 | `size` | 幅と高さ。数だけなら px。書かなければ 300 × 150 px |
 | `catalog` | パーツの一覧（`catalog.json`）の URL |
 | `fps` | 1 秒に描く回数の上限。`30` か `60` |
-| `paused` | 付けると止まる。`paused="false"` でも止まるので、動かすときは属性を消す |
+| `paused` | 付けると止まる。`"false"` でも止まるので、動かすときは消す |
 
 ## プロパティ
 
-オブジェクトで渡す設定は、JavaScript のプロパティに入れます。`accessories`、`assets`、`appearance`、`behaviors`、`behaviorPatches`、`interactions`、`profile`、`model`、`config` があります。
+オブジェクトは JavaScript から渡します。`accessories`、`assets`、`appearance`、`behaviors`、`behaviorPatches`、`interactions`、`profile`、`model`、`config` です。
 
 ```ts
 import type { AmbitCharacterElement } from "ambit-character/web-component"
@@ -44,7 +44,7 @@ element.interactions = { enabled: true, followPointer: true }
 element.play("Wave")
 ```
 
-`element.character` から、[Character](../../reference/character/) のすべての機能を使えます。読み込みが終わるまでは `null` です。
+`element.character` は [Character](../../reference/character/) です。読み込むまでは `null`。
 
 ## イベント
 
@@ -61,4 +61,4 @@ document.querySelector("ambit-character")!.addEventListener("ambit-ready", () =>
 })
 ```
 
-要素をページから外すとキャラクターは片づけられ、戻すと作り直されます。
+ページから外すと片づき、戻すと作り直します。

@@ -1,9 +1,9 @@
 ---
-title: React で使う
-description: AmbitCharacter コンポーネントの使い方です。
+title: React
+description: コンポーネントを置いて、props で状態を渡します。
 ---
 
-`ambit-character-react` の `AmbitCharacter` は、props に合わせて動く canvas です。
+コンポーネントを置いて、props で状態を渡します。
 
 ```tsx
 import type { Activity } from "ambit-character"
@@ -14,11 +14,11 @@ export function Assistant({ activity }: { activity: Activity }) {
 }
 ```
 
-`activity` が変わっても、キャラクターを作り直すことはなく、続きから動きが変わります。
+`activity` が変わると、そのまま次の動きへ移ります。
 
 ## 入れる
 
-npm に新しい版を公開するまでは、[はじめる](../../start/)の手順で `runtime` をビルドし、続けて `react` もビルドして入れます。React 18.2 以降で使えます。
+React 18.2 以降。[はじめる](../../start/)で `runtime` をビルドしたら、`react` も同じように。
 
 ```sh
 cd ambit-character-engine/react
@@ -28,7 +28,7 @@ cd ../../my-app
 npm install ../ambit-character-engine/runtime ../ambit-character-engine/react
 ```
 
-Vite では、`vite.config.ts` に次の設定を足します。
+Vite の設定です。
 
 ```ts title="vite.config.ts" nocheck
 export default defineConfig({
@@ -58,7 +58,7 @@ export default defineConfig({
 | `onStateChange` | 読み込み中、準備完了などの状態が変わるたびに呼ばれる |
 | `onClick`・`className`・`style`・`aria-label` | canvas にそのまま渡す |
 
-`character.json` を使わずに、`model` と `config` を直接渡すこともできます。消した props は既定に戻ります。
+消した props は既定に戻ります。`package` の代わりに `model` と `config` も渡せます。
 
 ## 小物を付ける
 
@@ -79,11 +79,11 @@ export function WithHat({ hat }: { hat: boolean }) {
 }
 ```
 
-props は中身で比べるので、描画のたびに新しいオブジェクトを渡しても、読み込み直しは起こりません。
+props は中身で比べます。毎回新しいオブジェクトでも、読み込み直しません。
 
-## 動作を直接見せる
+## 動作を呼ぶ
 
-`ref` から、[Character](../../reference/character/) のすべての機能を使えます。モデルを読み込むまでは `null` です。
+`ref` は [Character](../../reference/character/) です。読み込むまでは `null`。
 
 ```tsx
 import { useRef } from "react"
@@ -101,4 +101,4 @@ export function Greeter() {
 }
 ```
 
-サーバーでの描画（SSR）では、空の canvas だけを出します。キャラクターはブラウザで読み込みます。
+SSR では空の canvas だけを出し、ブラウザで読み込みます。

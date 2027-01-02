@@ -1,20 +1,17 @@
 ---
 title: はじめる
-description: Ambit を入れて、最初のキャラクターを表示するまでの手順です。
+description: Ambit を入れて、最初のひとりを表示します。
 ---
 
 import { Steps } from '@astrojs/starlight/components'
+import Element from '../../components/Element.astro'
 
-Vite で作った TypeScript のアプリに、キャラクターを 1 体表示します。
+<Element />
 
-## 用意するもの
+Vite のアプリに、この子を出します。Node.js 22 以降と [Rust](https://rustup.rs/) を使います。
 
-- Node.js 22 以降
-- Rust（[rustup](https://rustup.rs/) で入れます）
-- WebGPU か WebGL2 が使えるブラウザ
-
-:::note[いまはリポジトリからビルドします]
-npm にある `ambit-character` 0.4.0 は古い版で、このサイトで説明している機能の一部がなく、MIT ライセンスでもありません。新しい版を公開するまでは、下の手順でビルドしたものを使ってください。公開した後は、Rust は要らなくなります。
+:::note
+npm の `ambit-character` 0.4.0 は古い版です。新しい版が出るまでは、リポジトリからビルドします。
 :::
 
 ## 表示する
@@ -41,7 +38,7 @@ npm にある `ambit-character` 0.4.0 は古い版で、このサイトで説明
    npm install ../ambit-character-engine/runtime
    ```
 
-3. キャラクターのファイルを、公開フォルダに置きます。`character.json` と `model.glb` は同じフォルダに入れてください。
+3. キャラクターを公開フォルダに置きます。
 
    ```sh
    mkdir -p public/3Dmodels/boy
@@ -54,14 +51,12 @@ npm にある `ambit-character` 0.4.0 は古い版で、このサイトで説明
    import { defineConfig } from "vite"
 
    export default defineConfig({
-     optimizeDeps: { exclude: ["ambit-character"] },
-     server: { fs: { allow: [".", "../ambit-character-engine/runtime"] } },
+     optimizeDeps: { exclude: ["ambit-character"] }, // 隣の Wasm を見つけるため
+     server: { fs: { allow: [".", "../ambit-character-engine/runtime"] } }, // アプリの外から入れたとき
    })
    ```
 
-   Ambit は、隣に置かれた Wasm のファイルを自分で読み込みます。`exclude` がないと、開発サーバーでそのファイルが見つかりません。`server.fs.allow` は、アプリの外にあるフォルダから入れたときだけ必要です。
-
-5. `src/main.ts` を、次の内容に置き換えます。
+5. `src/main.ts` を書き換えます。
 
    ```ts title="src/main.ts"
    import { Character } from "ambit-character"
@@ -77,23 +72,22 @@ npm にある `ambit-character` 0.4.0 は古い版で、このサイトで説明
    character.setActivity("Thinking")
    ```
 
-6. `npm run dev` を実行し、表示された URL を開きます。キャラクターが首を傾ければ成功です。
+6. `npm run dev` で開きます。首をかしげたら、できあがり。
 
 </Steps>
 
-## 表示されないとき
+React なら [React](../integrate/react/)、HTML だけなら [HTML](../integrate/web-component/) へ。
 
-| 起きていること | 見るところ |
+## 出てこないとき
+
+| 症状 | 見るところ |
 |---|---|
-| 何も出ず、`FETCH_FAILED` のエラーが出る | `character.json` と `model.glb` の URL をブラウザで直接開けるか。Wasm の名前が出ていれば、`vite.config.ts` の設定 |
-| `WEBGL_UNAVAILABLE` のエラーが出る | ブラウザが WebGPU も WebGL2 も使えない。ハードウェア アクセラレーションが切られていないか |
-| エラーはないが見えない | canvas に CSS で幅と高さが付いているか |
+| `FETCH_FAILED` | `character.json` と `model.glb` の URL。Wasm の名前が出ていれば `vite.config.ts` |
+| `WEBGL_UNAVAILABLE` | ブラウザのハードウェア アクセラレーション |
+| エラーなしで見えない | canvas の CSS の幅と高さ |
 
-Ambit は canvas の CSS の大きさに合わせて描きます。`width` 属性と `height` 属性を自分で決める必要はありません。
+## 次は
 
-## 次に読む
-
-- [しくみ](../how-it-works/): 状態がどうやって動きになるか
-- [状態を伝える](../guides/activities/): 11 種類の状態と、それぞれの動き
-- [例の一覧](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples): そのまま動かせる例
-- [React で使う](../integrate/react/)・[HTML の要素として使う](../integrate/web-component/)
+- [状態](../guides/activities/)を変えて、動きを見る
+- [試す](../playground/)で、自分の子をつくる
+- [例](https://github.com/tetra-mix/ambit-character-engine/tree/main/examples)をそのまま動かす

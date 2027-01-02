@@ -1,12 +1,44 @@
-type Choice = { label: string; title?: string; disabled?: boolean; color?: string; run(): unknown }
+import { highlight, type Code } from './code'
+
+type Choice = { label: string; title?: string; disabled?: boolean; color?: string; image?: string; run(): unknown }
+
+const KEY = 'ambit-code'
 
 /** Makes the controls of a live example, and shows the code that the last one ran. */
 export class Panel {
-  constructor(private readonly root: HTMLElement, private readonly code: HTMLElement, private readonly fail: (error: unknown) => void) {}
+  #code: Code = ''
+  #tab = localStorage.getItem(KEY) ?? ''
 
-  show(code: string) {
+  constructor(private readonly root: HTMLElement, private readonly code: HTMLElement, private readonly fail: (error: unknown) => void) {
+    const copy = code.querySelector<HTMLButtonElement>('.copy')!
+    copy.onclick = () => this.#run(async () => {
+      await navigator.clipboard.writeText(code.querySelector('code')!.textContent!)
+      copy.textContent = 'コピーしました'
+      setTimeout(() => { copy.textContent = 'コピー' }, 1500)
+    })
+  }
+
+  show(code: Code) {
+    this.#code = code
     this.code.hidden = false
-    this.code.querySelector('code')!.textContent = code
+    const tabs = typeof code === 'string' ? [] : Object.keys(code)
+    const tab = tabs.includes(this.#tab) ? this.#tab : tabs[0]
+    const row = this.code.querySelector('.tabs')!
+    if (row.children.length !== tabs.length) {
+      row.replaceChildren(...tabs.map(name => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = name
+        button.onclick = () => {
+          this.#tab = name
+          localStorage.setItem(KEY, name)
+          this.show(this.#code)
+        }
+        return button
+      }))
+    }
+    for (const button of row.children) button.ariaPressed = String(button.textContent === tab)
+    this.code.querySelector('code')!.replaceChildren(...highlight(typeof code === 'string' ? code : code[tab]))
   }
 
   /** With `pick`, the button that was pressed last stays marked. The number is the one marked at the start. */
@@ -21,6 +53,11 @@ export class Panel {
         button.className = 'swatch'
         button.style.setProperty('--swatch', choice.color)
         button.ariaLabel = choice.label
+      } else if (choice.image) {
+        button.className = 'face'
+        button.title = choice.label
+        const image = button.appendChild(document.createElement('img'))
+        Object.assign(image, { src: choice.image, alt: choice.label, width: 92, height: 92 })
       } else {
         button.textContent = choice.label
       }
@@ -36,6 +73,30 @@ export class Panel {
     return {
       mark: (at: number) => buttons.forEach((b, i) => { b.ariaPressed = String(i === at) }),
     }
+  }
+
+  /** Puts a color of the character into the stage behind it. */
+  tint(color: string) {
+    this.root.parentElement!.style.setProperty('--tint', color)
+  }
+
+  select(label: string, options: [value: string, label: string][], run: (value: string) => unknown) {
+    const line = this.root.appendChild(document.createElement('label'))
+    line.className = 'select'
+    line.append(label)
+    const select = line.appendChild(document.createElement('select'))
+    for (const [value, text] of options) select.add(new Option(text, value))
+    select.onchange = () => this.#run(() => run(select.value))
+    return (value: string) => { select.value = value }
+  }
+
+  /** The one button that sits on the stage. */
+  main(label: string, run: () => unknown) {
+    const button = this.root.parentElement!.querySelector('.stage')!.appendChild(document.createElement('button'))
+    button.type = 'button'
+    button.className = 'main'
+    button.textContent = label
+    button.onclick = () => this.#run(run)
   }
 
   toggle(label: string, on: boolean, run: (on: boolean) => unknown) {

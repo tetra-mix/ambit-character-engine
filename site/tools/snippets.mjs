@@ -3,6 +3,9 @@ import { spawnSync } from 'node:child_process'
 import { glob, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CAST } from '../src/demos/cast.ts'
+import { codeOf } from '../src/demos/code.ts'
+import { brief } from '../src/demos/look.ts'
 
 const site = fileURLToPath(new URL('..', import.meta.url))
 const out = join(site, 'node_modules/.snippets')
@@ -30,6 +33,17 @@ for await (const page of glob('src/content/docs/**/*.{md,mdx}', { cwd: site })) 
     const name = `${where.size}.${language}`
     where.set(name, { page, line: text.slice(0, match.index).split('\n').length })
     await writeFile(join(out, name), `${body.split('\n').map(line => line.slice(indent.length)).join('\n')}\nexport {}\n`)
+  }
+}
+// The code that the front page and the playground write.
+for (const [id] of CAST) {
+  const look = JSON.parse(await readFile(join(site, `../3Dmodels/human/looks/${id}.json`), 'utf8'))
+  look.accessories = { headwear: { asset: 'beret', transition: 'pop' } }
+  const code = codeOf(brief(look), 'Thinking')
+  for (const [language, body] of [['tsx', code.React], ['ts', code.TypeScript]]) {
+    const name = `${where.size}.${language}`
+    where.set(name, { page: `src/demos/code.ts (${id})`, line: 1 })
+    await writeFile(join(out, name), `${body}\nexport {}\n`)
   }
 }
 await writeFile(join(out, 'tsconfig.json'), JSON.stringify({
